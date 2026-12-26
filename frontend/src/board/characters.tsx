@@ -1,0 +1,470 @@
+import type { ReactNode } from 'react'
+import type { State } from '../api.ts'
+
+const INK = '#10264A'
+
+export type Family = 'traffic' | 'compute' | 'storage' | 'messaging'
+
+const FAMILIES: Record<string, Family> = {
+  cdn: 'traffic',
+  'load-balancer': 'traffic',
+  'app-server': 'compute',
+  worker: 'compute',
+  database: 'storage',
+  cache: 'storage',
+  'read-replica': 'storage',
+  'object-storage': 'storage',
+  queue: 'messaging',
+}
+
+export const familyOf = (type: string): Family => FAMILIES[type] ?? 'compute'
+
+/** What a body is painted with. Gear, such as a hat, has its own colours and keeps them until the component is down. */
+interface Paint {
+  base: string
+  shade: string
+  feet: string
+  light: string
+  hand: string
+}
+
+const HOT: Paint = { base: '#f27444', shade: '#db5630', feet: '#8e2f1b', light: '#ffb08a', hand: '#ff8f63' }
+const OFF: Paint = { base: '#a9b4c8', shade: '#8795ae', feet: '#55617a', light: '#d3dae6', hand: '#c0c9d8' }
+
+const paint = (state: State, own: Paint) => (state === 'DOWN' ? OFF : state === 'STRUGGLING' ? HOT : own)
+const gear = (state: State, colour: string, off = OFF.shade) => (state === 'DOWN' ? off : colour)
+
+interface Look {
+  /** Middle of the face, how far each eye is from it, and the size of an eye. */
+  x?: number
+  y: number
+  apart: number
+  size: [number, number]
+}
+
+/** Two eyes that show how it is going. The lids take the colour of the body. */
+function Eyes({ state, x = 120, y, apart, size: [rx, ry], lid }: Look & { state: State; lid: string }) {
+  const [left, right] = [x - apart, x + apart]
+  if (state === 'DOWN') {
+    const cross = (cx: number) => `M${cx - 11} ${y - 11} L${cx + 11} ${y + 11} M${cx + 11} ${y - 11} L${cx - 11} ${y + 11}`
+    return <path d={`${cross(left)} ${cross(right)}`} fill="none" strokeWidth={9} />
+  }
+  const pupil = rx * 0.6
+  const tired = state === 'STRUGGLING'
+  return (
+    <>
+      {[left, right].map((cx, i) => {
+        const inward = i ? -2 : 2
+        return (
+          <g key={cx}>
+            <ellipse cx={cx} cy={y} rx={rx} ry={ry} fill="#FFFFFF" strokeWidth={6} />
+            <g stroke="none">
+              <circle cx={cx + inward} cy={y + (tired ? 7 : 2)} r={tired ? 6 : pupil} fill={INK} />
+              {!tired && <circle cx={cx + inward + 4} cy={y - 3} r={4} fill="#FFFFFF" />}
+            </g>
+            {tired && <path d={`M${cx - rx} ${y - 1} A${rx} ${ry} 0 0 1 ${cx + rx} ${y - 1}Z`} fill={lid} strokeWidth={6} />}
+          </g>
+        )
+      })}
+      {state === 'BUSY' && <path d={`M${left - rx} ${y - ry - 9} L${left + rx - 2} ${y - ry - 1} M${right + rx} ${y - ry - 9} L${right - rx + 2} ${y - ry - 1}`} fill="none" strokeWidth={9} />}
+      {tired && <path d={`M${left - rx} ${y - ry + 1} L${left + rx - 4} ${y - ry - 8} M${right + rx} ${y - ry + 1} L${right - rx + 4} ${y - ry - 8}`} fill="none" strokeWidth={9} />}
+    </>
+  )
+}
+
+/** The happy mouth belongs to the character. The others are the same for everyone. */
+function Mouth({ state, x = 120, y, children }: { state: State; x?: number; y: number; children: ReactNode }) {
+  if (state === 'IDLE') return children
+  if (state === 'BUSY') return <path d={`M${x - 14} ${y + 2} H${x + 14}`} fill="none" />
+  if (state === 'DOWN') return <path d={`M${x - 14} ${y + 6} Q${x} ${y - 6} ${x + 14} ${y + 6}`} fill="none" />
+  return (
+    <>
+      <path d={`M${x - 15} ${y} Q${x} ${y - 11} ${x + 15} ${y} V${y + 12} Q${x} ${y + 24} ${x - 15} ${y + 12}Z`} fill="#6B1F3C" strokeWidth={5} />
+      <path d={`M${x - 8} ${y + 11} Q${x} ${y + 3} ${x + 8} ${y + 11} V${y + 25} Q${x} ${y + 33} ${x - 8} ${y + 25}Z`} fill="#FF8FA8" strokeWidth={4} />
+    </>
+  )
+}
+
+function Sweat({ state, x, y }: { state: State; x: number; y: number }) {
+  if (state !== 'BUSY' && state !== 'STRUGGLING') return null
+  return <path d={`M${x} ${y} q-11 18 0 22 q11 -4 0 -22Z`} fill="#8FD8FF" strokeWidth={4} />
+}
+
+function Smoke({ state }: { state: State }) {
+  if (state !== 'STRUGGLING') return null
+  return (
+    <g className="smoke" strokeWidth={6}>
+      <circle cx={84} cy={24} r={16} fill="#8088A8" />
+      <circle cx={112} cy={16} r={13} fill="#A5ACC6" />
+      <circle cx={152} cy={24} r={18} fill="#8088A8" />
+    </g>
+  )
+}
+
+/** An arm is a thick line with a thinner one on top, so it has an outline. */
+function Arm({ d, fill, width = 14 }: { d: string; fill: string; width?: number }) {
+  return (
+    <>
+      <path d={d} fill="none" strokeWidth={width + 13} />
+      <path d={d} fill="none" stroke={fill} strokeWidth={width} />
+    </>
+  )
+}
+
+const Feet = ({ fill, xs, width = 32 }: { fill: string; xs: [number, number]; width?: number }) =>
+  xs.map((x) => <rect key={x} x={x} y={196} width={width} height={24} rx={9} fill={fill} />)
+
+type Drawing = (props: { state: State }) => ReactNode
+
+const LoadBalancer: Drawing = ({ state }) => {
+  const p = paint(state, { base: '#ff9a1f', shade: '#e0740a', feet: '#9c4a06', light: '#ffc061', hand: '#F4F6FF' })
+  return (
+    <>
+      <Smoke state={state} />
+      <Arm d="M66 130 Q30 122 26 82" fill={p.shade} />
+      <Arm d="M174 130 Q210 122 214 82" fill={p.shade} />
+      <Arm d="M64 160 Q34 166 20 156" fill={p.shade} />
+      <Arm d="M176 160 Q206 166 220 156" fill={p.shade} />
+      <Feet fill={p.feet} xs={[78, 130]} />
+      <path d="M58 116 Q58 64 120 64 Q182 64 182 116 V170 Q182 206 120 206 Q58 206 58 170Z" fill={p.base} />
+      <path d="M61 160 Q120 192 179 160 V170 Q179 202 120 202 Q61 202 61 170Z" fill={p.shade} stroke="none" />
+      <path d="M62 140 L112 198 M178 140 L128 198" stroke="#F4F6FF" strokeWidth={9} />
+      <path d="M54 78 Q52 28 120 24 Q188 28 186 78 Q120 58 54 78Z" fill={gear(state, '#2f7bff')} />
+      <path d="M50 82 Q120 60 190 82 Q168 98 120 92 Q72 98 50 82Z" fill={gear(state, '#1a4fc0', OFF.feet)} />
+      <path d="M108 38 h24 l-4 20 h-16z" fill="#F4F6FF" strokeWidth={5} />
+      <Eyes state={state} y={state === 'BUSY' || state === 'STRUGGLING' ? 122 : 118} apart={23} size={[17, 20]} lid={p.shade} />
+      <Mouth state={state} y={152}><path d="M104 146 Q120 162 138 144" fill="none" /></Mouth>
+      <Sweat state={state} x={172} y={100} />
+      <circle cx={26} cy={72} r={17} fill="#F4F6FF" />
+      <circle cx={214} cy={72} r={17} fill="#F4F6FF" />
+      <circle cx={18} cy={154} r={15} fill="#F4F6FF" />
+      <circle cx={222} cy={154} r={15} fill="#F4F6FF" />
+    </>
+  )
+}
+
+/** A globe with wings and flying goggles: it brings files to wherever people are. */
+const Cdn: Drawing = ({ state }) => {
+  const p = paint(state, { base: '#ff9a1f', shade: '#e0740a', feet: '#9c4a06', light: '#ffc061', hand: '#ffb84f' })
+  // It has no hat, so the smoke sits lower.
+  const wing = 'M58 112 Q30 78 6 90 Q2 106 16 114 Q4 122 12 136 Q22 144 32 140 Q30 156 44 158 Q56 158 64 146Z'
+  return (
+    <>
+      <g transform="translate(0 28)"><Smoke state={state} /></g>
+      <path d={wing} fill="#FFFFFF" />
+      <path d={wing} fill="#FFFFFF" transform="translate(240 0) scale(-1 1)" />
+      <path d="M20 113 L42 118 M32 139 L48 134 M220 113 L198 118 M208 139 L192 134" fill="none" strokeWidth={5} />
+      <Feet fill={p.feet} xs={[78, 130]} />
+      <circle cx={120} cy={134} r={72} fill={p.base} />
+      <path d="M52 156 Q120 214 188 156 Q176 202 120 202 Q64 202 52 156Z" fill={p.shade} stroke="none" />
+      <path d="M120 64 V204 M84 73 Q58 134 84 196 M156 73 Q182 134 156 196 M50 152 H190" fill="none" stroke={p.shade} strokeWidth={5} />
+      <path d="M52 156 Q120 178 188 156" fill="none" stroke={p.feet} strokeOpacity={0.35} strokeWidth={5} />
+      <path d="M58 98 Q120 66 182 98" fill="none" strokeWidth={22} />
+      <path d="M58 98 Q120 66 182 98" fill="none" stroke={gear(state, '#2f62d9')} strokeWidth={9} />
+      <circle cx={97} cy={74} r={20} fill={gear(state, '#9BE4FF', OFF.light)} />
+      <circle cx={143} cy={74} r={20} fill={gear(state, '#9BE4FF', OFF.light)} />
+      <path d="M88 70 q4 -8 12 -8 M134 70 q4 -8 12 -8" fill="none" stroke="#FFFFFF" strokeWidth={5} />
+      <Eyes state={state} y={126} apart={23} size={[17, 19]} lid={p.shade} />
+      <Mouth state={state} y={158}><path d="M102 154 Q120 178 138 154Z" fill="#6B1F3C" strokeWidth={6} /></Mouth>
+      <Sweat state={state} x={176} y={112} />
+    </>
+  )
+}
+
+const AppServer: Drawing = ({ state }) => {
+  const p = paint(state, { base: '#4C8DFF', shade: '#2F62D9', feet: '#1C3C8F', light: '#A9CBFF', hand: '#4C8DFF' })
+  return (
+    <>
+      <Smoke state={state} />
+      <Arm d="M58 146 Q30 150 34 180" fill={p.shade} />
+      <Arm d="M182 146 Q212 136 206 104" fill={p.shade} />
+      <path d="M196 100 L214 40" strokeWidth={17} />
+      <path d="M196 100 L214 40" stroke="#C7D0EA" strokeWidth={7} />
+      <path d="M200 40 Q194 14 214 12 L212 28 L222 32 L232 18 Q242 40 222 48Z" fill="#C7D0EA" />
+      <Feet fill={p.feet} xs={[72, 132]} width={36} />
+      <rect x={50} y={68} width={140} height={138} rx={28} fill={p.base} />
+      <path d="M54 160 H186 V176 Q186 202 162 202 H78 Q54 202 54 176Z" fill={p.shade} stroke="none" />
+      <path d="M56 74 Q60 26 120 26 Q180 26 184 74Z" fill={gear(state, '#ffd02e', OFF.light)} />
+      <rect x={42} y={68} width={156} height={17} rx={8} fill={gear(state, '#f0a800')} />
+      <path d="M120 28 V66" stroke={gear(state, '#fff2b0', '#eef2f8')} strokeWidth={13} />
+      <Eyes state={state} y={state === 'BUSY' || state === 'STRUGGLING' ? 126 : 120} apart={26} size={[18, 21]} lid={p.shade} />
+      <Mouth state={state} y={158}><path d="M100 150 Q120 174 140 150Z" fill="#6B1F3C" strokeWidth={6} /></Mouth>
+      {state !== 'STRUGGLING' && <path d="M84 186 h30 M126 186 h30" stroke={p.light} strokeWidth={8} />}
+      <Sweat state={state} x={62} y={98} />
+      <circle cx={36} cy={184} r={15} fill={p.hand} />
+      <circle cx={204} cy={102} r={15} fill={p.hand} />
+    </>
+  )
+}
+
+/** Overalls, flat cap and a hammer: it takes one job after another from the queue. */
+const Worker: Drawing = ({ state }) => {
+  const p = paint(state, { base: '#8DBBFF', shade: '#5C93F0', feet: '#152C6B', light: '#CFE2FF', hand: '#8DBBFF' })
+  return (
+    <>
+      <Smoke state={state} />
+      <Arm d="M64 142 Q34 132 38 98" fill={p.shade} />
+      <Arm d="M176 146 Q206 152 202 182" fill={p.shade} />
+      <path d="M38 104 L30 44" strokeWidth={19} />
+      <path d="M38 104 L30 44" stroke={gear(state, '#C98A4B')} strokeWidth={8} />
+      <rect x={2} y={22} width={60} height={28} rx={8} fill={gear(state, '#C7D0EA', OFF.light)} transform="rotate(-7 32 36)" />
+      <Feet fill={p.feet} xs={[74, 130]} width={36} />
+      <path d="M58 112 Q58 58 120 58 Q182 58 182 112 V178 Q182 206 154 206 H86 Q58 206 58 178Z" fill={p.base} />
+      <path d="M61 180 H179 Q178 203 154 203 H86 Q62 203 61 180Z" fill={gear(state, '#1F4BB8', OFF.shade)} stroke="none" />
+      <path d="M61 180 H86 V166 H154 V180 H179" fill={gear(state, '#1F4BB8', OFF.shade)} />
+      <path d="M52 92 Q54 34 120 34 Q178 34 188 82 L214 90 Q212 102 196 100 Q120 78 52 92Z" fill={gear(state, '#1F4BB8', OFF.feet)} />
+      <circle cx={120} cy={34} r={8} fill={gear(state, '#ffd02e', OFF.light)} strokeWidth={6} />
+      <Eyes state={state} y={118} apart={22} size={[16, 18]} lid={p.shade} />
+      {state !== 'STRUGGLING' && <circle cx={120} cy={186} r={7} fill={gear(state, '#ffd02e', OFF.light)} strokeWidth={5} />}
+      <Mouth state={state} y={144}><path d="M106 140 Q120 154 136 138" fill="none" /></Mouth>
+      <Sweat state={state} x={172} y={104} />
+      <circle cx={38} cy={102} r={15} fill={p.hand} />
+      <circle cx={202} cy={184} r={15} fill={p.hand} />
+    </>
+  )
+}
+
+const Moustache = ({ d }: { d: string }) => <path d={d} fill="#ffffff" strokeWidth={6} />
+
+const Database: Drawing = ({ state }) => {
+  if (state === 'STRUGGLING') {
+    return (
+      <>
+        <Smoke state={state} />
+        <Feet fill="#8e2f1b" xs={[58, 140]} width={42} />
+        <path d="M48 156 V186 A72 20 0 0 0 192 186 V156Z" fill="#b83e22" />
+        <path d="M36 108 V148 A76 21 0 0 0 188 148 V108Z" fill="#db5630" />
+        <path d="M56 52 V100 A72 20 0 0 0 200 100 V52Z" fill="#f27444" />
+        <ellipse cx={128} cy={52} rx={72} ry={20} fill="#ffb08a" />
+        <path d="M184 70 V110 M172 128 V160 M176 176 V192" stroke="#a53a1e" strokeWidth={10} fill="none" />
+        <Arm d="M38 128 Q12 150 26 186" fill="#db5630" width={17} />
+        <Arm d="M186 128 Q226 146 216 186" fill="#db5630" width={17} />
+        <circle cx={28} cy={196} r={20} fill="#ff8f63" />
+        <circle cx={214} cy={196} r={20} fill="#ff8f63" />
+        <Eyes state={state} x={128} y={96} apart={24} size={[16, 16]} lid="#c94a28" />
+        <Mouth state={state} x={127} y={141}>{null}</Mouth>
+        <Moustache d="M128 122 Q108 110 84 132 Q72 150 62 150 Q80 160 100 148 Q118 142 128 132 Q138 142 156 148 Q176 160 190 150 Q182 150 170 132 Q148 110 128 122Z" />
+        <path d="M70 58 l8 16 l-9 12 l7 14 M54 164 l12 10 l-4 14" fill="none" strokeWidth={5} />
+        <Sweat state={state} x={188} y={74} />
+      </>
+    )
+  }
+  const down = state === 'DOWN'
+  const p = paint(state, { base: '#45cf72', shade: '#2fb45c', feet: '#1b6b3a', light: '#a6f2b8', hand: '#5fdb86' })
+  return (
+    <>
+      <Feet fill={p.feet} xs={[62, 136]} width={42} />
+      <path d="M48 154 V186 A72 20 0 0 0 192 186 V154Z" fill={down ? '#6f7d97' : '#23934c'} />
+      <path d="M44 106 V146 A76 21 0 0 0 196 146 V106Z" fill={p.shade} />
+      <path d="M48 48 V98 A72 20 0 0 0 192 98 V48Z" fill={p.base} />
+      <ellipse cx={120} cy={48} rx={72} ry={20} fill={p.light} />
+      <path d="M176 66 V108 M180 126 V156 M176 174 V192" stroke={down ? '#6f7d97' : '#1f8444'} strokeWidth={10} fill="none" />
+      <path d="M62 72 V96" stroke={down ? '#eef2f8' : '#d8ffe0'} strokeWidth={8} fill="none" />
+      <Arm d="M46 124 Q14 128 18 164" fill={p.shade} width={17} />
+      <Arm d="M194 124 Q226 128 222 164" fill={p.shade} width={17} />
+      <circle cx={24} cy={174} r={21} fill={p.hand} />
+      <circle cx={216} cy={174} r={21} fill={p.hand} />
+      <path d="M16 182 v8 M28 183 v8 M212 183 v8 M224 182 v8" fill="none" strokeWidth={5} />
+      <Eyes state={down ? state : 'IDLE'} y={92} apart={24} size={[15, 16]} lid={p.shade} />
+      {!down && <path d={state === 'BUSY' ? 'M76 70 L109 82 M164 70 L131 82' : 'M76 76 L108 80 M164 76 L132 80'} strokeWidth={11} fill="none" />}
+      <Moustache d="M120 118 Q100 102 72 126 Q62 134 56 128 Q64 154 92 146 Q112 142 120 130 Q128 142 148 146 Q176 154 184 128 Q178 134 168 126 Q140 102 120 118Z" />
+      <Sweat state={state} x={176} y={60} />
+      <g fill={gear(state, '#ffe14d', OFF.light)} strokeWidth={4}>
+        <circle cx={96} cy={184} r={6} />
+        <circle cx={120} cy={187} r={6} />
+        <circle cx={144} cy={184} r={6} />
+      </g>
+    </>
+  )
+}
+
+/** The database's younger twin, with glasses and a notebook: it copies everything down. */
+const ReadReplica: Drawing = ({ state }) => {
+  const p = paint(state, { base: '#8fe6a5', shade: '#56c97a', feet: '#1b6b3a', light: '#d5fadd', hand: '#a9efba' })
+  return (
+    <>
+      <Smoke state={state} />
+      <Arm d="M62 146 Q32 150 40 178" fill={p.shade} />
+      <Feet fill={p.feet} xs={[76, 130]} width={34} />
+      <path d="M58 56 V186 A62 18 0 0 0 182 186 V56Z" fill={p.base} />
+      <path d="M61 148 A62 18 0 0 0 179 148 V186 A60 16 0 0 1 61 186Z" fill={p.shade} stroke="none" />
+      <path d="M58 146 A62 18 0 0 0 182 146" fill="none" />
+      <ellipse cx={120} cy={56} rx={62} ry={18} fill={p.light} />
+      <path d="M72 82 V126" stroke={p.light} strokeWidth={8} fill="none" />
+      <Eyes state={state} y={106} apart={25} size={[14, 15]} lid={p.shade} />
+      {state !== 'BUSY' && state !== 'STRUGGLING' && <path d="M81 84 Q95 76 108 84 M132 84 Q145 76 159 84" fill="none" strokeWidth={5} />}
+      <circle cx={95} cy={107} r={23} fill="none" stroke={gear(state, '#1a4fc0', OFF.feet)} strokeWidth={6} />
+      <circle cx={145} cy={107} r={23} fill="none" stroke={gear(state, '#1a4fc0', OFF.feet)} strokeWidth={6} />
+      <Mouth state={state} y={140}><path d="M108 138 Q120 150 134 137" fill="none" /></Mouth>
+      <Sweat state={state} x={176} y={74} />
+      <Arm d="M178 146 Q200 146 196 164" fill={p.shade} />
+      <g transform="rotate(8 186 178)">
+        <rect x={160} y={152} width={58} height={54} rx={6} fill="#FFFFFF" />
+        <path d="M172 168 h34 M172 180 h34 M172 192 h20" stroke="#8FB0E8" strokeWidth={5} />
+      </g>
+      <path d="M224 128 L204 168" strokeWidth={15} />
+      <path d="M224 128 L206 164" stroke={gear(state, '#ffd02e', OFF.light)} strokeWidth={6} />
+      <circle cx={214} cy={158} r={13} fill={p.hand} strokeWidth={6} />
+      <circle cx={42} cy={182} r={14} fill={p.hand} />
+    </>
+  )
+}
+
+/** A bucket full of files. */
+const ObjectStorage: Drawing = ({ state }) => {
+  const p = paint(state, { base: '#4CC75F', shade: '#2f9e45', feet: '#1b6b3a', light: '#a6f2b8', hand: '#74dc84' })
+  return (
+    <>
+      <Smoke state={state} />
+      <rect x={60} y={34} width={48} height={64} rx={6} fill="#FFFFFF" transform="rotate(-12 84 66)" />
+      <path d="M68 56 l26 -6 M71 68 l26 -6" stroke="#8FB0E8" strokeWidth={5} />
+      <rect x={134} y={32} width={52} height={60} rx={6} fill={gear(state, '#5CE1FF', OFF.light)} transform="rotate(12 160 62)" />
+      <path d="M152 50 L172 64 L148 72Z" fill="#FFFFFF" strokeWidth={5} />
+      <rect x={98} y={20} width={44} height={64} rx={6} fill={gear(state, '#ffd02e', OFF.base)} />
+      <circle cx={120} cy={42} r={8} fill="#FFFFFF" strokeWidth={5} />
+      <Arm d="M58 128 Q24 126 30 164" fill={p.shade} />
+      <Arm d="M182 128 Q216 126 210 164" fill={p.shade} />
+      <Feet fill={p.feet} xs={[78, 130]} />
+      <path d="M46 88 L62 194 Q64 206 78 206 H162 Q176 206 178 194 L194 88Z" fill={p.base} />
+      <path d="M57 160 H183 L178 194 Q175 203 162 203 H78 Q65 203 62 194Z" fill={p.shade} stroke="none" />
+      <rect x={38} y={76} width={164} height={22} rx={11} fill={p.light} />
+      <path d="M64 112 L70 146" stroke={p.light} strokeWidth={8} fill="none" />
+      <Eyes state={state} y={132} apart={24} size={[17, 19]} lid={p.shade} />
+      <Mouth state={state} y={166}><path d="M104 162 Q120 180 136 162Z" fill="#6B1F3C" strokeWidth={6} /></Mouth>
+      <Sweat state={state} x={174} y={108} />
+      <circle cx={30} cy={168} r={15} fill={p.hand} />
+      <circle cx={210} cy={168} r={15} fill={p.hand} />
+    </>
+  )
+}
+
+const Cache: Drawing = ({ state }) => {
+  if (state === 'STRUGGLING') {
+    return (
+      <>
+        <path d="M74 98 L30 50 L68 56 L70 34 L108 74 Z" fill="#e39a22" />
+        <path d="M166 98 L210 50 L172 56 L170 34 L132 74 Z" fill="#e39a22" />
+        <ellipse cx={86} cy={206} rx={20} ry={11} fill="#b96e10" />
+        <ellipse cx={154} cy={206} rx={20} ry={11} fill="#b96e10" />
+        <ellipse cx={120} cy={138} rx={80} ry={67} fill="#ffd04a" />
+        <path d="M44 156 Q120 218 196 156 Q184 202 120 202 Q56 202 44 156Z" fill="#f0a92c" stroke="none" />
+        <circle cx={56} cy={158} r={32} fill="#ff7350" />
+        <circle cx={184} cy={158} r={32} fill="#ff7350" />
+        <path d="M42 146 q5 -9 14 -10 M170 146 q5 -9 14 -10" fill="none" stroke="#ffd0bf" strokeWidth={6} />
+        <circle cx={93} cy={118} r={25} fill="#FFFFFF" strokeWidth={6} />
+        <circle cx={147} cy={118} r={25} fill="#FFFFFF" strokeWidth={6} />
+        <g stroke="none" fill={INK}>
+          <circle cx={96} cy={120} r={7} />
+          <circle cx={144} cy={120} r={7} />
+        </g>
+        <path d="M68 84 L92 78 M172 84 L148 78" fill="none" />
+        <path d="M96 168 q8 -11 16 0 t16 0 t16 0" fill="none" strokeWidth={6} />
+        <g className="smoke" fill="#5CE1FF" strokeWidth={5}>
+          <rect x={8} y={86} width={26} height={26} rx={6} transform="rotate(-20 21 99)" />
+          <rect x={206} y={92} width={26} height={26} rx={6} transform="rotate(24 219 105)" />
+          <rect x={107} y={14} width={28} height={28} rx={6} transform="rotate(14 121 28)" />
+        </g>
+        <Sweat state={state} x={48} y={104} />
+        <Sweat state={state} x={194} y={102} />
+      </>
+    )
+  }
+  const p = paint(state, { base: '#9be23f', shade: '#63b92b', feet: '#3f8f22', light: '#f4ffdc', hand: '#9be23f' })
+  return (
+    <>
+      <path d="M74 92 L52 26 L84 44 L92 22 L112 68 Z" fill={p.shade} />
+      <path d="M166 92 L188 26 L156 44 L148 22 L128 68 Z" fill={p.shade} />
+      <ellipse cx={90} cy={206} rx={20} ry={11} fill={p.feet} />
+      <ellipse cx={150} cy={206} rx={20} ry={11} fill={p.feet} />
+      <ellipse cx={120} cy={134} rx={74} ry={70} fill={p.base} />
+      <path d="M51 152 Q120 214 189 152 Q180 201 120 201 Q60 201 51 152Z" fill={p.shade} stroke="none" />
+      <path d="M66 104 Q78 78 104 73" fill="none" stroke={p.light} strokeWidth={9} />
+      {state === 'DOWN' ? (
+        <Eyes state={state} y={122} apart={27} size={[20, 24]} lid={p.shade} />
+      ) : (
+        <>
+          <ellipse cx={93} cy={122} rx={20} ry={24} fill="#FFFFFF" strokeWidth={6} />
+          <ellipse cx={147} cy={122} rx={20} ry={24} fill="#FFFFFF" strokeWidth={6} />
+          <g stroke="none">
+            <ellipse cx={97} cy={125} rx={12} ry={15} fill={INK} />
+            <ellipse cx={143} cy={125} rx={12} ry={15} fill={INK} />
+            <circle cx={101} cy={118} r={5} fill="#FFFFFF" />
+            <circle cx={147} cy={118} r={5} fill="#FFFFFF" />
+            <ellipse cx={66} cy={148} rx={10} ry={6} fill="#ff9c7a" />
+            <ellipse cx={174} cy={148} rx={10} ry={6} fill="#ff9c7a" />
+          </g>
+          {state === 'BUSY' && <path d="M72 88 L108 96 M168 88 L132 96" fill="none" strokeWidth={9} />}
+        </>
+      )}
+      <Mouth state={state} y={150}><path d="M107 147 Q120 166 133 147 Z" fill="#7a1f2e" strokeWidth={5} /></Mouth>
+      <Sweat state={state} x={182} y={92} />
+      <rect x={104} y={168} width={32} height={32} rx={7} fill={gear(state, '#5CE1FF', OFF.light)} strokeWidth={6} />
+      <path d="M112 177 h9" stroke="#FFFFFF" strokeWidth={5} />
+      <circle cx={97} cy={184} r={12} fill={p.hand} strokeWidth={6} />
+      <circle cx={143} cy={184} r={12} fill={p.hand} strokeWidth={6} />
+    </>
+  )
+}
+
+const Queue: Drawing = ({ state }) => {
+  const p = paint(state, { base: '#2ad1c9', shade: '#17aeb0', feet: '#0a5560', light: '#a5f3ee', hand: '#FFFFFF' })
+  const suit = gear(state, '#0e8e95')
+  return (
+    <>
+      <Smoke state={state} />
+      <Arm d="M80 142 Q48 150 40 120" fill={p.shade} />
+      <Arm d="M160 142 Q192 160 196 178" fill={p.shade} />
+      <Feet fill={p.feet} xs={[86, 124]} width={30} />
+      <path d="M76 92 Q76 62 120 62 Q164 62 164 92 L172 186 Q172 206 120 206 Q68 206 68 186Z" fill={p.base} />
+      <path d="M70 150 L69 186 Q70 202 120 202 Q170 202 171 186 L168 150 L120 172Z" fill={suit} stroke="none" />
+      <path d="M71 148 L120 174 L169 148" fill="none" />
+      <rect x={84} y={14} width={72} height={48} rx={9} fill={suit} />
+      <path d="M88 48 H152" stroke={gear(state, '#ffe06a', OFF.light)} strokeWidth={9} />
+      <rect x={68} y={58} width={104} height={15} rx={7} fill={suit} />
+      <Eyes state={state} y={104} apart={20} size={[15, 18]} lid={p.shade} />
+      {state === 'IDLE' && <path d="M82 92 Q100 82 118 94 L118 100 L82 100Z M122 94 Q140 82 158 92 L158 100 L122 100Z" fill={p.shade} strokeWidth={5} />}
+      <Mouth state={state} y={137}><path d="M108 136 Q120 144 134 134" fill="none" /></Mouth>
+      <Sweat state={state} x={164} y={82} />
+      {state !== 'STRUGGLING' && <circle cx={120} cy={184} r={4} fill={gear(state, '#ffe06a', OFF.light)} strokeWidth={5} />}
+      <path d="M40 112 V84 M52 108 V80 M28 110 V86" stroke="#FFFFFF" strokeWidth={12} />
+      <circle cx={40} cy={116} r={19} fill="#FFFFFF" />
+      <circle cx={197} cy={182} r={15} fill="#FFFFFF" />
+    </>
+  )
+}
+
+const DRAWINGS: Record<string, Drawing> = {
+  cdn: Cdn,
+  'load-balancer': LoadBalancer,
+  'app-server': AppServer,
+  worker: Worker,
+  database: Database,
+  'read-replica': ReadReplica,
+  'object-storage': ObjectStorage,
+  cache: Cache,
+  queue: Queue,
+}
+
+interface Props {
+  type: string
+  state?: State
+  size: number
+  /** Where it stands, when it is part of a bigger drawing. */
+  x?: number
+  y?: number
+}
+
+/** The character for a component. Its mood shows how it is coping. It never replaces the name, which is always next to it. */
+export function Character({ type, state = 'IDLE', size, x, y }: Props) {
+  const Drawing = DRAWINGS[type]
+  return (
+    <svg className={`character ${state.toLowerCase()}`} x={x} y={y} width={size} height={size} viewBox="0 0 240 240" aria-hidden="true">
+      <ellipse cx={120} cy={222} rx={type === 'database' ? 96 : 72} ry={10} fill={state === 'STRUGGLING' ? '#c4482e' : '#0B3A66'} fillOpacity={state === 'STRUGGLING' ? 1 : 0.28} />
+      {Drawing && (
+        <g className="body" stroke={INK} strokeWidth={7} strokeLinejoin="round" strokeLinecap="round">
+          <Drawing state={state} />
+        </g>
+      )}
+    </svg>
+  )
+}
