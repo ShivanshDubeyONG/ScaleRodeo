@@ -87,7 +87,7 @@ Get the game working with plain shapes before spending time on art.
 
 ## 8. Design
 
-The design samples in `design/visual-samples.pdf` are **the look we are working with**. Follow their characters, colours and layout, but treat them as a reference, not final screens.
+The design samples in `design/` (`visual-samples.html` and `visual-samples.pdf`) are **the look the app must match exactly**: characters, colours, fonts and layout. They show how things look, not what to build, so features outside the current phase stay out.
 
 - **Keep:** bright and lively, blue-led, no purple, smooth 2D characters with personality, real component names always visible.
 - **Make simpler:** the samples are already close to full, and more features are coming. Show only what the player needs at that moment, and move the rest behind a tap.

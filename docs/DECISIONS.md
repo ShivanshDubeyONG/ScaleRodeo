@@ -33,6 +33,15 @@
 - **Level 4:** a CDN alone is cheapest. Object storage or a spare server each protect against a slow app server, at different prices. The target is 80%, because rarely watched films always come the long way.
 - **Level 5:** two replicas with a cache, or three replicas. Two replicas alone score 83, because one cannot carry all the reads when the other dies.
 
+## Match review
+
+- **One change** is adding a component with its connections, removing one with its neighbours reconnected, or adding, removing or moving one connection. All must pass the same checks as a submitted design.
+- **A new component is connected** like one of its own type, between two types already connected, or behind everything that can use it. Trying every mix of connections would be slow and suggest odd boards.
+- **Ties** go to the cheaper design, then the simpler change, then by name, so the same design always gets the same advice.
+- **Some weak designs have no single better change.** Level 2's start needs a load balancer and a second server together. The review says so and does not suggest two changes as one.
+- **The bottleneck is the cause, not where requests fail.** A server held up by a slow database is not blamed for it. When files only came a long way, no component is blamed.
+- **Not graded** means the design cannot run without that component, so there is nothing to compare.
+
 ## Backend
 
 - **Test runs return no score**, because one without the hidden parts would mislead.

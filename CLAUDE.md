@@ -2,11 +2,11 @@
 
 Scale Rodeo is a 1v1 system design game. Two players get the same real-world problem, each builds a system, and a simulation picks the winner.
 
-Read before working, all in `docs/`: `MVP.md` (what to build), `HANDOFF.md` (how to build it), `PLAN.md` (current phase). Look at `design/visual-samples.pdf` for the look. `MVP.md` wins on product, `HANDOFF.md` on engineering.
+Read before working, all in `docs/`: `MVP.md` (what to build), `HANDOFF.md` (how to build it), `PLAN.md` (current phase). The app must look exactly like the samples in `design/` (`visual-samples.html` and `visual-samples.pdf`), built in Step 7. `MVP.md` wins on product, `HANDOFF.md` on engineering.
 
 ## Current state
 
-Phase 1, approved on 2026-12-27. Steps 1 to 4 of `PLAN.md` are finished. Step 5 has not started. Update this line as steps finish.
+Phase 1, approved on 2026-12-27. Steps 1 to 5 of `PLAN.md` are finished. Step 6 has not started. Update this line as steps finish.
 
 ## Stack: locked
 

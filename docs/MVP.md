@@ -253,7 +253,7 @@ Chat, payments or a shop, seasons, native apps, college verification, or an LLM 
 
 ## 15. Design reference
 
-[The visual samples](../design/visual-samples.pdf) are the look we are working with: bright, blue-led, smooth 2D characters, no purple. They still carry the old name, Stackfall. They are a reference, not extra MVP scope and not final screens. Keep the real product simpler, so it does not get cramped as features are added.
+The visual samples, as [a page](../design/visual-samples.html) and [a PDF](../design/visual-samples.pdf), are the look the app must match exactly: bright, blue-led, smooth 2D characters, no purple. They still carry the old name, Stackfall. They set the look, not extra MVP scope. Keep screens as simple as the samples, so they do not get cramped as features are added.
 
 [so13]: https://nickcraver.com/blog/2013/11/22/what-it-takes-to-run-stack-overflow
 [so16]: https://nickcraver.com/blog/2016/02/17/stack-overflow-the-architecture-2016-edition/

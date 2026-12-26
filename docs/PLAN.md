@@ -1,6 +1,6 @@
 # Scale Rodeo PLAN: Phase 1, "is it fun?"
 
-Status: **approved on 2026-12-27, including the defaults in section 10.** Steps finished: 1 to 4. Step 5 has not started.
+Status: **approved on 2026-12-27, including the defaults in section 10.** Steps finished: 1 to 5. Step 6 has not started.
 
 Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. This plan covers Phase 1 only. Later phases are planned when they arrive.
 
@@ -170,11 +170,13 @@ Each step runs and can be tried before the next one starts.
 | 4 | The other 6 components, then levels 1, 3, 4 and 5 | JUnit per component behaviour. For every problem file: required fields exist, reference designs score 85 or more, starting design scores under 50 |
 | 5 | Match review | JUnit: the suggested change really gives the promised score, results fit the budget, a known bad component is marked down. A review takes under 1 second |
 | 6 | Basic Simulation mode: set traffic, build anything, then kill a node, spike traffic or slow the database | JUnit: a failure added at second N leaves seconds before N unchanged. Try it on a phone |
-| 7 | SVG characters in 4 states, colour and motion, following `design/visual-samples.pdf` | Every screen checked on a small phone first. Real component names always visible |
+| 7 | SVG characters in 4 states, colour and motion, matching the samples in `design/` exactly | Every screen checked on a small phone first. Real component names always visible |
 
 Step 3's real-phone check passed on 2026-12-27: Level 2 was built, tested and submitted on an Android phone.
 
-Step 7 has two visual references: `design/visual-samples.pdf`, and "Stackfall visual samples html.html", which the owner keeps outside the repository. Open both before starting, and use them to guide the real screens: bright blue framing, a sandy playfield, yellow main buttons, characters whose state shows their load, and the compact phone board and action bar. Keep the Scale Rodeo name and the real component names.
+Step 5 was checked on 2026-12-27 in an emulated phone at 320 px and on desktop, not yet on a real phone. The slowest review of 325 designs for Level 5 took 131 ms.
+
+Step 7 has two visual references: `design/visual-samples.html` and `design/visual-samples.pdf`. The owner wants the app to look exactly like them. Open both before starting, and match them on the real screens: bright blue framing, a sandy playfield, yellow main buttons, characters whose state shows their load, and the compact phone board and action bar. Keep the Scale Rodeo name and the real component names.
 
 In step 6, triggering a failure during a replay reruns the engine with that failure added at that second. The browser still calculates nothing.
 
@@ -195,5 +197,5 @@ Each has a default that applies if you approve the plan as it is.
 3. **Solo limits.** `MVP.md` sets timers and test runs only for matches. *Default: no timer and unlimited test runs in Solo.*
 4. **Level 5 source.** The current link is a third-party summary mostly about splitting databases. *Default: use [Figma's own post](https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/), which covers adding read replicas and their limits.*
 5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.*
-6. **Design samples.** *Resolved: they are in `design/visual-samples.pdf`.*
+6. **Design samples.** *Resolved: they are in `design/`, as a page and a PDF.*
 7. **Hosting.** *Default: choose after step 6. It must be free or very cheap, and must not sleep when idle. Anything paid is asked about first.*
