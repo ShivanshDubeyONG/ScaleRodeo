@@ -1,10 +1,9 @@
 import type { Change, Design, Grade, Review, Rules } from '../api.ts'
 import { Board } from '../board/Board.tsx'
-import { componentName, nodeName } from '../names.ts'
+import { Character } from '../board/characters.tsx'
+import { componentName, nodeName, whole } from '../names.ts'
 
 const GRADES: Record<Grade, string> = { GREAT: 'Great', GOOD: 'Good', MISTAKE: 'Mistake', BLUNDER: 'Blunder' }
-
-const whole = (n: number) => Math.round(n).toLocaleString('en')
 
 /** "read replica", but still "CDN". */
 function inSentence(type: string): string {
@@ -87,8 +86,9 @@ export function ReviewDetails({ review, design, offered }: { review: Review; des
         <ul className="marks">
           {marks.map((mark) => (
             <li key={mark.component}>
+              <Character type={design.nodes.find((n) => n.id === mark.component)!.type} size={44} />
               <strong>{nodeName(design, mark.component)}</strong>
-              <span className={mark.grade === 'MISTAKE' || mark.grade === 'BLUNDER' ? 'bad' : ''}>
+              <span className={`grade ${mark.grade?.toLowerCase() ?? ''}`}>
                 {mark.grade ? GRADES[mark.grade] : 'Not graded'}
               </span>
               <small>{mark.grade ? `Score without it: ${mark.without}` : 'The design cannot run without it'}</small>

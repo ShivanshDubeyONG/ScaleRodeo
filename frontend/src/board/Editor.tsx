@@ -1,9 +1,12 @@
 import { type ReactNode, useState } from 'react'
 import type { Design, Rules } from '../api.ts'
-import { componentName, nodeName } from '../names.ts'
+import { Side } from '../screens/Frame.tsx'
+import { componentName, nodeName, unitOf, whole } from '../names.ts'
 import { Board, type Selection } from './Board.tsx'
-import { add, atLimit, connect, cost, type Edit, removeLink, removeNode, targets } from './edit.ts'
+import { Character, familyOf } from './characters.tsx'
+import { add, atLimit, connect, type Edit, removeLink, removeNode, targets } from './edit.ts'
 import { USERS } from './layout.ts'
+import { NodeCard, PartCard } from './PartCard.tsx'
 
 interface Props {
   rules: Rules
@@ -16,15 +19,24 @@ interface Props {
   onChange: (design: Design) => void
   /** The player tapped the board, so the last problem has been read. */
   onTouch: () => void
+  /** Closes the side on a phone. */
+  onBuild: () => void
+  /** What the side says above the parts. */
+  brief: ReactNode
   /** The buttons that run the board. */
   children: ReactNode
 }
 
-const START = 'Tap a part below to add it. Tap a part on the board to connect it. Tap a line to remove it.'
+const START = 'Tap a part below to add it. Tap a part on the board to connect it.'
 
-export function Editor({ rules, design, start, busy, problem, onChange, onTouch, children }: Props) {
+/** More parts than this do not fit in one row on a phone, so there they fold away. */
+const ONE_ROW = 5
+
+export function Editor({ rules, design, start, busy, problem, onChange, onTouch, onBuild, brief, children }: Props) {
   const [selection, setSelection] = useState<Selection>(null)
   const [note, setNote] = useState({ text: START, failed: false })
+  const folds = rules.offered.length > ONE_ROW
+  const [unfolded, setUnfolded] = useState(design.nodes.length === 0)
 
   const source = selection && 'node' in selection ? selection.node : undefined
   const link = selection && 'from' in selection ? selection : undefined
@@ -44,11 +56,17 @@ export function Editor({ rules, design, start, busy, problem, onChange, onTouch,
 
   function pickNode(id: string) {
     if (source === id) return cancel()
+    if (source && design.links.some((l) => l.from === source && l.to === id)) return pickLink(source, id)
     if (source) return apply(connect(rules, design, source, id))
     setSelection({ node: id })
-    const name = nodeName(design, id)
-    const next = targets(rules, design, id)
-    say(next.length ? `${name} selected. Tap a yellow part to connect to it.` : `${name} selected. Nothing here for it to connect to.`)
+    const part = rules.offered.find((c) => c.type === design.nodes.find((n) => n.id === id)?.type)
+    const name = `${nodeName(design, id)}${part ? ` handles ${whole(part.capacity)} ${unitOf(part.type)}/s` : ' selected'}.`
+    say(`${name} ${targets(rules, design, id).length ? 'Tap a yellow spot to connect to it.' : 'Nothing new here to connect it to.'}`)
+  }
+
+  function pickLink(from: string, to: string) {
+    setSelection({ from, to })
+    say(`${nodeName(design, from)} → ${nodeName(design, to)} selected.`)
   }
 
   function cancel() {
@@ -56,33 +74,57 @@ export function Editor({ rules, design, start, busy, problem, onChange, onTouch,
     say(START)
   }
 
-  const spent = cost(rules, design)
   return (
     <>
-      <Board
-        design={design}
-        offered={rules.offered}
-        editing={{
-          selection,
-          targets: open,
-          onNode: pickNode,
-          onLink: (from, to) => {
-            setSelection({ from, to })
-            say(`Connection from ${nodeName(design, from)} to ${nodeName(design, to)} selected.`)
-          },
-          onEmpty: () => selection && cancel(),
-        }}
-      />
-      {design !== start && (
-        <button type="button" className="last" onClick={() => apply({ design: start, message: 'Back to the starting design.' })}>
-          Start over
-        </button>
-      )}
-      <div className="panel">
-        <div className="panel-top">
-          <p className={problem || note.failed ? 'note failed' : 'note'} role="status">{problem || note.text}</p>
-          <p className={spent > (rules.budget ?? Infinity) ? 'spent over' : 'spent'}>${spent}{rules.budget && ` / $${rules.budget}`}</p>
+      <div className="stage">
+        <Board
+          design={design}
+          offered={rules.offered}
+          editing={{ selection, targets: open, onNode: pickNode, onLink: pickLink, onEmpty: () => selection && cancel() }}
+        />
+      </div>
+
+      <Side buttons={<button type="button" className="main" onClick={onBuild}>Build</button>}>
+        {source && source !== USERS && <NodeCard design={design} rules={rules} id={source} />}
+        {brief}
+        {design !== start && (
+          <button
+            type="button"
+            onClick={() => {
+              apply({ design: start, message: 'Back to the starting design.' })
+              onBuild()
+            }}
+          >
+            Start over
+          </button>
+        )}
+        <section>
+          <h2 className="on-sky">Your parts</h2>
+          <ul className="parts">{rules.offered.map((part) => <PartCard key={part.type} part={part} />)}</ul>
+        </section>
+      </Side>
+
+      <div className="panel build">
+        <p className={problem || note.failed ? 'note failed' : 'note'} role="status">{problem || note.text}</p>
+        <div className={`tray n${rules.offered.length}${folds ? ' folds' : ''}${folds && !unfolded ? ' folded' : ''}`}>
+          {rules.offered.map((part) => {
+            const full = atLimit(rules, design, part.type)
+            return (
+              <button
+                key={part.type}
+                type="button"
+                className={familyOf(part.type)}
+                disabled={busy || full}
+                onClick={() => apply(add(design, part.type))}
+              >
+                <i className="art"><Character type={part.type} size={52} /></i>
+                <span>{componentName(part.type)}</span>
+                <small>{full ? `Limit ${rules.limits[part.type]}` : `$${part.cost}`}</small>
+              </button>
+            )
+          })}
         </div>
+        {/* These take the place of the other buttons, so the board keeps its size between two taps. */}
         {selection ? (
           <div className="buttons">
             {source !== USERS && (
@@ -93,21 +135,15 @@ export function Editor({ rules, design, start, busy, problem, onChange, onTouch,
             <button type="button" onClick={cancel}>Cancel</button>
           </div>
         ) : (
-          <div className={`buttons tray${rules.offered.length > 6 ? ' many' : rules.offered.length > 4 ? ' two-rows' : ''}`}>
-            {rules.offered.map((part) => {
-              const full = atLimit(rules, design, part.type)
-              return (
-                <button key={part.type} type="button" disabled={busy || full} onClick={() => apply(add(design, part.type))}>
-                  <span>{componentName(part.type)}</span>
-                  <small>{full ? `Limit ${rules.limits[part.type]}` : `+ $${part.cost}`}</small>
-                </button>
-              )
-            })}
+          <div className="buttons">
+            {folds && (
+              <button type="button" className="phone-only" aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)}>
+                {unfolded ? 'Hide parts' : 'Add part'}
+              </button>
+            )}
+            {children}
           </div>
         )}
-        <div className="buttons">
-          {children}
-        </div>
       </div>
     </>
   )

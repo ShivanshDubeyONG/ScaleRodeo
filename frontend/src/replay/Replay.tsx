@@ -1,37 +1,43 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
-import type { Design, Rules, Second } from '../api.ts'
+import { type ReactNode, useEffect, useState } from 'react'
+import type { Design, Overall, Rules, Second } from '../api.ts'
 import { Board } from '../board/Board.tsx'
-import { explain } from './explain.ts'
+import { NodeCard } from '../board/PartCard.tsx'
+import { whole } from '../names.ts'
+import { Side } from '../screens/Frame.tsx'
+import { stats } from '../screens/Results.tsx'
+import { describe, explain, worstOf } from './explain.ts'
 
 const MS_PER_SECOND = 350
-const CHART = { width: 360, height: 72 }
+const CHART = { width: 360, height: 40 }
 
-const PART_NAMES = { good: 'Good', late: 'Late', old: 'Out of date', failed: 'Failed' }
-
-const whole = (n: number) => Math.round(n).toLocaleString('en')
+const PART_NAMES = { good: 'Good', late: 'Late', old: 'Old', failed: 'Failed' }
+const PARTS = Object.keys(PART_NAMES) as (keyof typeof PART_NAMES)[]
 
 interface Props {
-  title: string
   design: Design
   rules: Rules
-  timeline: Second[]
+  result: { timeline: Second[]; overall: Overall }
   /** Start here and wait, instead of playing from the beginning. */
   from?: number
-  /** Lets the player pick a component and do something to it at the second on screen. */
-  act?: { onPick: () => void; controls: (second: number, picked?: string) => ReactNode }
+  /** Shown until the player plays on or picks something. */
+  news?: { text: string; failed: boolean }
+  onPick?: () => void
+  /** The top bar, around the clock. */
+  hud: (title: ReactNode, label: string) => ReactNode
+  /** What the side shows, around the component being looked at. */
+  results: (component: ReactNode) => ReactNode
+  sideButtons: ReactNode
+  /** The buttons in the panel, for the second and the component on screen. */
+  buttons: (second: number, picked?: string) => ReactNode
 }
 
 /** Plays back what the server worked out. Nothing here is calculated beyond layout. */
-export function Replay({ title, design, rules, timeline, from, act }: Props) {
+export function Replay({ design, rules, result, from, news, onPick, hud, results, sideButtons, buttons }: Props) {
+  const { timeline } = result
   const [at, setAt] = useState(from ?? 0)
   const [playing, setPlaying] = useState(from === undefined)
   const [picked, setPicked] = useState<string>()
   const last = timeline.length - 1
-  const section = useRef<HTMLElement>(null)
-
-  useEffect(() => {
-    section.current?.scrollIntoView({ block: 'start' })
-  }, [])
 
   useEffect(() => {
     if (!playing) return
@@ -44,87 +50,103 @@ export function Replay({ title, design, rules, timeline, from, act }: Props) {
   }, [at, last])
 
   const moment = timeline[at]
-  const parts = (['good', 'late', 'old', 'failed'] as const).filter((part) => part !== 'old' || timeline.some((s) => s.old > 0))
-  const jump = (second: number) => {
-    setPlaying(false)
-    setAt(second)
-  }
+  const parts = PARTS.filter((part) => part !== 'old' || timeline.some((s) => s.old > 0))
+  const looking = moment.components.find((c) => c.id === picked)
+  const fresh = news && (news.failed || (!playing && !picked && at === (from ?? 0)))
+  const words = fresh ? news.text : looking ? describe(design, looking) : explain(design, moment, rules)
+  const shown = looking ?? worstOf(moment)
 
   return (
-    <section className="replay" ref={section}>
-      <div className="explain"><h2>{title}</h2>{explain(design, moment, rules)}</div>
-      <Board
-        design={design}
-        offered={rules.offered}
-        moment={moment}
-        editing={act && {
-          selection: picked ? { node: picked } : null,
-          targets: [],
-          onNode: (id) => {
-            setPlaying(false) // so the second stays put while the player decides
-            setPicked(id === picked ? undefined : id)
-            act.onPick()
-          },
-          onEmpty: () => setPicked(undefined),
-        }}
-      />
+    <>
+      {hud(`${Math.floor((at + 1) / 60)}:${String((at + 1) % 60).padStart(2, '0')}`, `Second ${at + 1} of ${timeline.length}`)}
 
-      <div className="card">
-        <div className="legend">
-          {parts.map((part) => <span key={part}><i className={part} /> {PART_NAMES[part]} {whole(moment[part])}</span>)}
-          <span className="clock">Second {at + 1} of {timeline.length}</span>
-        </div>
-        <Chart timeline={timeline} at={at} onPick={jump} />
-        <div className="controls">
+      <div className="stage replay">
+        <Board
+          design={design}
+          offered={rules.offered}
+          moment={moment}
+          editing={{
+            selection: picked ? { node: picked } : null,
+            targets: [],
+            onNode: (id) => {
+              setPlaying(false) // so the second stays put while the player looks
+              setPicked(id === picked ? undefined : id)
+              onPick?.()
+            },
+            onEmpty: () => setPicked(undefined),
+          }}
+        />
+      </div>
+
+      <Side buttons={sideButtons}>
+        {results(<NodeCard design={design} rules={rules} id={shown.id} second={shown} />)}
+      </Side>
+
+      <div className="panel watch">
+        <p className={news?.failed ? 'explain failed' : 'explain'} role={fresh ? 'status' : undefined}>{words}</p>
+        <div className="player">
           <button
             type="button"
+            className="play"
+            aria-label={playing ? 'Pause' : at === last ? 'Replay' : 'Play'}
             onClick={() => {
               if (at === last) setAt(0)
               setPlaying(!playing)
             }}
           >
-            {playing ? 'Pause' : at === last ? 'Replay' : 'Play'}
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              <path d={playing ? 'M5 3h5v18H5zM14 3h5v18h-5z' : 'M6 3l15 9-15 9z'} />
+            </svg>
           </button>
-          <input
-            type="range"
-            min={0}
-            max={last}
-            value={at}
-            aria-label="Second"
-            aria-valuetext={`Second ${at + 1}. ${explain(design, moment, rules)}`}
-            onChange={(event) => jump(Number(event.target.value))}
-          />
+          <div className="track-box">
+            <div className="legend">
+              {parts.map((part) => <span key={part}><i className={part} /> {PART_NAMES[part]} {whole(moment[part])}</span>)}
+            </div>
+            <div className="scrub">
+              <Chart timeline={timeline} at={at} />
+              <input
+                type="range"
+                min={0}
+                max={last}
+                value={at}
+                aria-label="Second"
+                aria-valuetext={`Second ${at + 1}. ${explain(design, moment, rules)}`}
+                onChange={(event) => {
+                  setPlaying(false)
+                  setAt(Number(event.target.value))
+                }}
+              />
+            </div>
+          </div>
         </div>
+        <dl className="stats">
+          {stats(rules, result.overall).slice(0, 3).map(({ name, value, bad }) => (
+            <div key={name}><dt>{name}</dt><dd className={bad ? 'bad' : ''}>{value}</dd></div>
+          ))}
+        </dl>
+        <div className="buttons">{buttons(at, picked)}</div>
       </div>
-      {act?.controls(at, picked)}
-    </section>
+    </>
   )
 }
 
-/** One bar per second, split into good, late, out of date and failed. Tap one to jump there. */
-function Chart({ timeline, at, onPick }: { timeline: Second[]; at: number; onPick: (second: number) => void }) {
+/** One bar per second, split into good, late, out of date and failed. The slider on top of it picks the second. */
+function Chart({ timeline, at }: { timeline: Second[]; at: number }) {
   const tallest = Math.max(...timeline.map((s) => s.good + s.late + s.old + s.failed))
   const step = CHART.width / timeline.length
-  const scale = (CHART.height - 4) / tallest
+  const scale = (CHART.height - 3) / tallest
 
   return (
-    <svg className="chart" viewBox={`0 0 ${CHART.width} ${CHART.height}`} role="img" aria-label="Requests each second">
-      <rect className="cursor" x={at * step} width={step} height={CHART.height} />
+    <svg className="chart" viewBox={`0 0 ${CHART.width} ${CHART.height}`} preserveAspectRatio="none" role="img" aria-label="Requests each second">
       {timeline.map((s, i) => {
         let top = CHART.height
-        return (
-          <g key={s.second} onClick={() => onPick(i)}>
-            <rect className="hit" x={i * step} width={step} height={CHART.height}>
-              <title>{`Second ${i + 1}: ${whole(s.good)} good, ${whole(s.late)} late, ${whole(s.old)} out of date, ${whole(s.failed)} failed`}</title>
-            </rect>
-            {(['good', 'late', 'old', 'failed'] as const).map((part) => {
-              const height = s[part] * scale
-              top -= height
-              return <rect key={part} className={part} x={i * step + 0.5} y={top} width={step - 1} height={height} />
-            })}
-          </g>
-        )
+        return PARTS.map((part) => {
+          const height = s[part] * scale
+          top -= height
+          return height > 0 && <rect key={`${s.second} ${part}`} className={part} x={i * step + 0.4} y={top} width={step - 0.8} height={height} />
+        })
       })}
+      <rect className="cursor" x={at * step + step / 2 - 1.5} width={3} height={CHART.height} />
     </svg>
   )
 }

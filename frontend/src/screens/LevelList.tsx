@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getLevels, type LevelSummary } from '../api.ts'
+import { Character } from '../board/characters.tsx'
+import { APP_NAME } from '../names.ts'
 import { Stars } from './Stars.tsx'
 
 export function LevelList() {
@@ -11,20 +13,46 @@ export function LevelList() {
   }, [])
 
   return (
-    <main>
-      <h1>Levels</h1>
-      {error && <p className="error" role="alert">{error}</p>}
-      {levels?.map((level) => (
-        <a key={level.id} className="card level" href={`#/${level.id}`}>
-          <strong>{level.number}. {level.title}</strong>
-          {level.bestScore === null ? <span>Not played yet</span> : <span><Stars count={level.bestStars} /> Best {level.bestScore}</span>}
-        </a>
-      ))}
-      <h1>Simulation</h1>
-      <a className="card level" href="#/simulate">
-        <strong>Build anything, then break it</strong>
-        <span>No budget</span>
-      </a>
+    <main className="home">
+      <header className="scene">
+        <Hills />
+        <h1>{APP_NAME}</h1>
+        <div className="cast">
+          {['load-balancer', 'app-server', 'cache', 'database', 'queue'].map((type) => <Character key={type} type={type} size={96} />)}
+        </div>
+      </header>
+      <div className="lists">
+        <section>
+          <h2 className="on-sky">Solo</h2>
+          {error && <p className="card error" role="alert">{error}</p>}
+          {levels?.map((level) => (
+            <a key={level.id} className="card level" href={`#/${level.id}`}>
+              <b className="number">{level.number}</b>
+              <strong>{level.title}</strong>
+              {level.bestScore === null
+                ? <span>New</span>
+                : <span><Stars count={level.bestStars} /> Best {level.bestScore}</span>}
+            </a>
+          ))}
+        </section>
+        <section>
+          <h2 className="on-sky">Simulation</h2>
+          <a className="card level" href="#/simulate">
+            <i className="number"><Character type="database" state="STRUGGLING" size={48} /></i>
+            <strong>Build anything, then break it</strong>
+            <span>No budget</span>
+          </a>
+        </section>
+      </div>
     </main>
+  )
+}
+
+function Hills() {
+  return (
+    <svg className="hills" viewBox="0 0 264 120" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 58 Q66 22 140 52 T264 42 V120 H0Z" fill="#8EDC4E" />
+      <path d="M0 94 Q132 72 264 94 V120 H0Z" fill="#62BB35" />
+    </svg>
   )
 }

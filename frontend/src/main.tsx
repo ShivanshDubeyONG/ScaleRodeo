@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { APP_NAME } from './names.ts'
 import { LevelList } from './screens/LevelList.tsx'
 import { LevelScreen } from './screens/LevelScreen.tsx'
 import { SimulationScreen } from './screens/SimulationScreen.tsx'
@@ -16,15 +15,7 @@ function App() {
   }, [])
   const id = hash.replace(/^#\/?/, '')
 
-  return (
-    <>
-      <header>
-        <a href="#/">{APP_NAME}</a>
-        {id && <a href="#/">All levels</a>}
-      </header>
-      {!id ? <LevelList /> : id === 'simulate' ? <SimulationScreen /> : <LevelScreen key={id} id={id} />}
-    </>
-  )
+  return !id ? <LevelList /> : id === 'simulate' ? <SimulationScreen /> : <LevelScreen key={id} id={id} />
 }
 
 createRoot(document.getElementById('root')!).render(<App />)

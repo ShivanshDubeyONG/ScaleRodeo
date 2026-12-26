@@ -1,17 +1,25 @@
 import type { ComponentSecond, Design, Rules, Second } from '../api.ts'
-import { nodeName } from '../names.ts'
+import { nodeName, STATES, unitOf, whole } from '../names.ts'
 
-const whole = (n: number) => Math.round(n).toLocaleString('en')
+const unit = (c: ComponentSecond) => unitOf(c.type)
 
-/** A read can take many queries, so a database has its own unit. */
-const unit = (c: ComponentSecond) => (c.type === 'database' || c.type === 'read-replica' ? 'queries' : c.type === 'queue' ? 'tasks' : 'requests')
+/** The component to look at: the one that loses the most, or else the fullest. */
+export function worstOf(moment: Second): ComponentSecond {
+  // A full queue or a busy worker is doing its job, so they only come up when something is lost.
+  return [...moment.components]
+    .filter((c) => c.errors > 0 || (c.type !== 'queue' && c.type !== 'worker'))
+    .sort((a, b) => b.errors - a.errors || b.load - a.load)[0] ?? moment.components[0]
+}
+
+/** One component's second in words. */
+export function describe(design: Design, c: ComponentSecond): string {
+  const line = `${nodeName(design, c.id)}, ${STATES[c.state].toLowerCase()}. ${whole(c.received)} ${unit(c)} arrive, it can handle ${whole(c.capacity)}.`
+  return [line, c.waiting >= 1 && `${whole(c.waiting)} wait.`, c.errors >= 1 && `${whole(c.errors)} failed.`].filter(Boolean).join(' ')
+}
 
 /** Puts one second of the server's timeline into words. */
 export function explain(design: Design, moment: Second, rules: Rules): string {
-  // A full queue or a busy worker is doing its job, so they only come up when something is lost.
-  const worst = [...moment.components]
-    .filter((c) => c.errors > 0 || (c.type !== 'queue' && c.type !== 'worker'))
-    .sort((a, b) => b.errors - a.errors || b.load - a.load)[0]
+  const worst = worstOf(moment)
   const name = nodeName(design, worst.id)
   const down = moment.components.find((c) => c.state === 'DOWN')
   const without = down ? `${nodeName(design, down.id)} is down. ` : ''

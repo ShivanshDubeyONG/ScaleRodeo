@@ -1,0 +1,51 @@
+import type { ComponentSecond, Design, Rules } from '../api.ts'
+import { componentName, nodeName, roleOf, STATES, unitOf, whole } from '../names.ts'
+import { Character, familyOf } from './characters.tsx'
+
+/** What a component is and what it can take, before anything runs. */
+export function PartCard({ part }: { part: Rules['offered'][number] }) {
+  return (
+    <li className={`part ${familyOf(part.type)}`}>
+      <span className="art"><Character type={part.type} size={76} /></span>
+      <div>
+        <strong>{componentName(part.type)}</strong>
+        <p>{roleOf(part.type)}</p>
+        <b>{whole(part.capacity)} {unitOf(part.type)}/s, ${part.cost}</b>
+      </div>
+    </li>
+  )
+}
+
+/** One component on the board, with what is happening to it if something is running. */
+export function NodeCard({ design, rules, id, second }: { design: Design; rules: Rules; id: string; second?: ComponentSecond }) {
+  const type = design.nodes.find((n) => n.id === id)!.type
+  const part = rules.offered.find((c) => c.type === type)!
+  const trouble = second?.state === 'STRUGGLING' || second?.state === 'DOWN'
+  return (
+    <section className="card node-card wide-only">
+      <div className="node-top">
+        <span className={`art ${trouble ? 'hot' : familyOf(type)}`}><Character type={type} state={second?.state} size={84} /></span>
+        <div>
+          <h2>{nodeName(design, id)}</h2>
+          {second ? <strong className={trouble ? 'bad' : ''}>{STATES[second.state]}</strong> : <p>{roleOf(type)}</p>}
+        </div>
+      </div>
+      <dl>
+        {second && <Row name="Receiving" value={`${whole(second.received)}/s`} bad={second.received > second.capacity} />}
+        <Row name="Can handle" value={`${whole(second?.capacity ?? part.capacity)}/s`} />
+        {second && second.waiting >= 1 && <Row name="Waiting" value={whole(second.waiting)} />}
+        {second && second.errors >= 1 && <Row name="Failed" value={`${whole(second.errors)}/s`} bad />}
+        <Row name="Cost" value={`$${part.cost}`} />
+      </dl>
+    </section>
+  )
+}
+
+export function Row({ name, value, note, bad = false }: { name: string; value: string; note?: string; bad?: boolean }) {
+  return (
+    <div>
+      <dt>{name}{note && <small> {note}</small>}</dt>
+      <dd className={bad ? 'bad' : ''}>{value}</dd>
+    </div>
+  )
+}

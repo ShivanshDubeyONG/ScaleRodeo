@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { type Design, type FinalResult, getLevel, type Level, submitDesign, testDesign, type TestResult } from '../api.ts'
+import { cost } from '../board/edit.ts'
 import { Editor } from '../board/Editor.tsx'
-import { inPlainNames } from '../names.ts'
+import { inPlainNames, whole } from '../names.ts'
 import { Replay } from '../replay/Replay.tsx'
+import { Hud } from './Frame.tsx'
 import { percent, Results } from './Results.tsx'
 import { Stars } from './Stars.tsx'
 import { workload } from './workload.ts'
@@ -15,6 +17,8 @@ export function LevelScreen({ id }: { id: string }) {
   const [design, setDesign] = useState<Design>()
   const [run, setRun] = useState<Run>()
   const [watching, setWatching] = useState(false)
+  /** On a phone, whether the side covers the board. */
+  const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -23,12 +27,13 @@ export function LevelScreen({ id }: { id: string }) {
       (loaded) => {
         setLevel(loaded)
         setDesign(loaded.startingDesign)
+        setOpen(loaded.bestScore === null) // the story comes first
       },
       (e: Error) => setError(e.message),
     )
   }, [id])
 
-  if (!level || !design) return <main>{error ? <p className="error" role="alert">{error}</p> : <p>Loading</p>}</main>
+  if (!level || !design) return <Waiting error={error} />
 
   async function start(send: typeof testDesign | typeof submitDesign) {
     const sent = design!
@@ -37,68 +42,110 @@ export function LevelScreen({ id }: { id: string }) {
     try {
       const result = await send(id, sent)
       setRun((before) => ({ number: (before?.number ?? 0) + 1, design: sent, result }))
-      setWatching(true)
+      show(true)
       if ('score' in result) setLevel(await getLevel(id))
     } catch (e) {
-      setWatching(false)
+      show(false)
       setError(inPlainNames(sent, (e as Error).message))
     } finally {
       setBusy(false)
     }
   }
 
-  const final = run && 'score' in run.result
-  const edited = run && run.design !== design
-  return (
-    <main className={watching ? '' : 'building'}>
-      <h1>{level.number}. {level.title}</h1>
-      {level.bestScore !== null && <p className="best"><Stars count={level.bestStars} /> Your best: {level.bestScore}</p>}
-      <p className="goal">{level.goal}</p>
-      <details open={!run && design === level.startingDesign}>
-        <summary>The story</summary>
-        <p>{level.story}</p>
-        <p>{traffic(level)} Budget: ${level.budget}. The final test adds things nobody warned you about.</p>
-      </details>
+  function show(replay: boolean) {
+    setWatching(replay)
+    setOpen(false)
+  }
 
-      {watching && run ? (
-        <>
-          <Replay
-            key={run.number}
-            title={`${final ? 'Final test' : 'Test run'}${edited ? ', before your latest changes' : ''}`}
-            design={run.design}
-            rules={level}
-            timeline={run.result.timeline}
-          />
-          <Results rules={level} design={run.design} result={run.result} />
-          <div className="panel buttons">
-            <button type="button" className={final || edited ? 'main' : ''} onClick={() => setWatching(false)}>Fix design</button>
-            {!final && !edited && (
-              <button type="button" className="main" disabled={busy} onClick={() => start(submitDesign)}>Submit</button>
-            )}
-          </div>
-        </>
-      ) : (
-        <>
-          {run && (
-            <button type="button" className="last" onClick={() => setWatching(true)}>
-              {'score' in run.result ? `Final score ${run.result.score.total}` : `Last test: ${percent(run.result.overall.goodShare)} good`}
-              {edited ? ', before your changes' : ''}. Watch again
-            </button>
+  const final = run && 'score' in run.result ? run.result : undefined
+  const edited = run && run.design !== design
+  const hud = (board: Design, right: ReactNode) => (title: ReactNode, label?: string) => {
+    const spent = cost(level, board)
+    return (
+      <Hud
+        title={title}
+        label={label}
+        right={right}
+        goal={`${Math.round(level.target * 100)}% good in ${level.delayLimitMs} ms`}
+        detail={<span className={spent > level.budget ? 'bad' : ''}>${spent} / ${level.budget}</span>}
+        open={open}
+        onToggle={() => setOpen(!open)}
+      />
+    )
+  }
+
+  if (watching && run) {
+    const title = `${edited ? 'Earlier ' : ''}${final ? 'final test' : 'test run'}`
+    const name = title[0].toUpperCase() + title.slice(1)
+    const fix = <button type="button" className={final || edited ? 'main-wide' : ''} onClick={() => show(false)}>Fix design</button>
+    const submit = !final && !edited && (
+      <button type="button" className="main" disabled={busy} onClick={() => start(submitDesign)}>Submit</button>
+    )
+    return (
+      <main className={open ? 'frame open' : 'frame'}>
+        <Replay
+          key={run.number}
+          design={run.design}
+          rules={level}
+          result={run.result}
+          hud={hud(run.design, name)}
+          results={(component) => <Results title={name} rules={level} design={run.design} result={run.result}>{component}</Results>}
+          sideButtons={<><button type="button" onClick={() => setOpen(false)}>Watch</button>{fix}{submit}</>}
+          buttons={() => (
+            <>
+              {fix}
+              <button type="button" className={final ? 'main phone-only' : 'phone-only'} onClick={() => setOpen(true)}>
+                {final ? <>Score {final.score.total} <Stars count={final.score.stars} size={18} /></> : 'Results'}
+              </button>
+              {submit}
+            </>
           )}
-          <Editor
-            rules={level}
-            design={design}
-            start={level.startingDesign}
-            busy={busy}
-            problem={error}
-            onChange={setDesign}
-            onTouch={() => setError('')}
-          >
-            <button type="button" disabled={busy} onClick={() => start(testDesign)}>Test</button>
-            <button type="button" className="main" disabled={busy} onClick={() => start(submitDesign)}>Submit</button>
-          </Editor>
-        </>
-      )}
+        />
+      </main>
+    )
+  }
+
+  return (
+    <main className={open ? 'frame open' : 'frame'}>
+      {hud(design, level.bestScore !== null && <span className="best"><Stars count={level.bestStars} size={16} /> {level.bestScore}</span>)(`Level ${level.number}`)}
+      <Editor
+        rules={level}
+        design={design}
+        start={level.startingDesign}
+        busy={busy}
+        problem={error}
+        onChange={setDesign}
+        onTouch={() => setError('')}
+        onBuild={() => setOpen(false)}
+        brief={
+          <>
+            {run && (
+              <button type="button" className="last" onClick={() => show(true)}>
+                {final ? `Final score ${final.score.total}` : `Last test: ${percent(run.result.overall.goodShare)} good`}
+                {edited ? ', before your changes' : ''}. Watch again
+              </button>
+            )}
+            <section className="card brief">
+              <h2>{level.title}</h2>
+              <p>{level.story}</p>
+              <p><strong>{level.goal}</strong></p>
+              <p>{traffic(level)} Budget: ${level.budget}. The final test adds things nobody warned you about.</p>
+            </section>
+          </>
+        }
+      >
+        <button type="button" disabled={busy} onClick={() => start(testDesign)}>Test</button>
+        <button type="button" className="main" disabled={busy} onClick={() => start(submitDesign)}>Submit</button>
+      </Editor>
+    </main>
+  )
+}
+
+export function Waiting({ error }: { error: string }) {
+  return (
+    <main className="home waiting">
+      {error ? <p className="card error" role="alert">{error}</p> : <p className="on-sky">Loading</p>}
+      <a className="on-sky" href="#/">‹ Levels</a>
     </main>
   )
 }
@@ -107,8 +154,8 @@ function traffic(level: Level): string {
   const perSecond = Array.from({ length: level.seconds }, (_, second) =>
     level.flows.reduce((sum, flow) => (second >= flow.from && second < flow.to ? sum + flow.perSecond : sum), 0),
   )
-  const low = Math.min(...perSecond).toLocaleString('en')
-  const high = Math.max(...perSecond).toLocaleString('en')
+  const low = whole(Math.min(...perSecond))
+  const high = whole(Math.max(...perSecond))
   const amount = low === high ? `Expect about ${low} requests a second.` : `Expect ${low} to ${high} requests a second.`
   return `${amount} ${workload(level)}`.trim()
 }

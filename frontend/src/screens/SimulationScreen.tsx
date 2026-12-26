@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { type Design, type GameEvent, getSandbox, type Kind, type Sandbox, simulate, type TestResult, type Traffic } from '../api.ts'
 import { Editor } from '../board/Editor.tsx'
-import { inPlainNames, KINDS, nodeName } from '../names.ts'
+import { inPlainNames, KINDS, nodeName, whole } from '../names.ts'
 import { Replay } from '../replay/Replay.tsx'
+import { Hud } from './Frame.tsx'
+import { Waiting } from './LevelScreen.tsx'
 import { percent, Results } from './Results.tsx'
 import { workload } from './workload.ts'
 
@@ -37,6 +39,8 @@ export function SimulationScreen() {
   const [typed, setTyped] = useState<Record<Kind, string>>()
   const [run, setRun] = useState<Run>()
   const [watching, setWatching] = useState(false)
+  /** On a phone, whether the side covers the board. */
+  const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -50,7 +54,7 @@ export function SimulationScreen() {
     )
   }, [])
 
-  if (!rules || !typed) return <main>{error ? <p className="error" role="alert">{error}</p> : <p>Loading</p>}</main>
+  if (!rules || !typed) return <Waiting error={error} />
 
   async function start(sent: Pick<Run, 'design' | 'traffic' | 'events' | 'from' | 'note'>) {
     setBusy(true)
@@ -58,12 +62,18 @@ export function SimulationScreen() {
     try {
       const result = await simulate(sent.design, sent.traffic, sent.events)
       setRun((before) => ({ ...sent, number: (before?.number ?? 0) + 1, result }))
-      setWatching(true)
+      show(true)
     } catch (e) {
       setError(inPlainNames(sent.design, (e as Error).message))
     } finally {
       setBusy(false)
     }
+  }
+
+  function show(replay: boolean) {
+    setWatching(replay)
+    setOpen(false)
+    setError('')
   }
 
   /** Runs the same thing again with one more event. Whatever was done later has not happened yet, so it goes. */
@@ -74,84 +84,63 @@ export function SimulationScreen() {
     void start({ ...before, events: [...kept, event], from: second, note: `${describe(event, before.design, rules!)}${dropped} Press Play to go on.` })
   }
 
+  const words = KIND_ORDER.filter((kind) => Number(typed[kind])).map((kind) => `${whole(Number(typed[kind]))} ${KINDS[kind].toLowerCase()}`).join(', ')
+  const hud = (right: string, detail: string) => (title: ReactNode, label?: string) => (
+    <Hud title={title} label={label} right={right} goal={words ? `${words}/s` : 'No traffic'} detail={detail} open={open} onToggle={() => setOpen(!open)} />
+  )
+
   if (watching && run) {
+    const title = run.events.length ? `Run, ${run.events.length} ${run.events.length === 1 ? 'event' : 'events'}` : 'Run'
+    const edit = <button type="button" className="main" onClick={() => show(false)}>Edit</button>
     return (
-      <main className="breaking">
-        <h1>Simulation</h1>
+      <main className={open ? 'frame open' : 'frame'}>
         <Replay
           key={run.number}
-          title={run.events.length ? `Run with ${run.events.length} ${run.events.length === 1 ? 'event' : 'events'}` : 'Run'}
           design={run.design}
           rules={rules}
-          timeline={run.result.timeline}
+          result={run.result}
           from={run.from}
-          act={{
-            onPick: () => setError(''),
-            controls: (second, picked) => (
-              <div className="panel">
-                <div className="panel-top">
-                  <p className={error ? 'note failed' : 'note'} role="status">
-                    {error || (picked ? `${nodeName(run.design, picked)} picked, at second ${second + 1}.` : run.note)}
-                  </p>
-                  <button type="button" onClick={() => { setError(''); setWatching(false) }}>Edit</button>
-                </div>
-                <div className="buttons">
-                  <button type="button" disabled={busy || !picked} onClick={() => hit(run, 'KILL', second, picked)}>Kill</button>
-                  <button
-                    type="button"
-                    disabled={busy || run.design.nodes.find((n) => n.id === picked)?.type !== 'database'}
-                    onClick={() => hit(run, 'SLOW', second, picked)}
-                  >
-                    Slow
-                  </button>
-                  <button type="button" disabled={busy} onClick={() => hit(run, 'SPIKE', second)}>Spike</button>
-                </div>
-              </div>
-            ),
-          }}
+          news={error ? { text: error, failed: true } : run.from === undefined ? undefined : { text: run.note, failed: false }}
+          onPick={() => setError('')}
+          hud={hud(title, `${percent(run.result.overall.goodShare)} good`)}
+          results={(component) => (
+            <Results title={title} rules={rules} design={run.design} result={run.result}>
+              {component}
+              {run.events.length > 0 && (
+                <section className="card">
+                  <h2>What you did</h2>
+                  <ul className="events">
+                    {run.events.map((event, i) => <li key={i}>{describe(event, run.design, rules)}</li>)}
+                  </ul>
+                </section>
+              )}
+            </Results>
+          )}
+          sideButtons={<><button type="button" onClick={() => setOpen(false)}>Watch</button>{edit}</>}
+          buttons={(second, picked) => (
+            <>
+              <button type="button" disabled={busy || !picked} onClick={() => hit(run, 'KILL', second, picked)}>Kill</button>
+              <button
+                type="button"
+                disabled={busy || run.design.nodes.find((n) => n.id === picked)?.type !== 'database'}
+                onClick={() => hit(run, 'SLOW', second, picked)}
+              >
+                Slow
+              </button>
+              <button type="button" disabled={busy} onClick={() => hit(run, 'SPIKE', second)}>Spike</button>
+              <button type="button" className="phone-only" onClick={() => setOpen(true)}>Results</button>
+              {edit}
+            </>
+          )}
         />
-        {run.events.length > 0 && (
-          <section className="card">
-            <h2>What you did</h2>
-            <ul className="events">
-              {run.events.map((event) => <li key={`${event.second} ${event.action} ${event.node}`}>{describe(event, run.design, rules)}</li>)}
-            </ul>
-          </section>
-        )}
-        <Results rules={rules} design={run.design} result={run.result} />
       </main>
     )
   }
 
   const popular = rules.popular.READ
   return (
-    <main className="building sandbox">
-      <h1>Simulation</h1>
-      <p>Build anything, run it, then break it. Nothing is saved.</p>
-      <details className="card loads">
-        <summary>Traffic: {KIND_ORDER.filter((kind) => Number(typed[kind])).map((kind) => `${typed[kind]} ${KINDS[kind].toLowerCase()}`).join(', ') || 'none'} a second</summary>
-        <div>
-          {KIND_ORDER.map((kind) => (
-            <label key={kind}>
-              {KINDS[kind]} <small>up to {rules.traffic[kind].most.toLocaleString('en')}</small>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={rules.traffic[kind].most}
-                value={typed[kind]}
-                onChange={(e) => { setTyped({ ...typed, [kind]: e.target.value }); setError('') }}
-              />
-            </label>
-          ))}
-        </div>
-        <p>{workload(rules)} {popular && `${Math.round(popular.share * 100)}% of reads ask for something popular, which a cache can keep.`} A run lasts {rules.seconds} seconds.</p>
-      </details>
-      {run && (
-        <button type="button" className="last" onClick={() => { setError(''); setWatching(true) }}>
-          Last run: {percent(run.result.overall.goodShare)} good. Watch again
-        </button>
-      )}
+    <main className={open ? 'frame open' : 'frame'}>
+      {hud('No budget', 'Change')(<span className="long">Simulation</span>)}
       <Editor
         rules={rules}
         design={design}
@@ -160,6 +149,36 @@ export function SimulationScreen() {
         problem={error}
         onChange={setDesign}
         onTouch={() => setError('')}
+        onBuild={() => setOpen(false)}
+        brief={
+          <>
+            {run && (
+              <button type="button" className="last" onClick={() => show(true)}>
+                Last run: {percent(run.result.overall.goodShare)} good. Watch again
+              </button>
+            )}
+            <section className="card loads">
+              <h2>Traffic each second</h2>
+              <div>
+                {KIND_ORDER.map((kind) => (
+                  <label key={kind}>
+                    {KINDS[kind]} <small>up to {whole(rules.traffic[kind].most)}</small>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={rules.traffic[kind].most}
+                      value={typed[kind]}
+                      onChange={(e) => { setTyped({ ...typed, [kind]: e.target.value }); setError('') }}
+                    />
+                  </label>
+                ))}
+              </div>
+              <p>{workload(rules)} {popular && `${Math.round(popular.share * 100)}% of reads ask for something popular, which a cache can keep.`} A run lasts {rules.seconds} seconds.</p>
+              <p>Run it, then tap a part to kill it, or the database to slow it down. Nothing is saved.</p>
+            </section>
+          </>
+        }
       >
         <button
           type="button"
@@ -170,7 +189,7 @@ export function SimulationScreen() {
             traffic: Object.fromEntries(KIND_ORDER.map((kind) => [kind, Number(typed[kind])])) as Traffic,
             events: [],
             from: undefined,
-            note: 'Tap a part to kill it, or the database to slow it down. Spike any time.',
+            note: '',
           })}
         >
           Run
