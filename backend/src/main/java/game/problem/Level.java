@@ -1,0 +1,43 @@
+package game.problem;
+
+import java.util.List;
+import java.util.stream.Stream;
+
+import game.engine.Design;
+import game.engine.Problem;
+import game.engine.Problem.Failure;
+import game.engine.Problem.Flow;
+
+/**
+ * One problem file. Hidden flows, failures and reference designs must never reach the browser, so this record is never
+ * sent as it is.
+ *
+ * @param flows traffic the player is told about
+ * @param hiddenFlows extra traffic that only the final test adds
+ * @param simplified how the level differs from its source
+ */
+public record Level(String id, int number, String title, String story, String goal, int seconds, double trafficVariation,
+		long seed, List<Flow> flows, List<Flow> hiddenFlows, List<Failure> failures, double delayLimitMs, double target,
+		int budget, int goodCost, List<String> offered, Design startingDesign, Source source, String lesson,
+		String simplified, List<Reference> referenceDesigns) {
+
+	public record Source(String title, String url) {
+	}
+
+	public record Reference(String name, Design design) {
+	}
+
+	/** Only what the player has been told, for test runs. */
+	public Problem known() {
+		return problem(flows, List.of());
+	}
+
+	/** The final test, with the hidden parts. */
+	public Problem complete() {
+		return problem(Stream.concat(flows.stream(), hiddenFlows.stream()).toList(), failures);
+	}
+
+	private Problem problem(List<Flow> traffic, List<Failure> built) {
+		return new Problem(seconds, traffic, trafficVariation, built, delayLimitMs, target, budget, goodCost, offered);
+	}
+}

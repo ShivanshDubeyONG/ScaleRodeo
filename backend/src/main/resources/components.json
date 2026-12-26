@@ -1,0 +1,35 @@
+{
+  "entryPoints": ["load-balancer", "app-server"],
+  "components": [
+    {
+      "type": "load-balancer",
+      "cost": 30,
+      "capacity": 20000,
+      "delayMs": 1,
+      "slots": 0,
+      "healthCheckSeconds": 3,
+      "maxPerDesign": 0,
+      "connectsTo": ["app-server"]
+    },
+    {
+      "type": "app-server",
+      "cost": 40,
+      "capacity": 1000,
+      "delayMs": 20,
+      "slots": 400,
+      "healthCheckSeconds": 0,
+      "maxPerDesign": 0,
+      "connectsTo": ["database"]
+    },
+    {
+      "type": "database",
+      "cost": 90,
+      "capacity": 3000,
+      "delayMs": 5,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "maxPerDesign": 1,
+      "connectsTo": []
+    }
+  ]
+}

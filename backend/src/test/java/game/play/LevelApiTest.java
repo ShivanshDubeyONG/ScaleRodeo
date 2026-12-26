@@ -1,0 +1,202 @@
+package game.play;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import game.engine.Engine;
+import game.problem.Level;
+import game.problem.Levels;
+import jakarta.servlet.http.Cookie;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Real requests against real PostgreSQL. */
+@SpringBootTest
+@AutoConfigureMockMvc
+class LevelApiTest {
+
+	@Autowired
+	private MockMvc web;
+
+	@Autowired
+	private JdbcClient db;
+
+	@Autowired
+	private JsonMapper json;
+
+	@Autowired
+	private Levels levels;
+
+	@Autowired
+	private Engine engine;
+
+	private Level level;
+
+	private String starting;
+
+	private String better;
+
+	@BeforeEach
+	void clean() {
+		db.sql("truncate attempt, guest").update();
+		level = levels.find("solo-2").orElseThrow();
+		starting = json.writeValueAsString(level.startingDesign());
+		better = json.writeValueAsString(level.referenceDesigns().getLast().design());
+	}
+
+	private ResultActions send(String action, String body, Cookie... cookies) throws Exception {
+		var request = post("/api/levels/solo-2/" + action).contentType(MediaType.APPLICATION_JSON).content(body);
+		return web.perform(cookies.length == 0 ? request : request.cookie(cookies));
+	}
+
+	private int attempts() {
+		return db.sql("select count(*) from attempt").query(Integer.class).single();
+	}
+
+	@Test
+	void theListShowsTheLevelsThatExist() throws Exception {
+		web.perform(get("/api/levels"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.length()").value(levels.all().size()))
+			.andExpect(jsonPath("$[0].id").value("solo-2"))
+			.andExpect(jsonPath("$[0].bestScore").isEmpty());
+		web.perform(get("/api/levels/solo-99")).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void hiddenPartsNeverAppearBeforeTheFinalTest() throws Exception {
+		String view = web.perform(get("/api/levels/solo-2")).andReturn().getResponse().getContentAsString();
+		String test = send("test", starting).andReturn().getResponse().getContentAsString();
+		for (String body : new String[] { view, test }) {
+			assertThat(body).doesNotContainIgnoringCase("hidden")
+				.doesNotContain("failures", "KILL", "reference", "seed", "simplified", "lesson", "nickcraver", "DOWN",
+						"\"failure\":true");
+		}
+		assertThat(json.readTree(view).get("flows")).hasSize(level.flows().size());
+		assertThat(json.readTree(view).get("startingDesign").get("nodes")).hasSize(2);
+	}
+
+	@Test
+	void theTestRunUsesOnlyKnownTraffic() throws Exception {
+		JsonNode test = json.readTree(send("test", starting).andReturn().getResponse().getContentAsString());
+		JsonNode last = json.readTree(send("submit", starting).andReturn().getResponse().getContentAsString());
+		int surge = level.hiddenFlows().getFirst().from();
+		assertThat(last.at("/timeline/" + surge + "/newRequests").asDouble())
+			.isGreaterThan(test.at("/timeline/" + surge + "/newRequests").asDouble() + 300);
+		assertThat(test.at("/overall/failureGoodShare").isNull()).isTrue();
+		assertThat(test.has("score")).isFalse();
+	}
+
+	@Test
+	void aTestRunIsNotSaved() throws Exception {
+		send("test", starting).andExpect(status().isOk()).andExpect(jsonPath("$.timeline.length()").value(level.seconds()));
+		assertThat(attempts()).isZero();
+	}
+
+	@Test
+	void aSubmissionSavesTheScoreTheServerWorkedOut() throws Exception {
+		int expected = engine.run(level.startingDesign(), level.complete(), level.seed()).score().total();
+		send("submit", starting).andExpect(status().isOk())
+			.andExpect(jsonPath("$.score.total").value(expected))
+			.andExpect(jsonPath("$.score.stars").value(0))
+			.andExpect(jsonPath("$.source.url").value(level.source().url()));
+		assertThat(expected).isLessThan(50);
+		assertThat(db.sql("select score from attempt").query(Integer.class).list()).containsExactly(expected);
+		assertThat(db.sql("select design->'nodes'->0->>'type' from attempt").query(String.class).single())
+			.isEqualTo("app-server");
+	}
+
+	@Test
+	void theStrongerDesignEarns3StarsAndIsStillThereAfterAReload() throws Exception {
+		MockHttpServletResponse first = send("submit", starting).andReturn().getResponse();
+		assertThat(first.getHeader("Set-Cookie")).contains("guest=", "HttpOnly", "SameSite=Lax");
+		Cookie guest = first.getCookie("guest");
+
+		send("submit", better, guest).andExpect(status().isOk()).andExpect(jsonPath("$.score.stars").value(3));
+		send("submit", starting, guest).andExpect(status().isOk());
+
+		int best = engine.run(level.referenceDesigns().getLast().design(), level.complete(), level.seed()).score().total();
+		web.perform(get("/api/levels").cookie(guest))
+			.andExpect(jsonPath("$[0].bestScore").value(best))
+			.andExpect(jsonPath("$[0].bestStars").value(3));
+		web.perform(get("/api/levels/solo-2").cookie(guest)).andExpect(jsonPath("$.bestScore").value(best));
+		assertThat(db.sql("select count(*) from guest").query(Integer.class).single()).isEqualTo(1);
+
+		// Someone else sees nothing of it.
+		web.perform(get("/api/levels").cookie(new Cookie("guest", UUID.randomUUID().toString())))
+			.andExpect(jsonPath("$[0].bestScore").isEmpty());
+	}
+
+	@Test
+	void manyPageLoadsDoNotUseUpTheDatabaseConnections() throws Exception {
+		Cookie guest = send("submit", starting).andReturn().getResponse().getCookie("guest");
+		for (int load = 0; load < 30; load++) {
+			web.perform(get("/api/levels").cookie(guest)).andExpect(status().isOk());
+			web.perform(get("/api/levels/solo-2").cookie(guest)).andExpect(status().isOk());
+		}
+	}
+
+	@Test
+	void aCookieWeDidNotIssueGetsAFreshGuest() throws Exception {
+		for (String value : new String[] { "nonsense", UUID.randomUUID().toString() }) {
+			Cookie issued = send("submit", starting, new Cookie("guest", value)).andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getCookie("guest");
+			assertThat(issued.getValue()).isNotEqualTo(value);
+		}
+	}
+
+	@Test
+	void aScoreSentByTheBrowserIsRejected() throws Exception {
+		send("submit", starting.replaceFirst("\\{", "{\"score\":100,")).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.issues[0].code").value("malformed"));
+		send("submit", starting.replaceFirst("\"id\":", "\"stars\":3,\"id\":")).andExpect(status().isBadRequest());
+		assertThat(attempts()).isZero();
+	}
+
+	@Test
+	void badDesignsAreRejectedAndNotSaved() throws Exception {
+		String overBudget = """
+				{"nodes":[{"id":"lb","type":"load-balancer"},{"id":"db","type":"database"},{"id":"a","type":"app-server"},
+				{"id":"b","type":"app-server"},{"id":"c","type":"app-server"},{"id":"d","type":"app-server"},
+				{"id":"e","type":"app-server"}],"links":[{"from":"users","to":"lb"},{"from":"lb","to":"a"},
+				{"from":"lb","to":"b"},{"from":"lb","to":"c"},{"from":"lb","to":"d"},{"from":"lb","to":"e"},
+				{"from":"a","to":"db"},{"from":"b","to":"db"},{"from":"c","to":"db"},{"from":"d","to":"db"},
+				{"from":"e","to":"db"}]}""";
+		String unknown = starting.replace("\"type\":\"app-server\"", "\"type\":\"cache\"");
+		String illegal = starting.replace("\"from\":\"users\",\"to\":\"app-server-1\"",
+				"\"from\":\"users\",\"to\":\"database-1\"");
+
+		for (String action : new String[] { "test", "submit" }) {
+			rejected(action, overBudget, "over_budget");
+			rejected(action, unknown, "unknown_component");
+			rejected(action, illegal, "illegal_link");
+			rejected(action, "{\"nodes\":[],\"links\":[]}", "empty");
+			rejected(action, "{}", "malformed");
+			send(action, "not json").andExpect(status().isBadRequest());
+		}
+		assertThat(attempts()).isZero();
+	}
+
+	private void rejected(String action, String design, String code) throws Exception {
+		send(action, design).andExpect(status().isUnprocessableContent())
+			.andExpect(jsonPath("$.issues[0].code").value(code));
+	}
+}

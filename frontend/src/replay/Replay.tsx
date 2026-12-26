@@ -1,0 +1,108 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Design, Level, Second } from '../api.ts'
+import { Board } from '../board/Board.tsx'
+import { explain } from './explain.ts'
+
+const MS_PER_SECOND = 350
+const CHART = { width: 360, height: 72 }
+
+const whole = (n: number) => Math.round(n).toLocaleString('en')
+
+interface Props {
+  design: Design
+  offered: Level['offered']
+  timeline: Second[]
+}
+
+/** Plays back what the server worked out. Nothing here is calculated beyond layout. */
+export function Replay({ design, offered, timeline }: Props) {
+  const [at, setAt] = useState(0)
+  const [playing, setPlaying] = useState(true)
+  const last = timeline.length - 1
+  const section = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    section.current?.scrollIntoView({ block: 'start' })
+  }, [])
+
+  useEffect(() => {
+    if (!playing) return
+    const timer = setInterval(() => setAt((now) => Math.min(now + 1, last)), MS_PER_SECOND)
+    return () => clearInterval(timer)
+  }, [playing, last])
+
+  useEffect(() => {
+    if (at === last) setPlaying(false)
+  }, [at, last])
+
+  const moment = timeline[at]
+  const jump = (second: number) => {
+    setPlaying(false)
+    setAt(second)
+  }
+
+  return (
+    <section className="replay" ref={section}>
+      <p className="explain">{explain(design, moment)}</p>
+      <Board design={design} offered={offered} moment={moment} />
+
+      <div className="card">
+        <div className="legend">
+          <span><i className="good" /> Good {whole(moment.good)}</span>
+          <span><i className="late" /> Late {whole(moment.late)}</span>
+          <span><i className="failed" /> Failed {whole(moment.failed)}</span>
+          <span className="clock">Second {at + 1} of {timeline.length}</span>
+        </div>
+        <Chart timeline={timeline} at={at} onPick={jump} />
+        <div className="controls">
+          <button
+            type="button"
+            onClick={() => {
+              if (at === last) setAt(0)
+              setPlaying(!playing)
+            }}
+          >
+            {playing ? 'Pause' : at === last ? 'Replay' : 'Play'}
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={last}
+            value={at}
+            aria-label="Second"
+            aria-valuetext={`Second ${at + 1}. ${explain(design, moment)}`}
+            onChange={(event) => jump(Number(event.target.value))}
+          />
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/** One bar per second, split into good, late and failed. Tap one to jump there. */
+function Chart({ timeline, at, onPick }: { timeline: Second[]; at: number; onPick: (second: number) => void }) {
+  const tallest = Math.max(...timeline.map((s) => s.good + s.late + s.failed))
+  const step = CHART.width / timeline.length
+  const scale = (CHART.height - 4) / tallest
+
+  return (
+    <svg className="chart" viewBox={`0 0 ${CHART.width} ${CHART.height}`} role="img" aria-label="Requests each second">
+      <rect className="cursor" x={at * step} width={step} height={CHART.height} />
+      {timeline.map((s, i) => {
+        let top = CHART.height
+        return (
+          <g key={s.second} onClick={() => onPick(i)}>
+            <rect className="hit" x={i * step} width={step} height={CHART.height}>
+              <title>{`Second ${i + 1}: ${whole(s.good)} good, ${whole(s.late)} late, ${whole(s.failed)} failed`}</title>
+            </rect>
+            {(['good', 'late', 'failed'] as const).map((part) => {
+              const height = s[part] * scale
+              top -= height
+              return <rect key={part} className={part} x={i * step + 0.5} y={top} width={step - 1} height={height} />
+            })}
+          </g>
+        )
+      })}
+    </svg>
+  )
+}

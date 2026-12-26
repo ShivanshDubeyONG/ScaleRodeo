@@ -1,0 +1,127 @@
+package game.play;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import game.engine.Component;
+import game.engine.Components;
+import game.engine.Design;
+import game.engine.DesignCheck;
+import game.engine.Engine;
+import game.engine.InvalidDesignException;
+import game.engine.InvalidDesignException.Issue;
+import game.engine.Problem;
+import game.engine.Problem.Flow;
+import game.engine.Result;
+import game.engine.Result.Overall;
+import game.engine.Result.Score;
+import game.engine.Result.Second;
+import game.play.Attempts.Best;
+import game.problem.Level;
+import game.problem.Levels;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+@RestController
+@RequestMapping("/api/levels")
+class LevelController {
+
+	record LevelSummary(String id, int number, String title, Integer bestScore, int bestStars) {
+	}
+
+	/** What a player may know before the final test. Hidden parts are left out by not being listed here. */
+	record LevelView(String id, int number, String title, String story, String goal, int seconds, List<Flow> flows,
+			double delayLimitMs, double target, int budget, int goodCost, List<Component> offered, Design startingDesign,
+			Integer bestScore, int bestStars) {
+	}
+
+	/** No score: it would leave out the hidden parts and mislead. */
+	record TestResult(Overall overall, List<Second> timeline) {
+	}
+
+	record FinalResult(Score score, Overall overall, List<Second> timeline, String lesson, Level.Source source) {
+	}
+
+	private final Levels levels;
+
+	private final Components components;
+
+	private final Engine engine;
+
+	private final Attempts attempts;
+
+	private final Guests guests;
+
+	LevelController(Levels levels, Components components, Engine engine, Attempts attempts, Guests guests) {
+		this.levels = levels;
+		this.components = components;
+		this.engine = engine;
+		this.attempts = attempts;
+		this.guests = guests;
+	}
+
+	@GetMapping
+	List<LevelSummary> list(HttpServletRequest request) {
+		Map<String, Best> best = best(request);
+		return levels.all().stream().map(level -> {
+			Best own = best.get(level.id());
+			return new LevelSummary(level.id(), level.number(), level.title(), own == null ? null : own.score(),
+					own == null ? 0 : own.stars());
+		}).toList();
+	}
+
+	@GetMapping("/{id}")
+	LevelView show(@PathVariable String id, HttpServletRequest request) {
+		Level level = level(id);
+		Best own = best(request).get(id);
+		return new LevelView(level.id(), level.number(), level.title(), level.story(), level.goal(), level.seconds(),
+				level.flows(), level.delayLimitMs(), level.target(), level.budget(), level.goodCost(),
+				level.offered().stream().map(components::find).toList(), level.startingDesign(),
+				own == null ? null : own.score(), own == null ? 0 : own.stars());
+	}
+
+	@PostMapping("/{id}/test")
+	TestResult test(@PathVariable String id, @RequestBody Design design, HttpServletRequest request,
+			HttpServletResponse response) {
+		Level level = level(id);
+		Result result = run(design, level.known(), level.seed());
+		guests.findOrCreate(request, response);
+		return new TestResult(result.overall(), result.timeline());
+	}
+
+	@PostMapping("/{id}/submit")
+	FinalResult submit(@PathVariable String id, @RequestBody Design design, HttpServletRequest request,
+			HttpServletResponse response) {
+		Level level = level(id);
+		Result result = run(design, level.complete(), level.seed());
+		UUID guest = guests.findOrCreate(request, response);
+		attempts.save(guest, id, design, result.score());
+		return new FinalResult(result.score(), result.overall(), result.timeline(), level.lesson(), level.source());
+	}
+
+	private Result run(Design design, Problem problem, long seed) {
+		List<Issue> issues = DesignCheck.all(design, problem, components);
+		if (!issues.isEmpty()) {
+			throw new InvalidDesignException(issues);
+		}
+		return engine.run(design, problem, seed);
+	}
+
+	private Level level(String id) {
+		return levels.find(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+	}
+
+	private Map<String, Best> best(HttpServletRequest request) {
+		return guests.find(request).map(attempts::best).orElse(Map.of());
+	}
+}

@@ -1,0 +1,94 @@
+:root {
+  --sky: #5cc6fa;
+  --blue: #1768e0;
+  --yellow: #ffd02e;
+  --sand: #f7e2ae;
+  --ink: #10264a;
+  --good: #38c94f;
+  --late: #ffb000;
+  --failed: #ff5a4a;
+  --bad-text: #b3261e;
+  color: var(--ink);
+  background: var(--sky);
+  font: 16px/1.45 system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 6px 16px; background: var(--blue); border-bottom: 3px solid var(--ink);
+}
+header a { color: #fff; font-weight: 700; text-decoration: none; padding: 8px 0; min-height: 44px; display: flex; align-items: center; }
+main { max-width: 520px; margin: 0 auto; padding: 12px 12px 96px; }
+h1 { font-size: 1.35rem; margin: 4px 0; }
+h2 { font-size: 1.1rem; margin: 0; }
+p { margin: 6px 0; }
+a { color: #0b4db3; }
+summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+
+.card { background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 12px; margin: 10px 0; }
+.level { display: flex; justify-content: space-between; gap: 12px; color: inherit; text-decoration: none; }
+.level span { white-space: nowrap; }
+.goal { font-weight: 600; }
+.best { font-weight: 600; }
+.error { background: #fff; border: 3px solid var(--bad-text); border-radius: 12px; padding: 10px; }
+.bad { color: var(--bad-text); }
+
+.results dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 10px; margin: 10px 0 0; }
+.results dt { font-size: 0.8rem; }
+.results dd { margin: 0; font-weight: 700; font-size: 1.1rem; }
+.results .note { font-weight: 400; font-size: 0.8rem; }
+
+.explain { background: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 8px 12px; min-height: 4.6em; margin: 0 0 8px; font-weight: 600; }
+.replay { padding-top: 8px; }
+
+.board { display: block; width: 100%; background: var(--sand); border: 3px solid var(--ink); border-radius: 18px; }
+.board text { text-anchor: middle; fill: var(--ink); }
+.board .name { font-size: 15px; font-weight: 700; }
+.board .small { font-size: 13px; }
+.board .on-blue { fill: #fff; }
+.board .bad { fill: var(--bad-text); font-weight: 700; }
+.users { fill: var(--blue); stroke: var(--ink); stroke-width: 2.5; }
+.node { fill: #fff; stroke: var(--ink); stroke-width: 2.5; }
+.node.failed { fill: #ffe3df; stroke: var(--failed); stroke-width: 4; }
+.node.down { fill: #d9dee7; stroke-dasharray: 6 4; }
+.track { fill: #d5dce8; }
+.pipe-edge { stroke: var(--ink); stroke-width: 15; }
+.pipe { stroke: #fff; stroke-width: 10; }
+.traffic {
+  stroke: var(--blue); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 0.1 12;
+  animation: flow 0.5s linear infinite;
+}
+.traffic.trouble { stroke: var(--failed); }
+@keyframes flow { to { stroke-dashoffset: -12.1; } }
+@media (prefers-reduced-motion: reduce) { .traffic { animation: none; } }
+
+rect.good, i.good { fill: var(--good); background: var(--good); }
+rect.late, i.late { fill: var(--late); background: var(--late); }
+rect.failed, i.failed { fill: var(--failed); background: var(--failed); }
+rect.fill.down { fill: #7d8799; }
+.node.good, .node.late { fill: #fff; }
+.node.failed { fill: #ffe3df; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; }
+.legend .clock { margin-left: auto; }
+.chart { display: block; width: 100%; margin: 8px 0; }
+.chart .hit { fill: transparent; cursor: pointer; }
+.chart .cursor { fill: var(--ink); opacity: 0.25; }
+.controls { display: flex; gap: 12px; align-items: center; }
+.controls input { flex: 1; min-width: 0; height: 44px; }
+
+button {
+  min-height: 48px; padding: 0 18px; font: inherit; font-weight: 700; color: var(--ink);
+  background: #fff; border: 3px solid var(--ink); border-radius: 12px; cursor: pointer;
+}
+button.main { background: var(--yellow); }
+button:disabled { opacity: 0.6; cursor: default; }
+.actions {
+  position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 12px; justify-content: center;
+  padding: 10px 12px; background: var(--blue); border-top: 3px solid var(--ink);
+}
+.actions button { flex: 1; max-width: 250px; }
+.stars { color: #8a5a00; letter-spacing: 1px; }

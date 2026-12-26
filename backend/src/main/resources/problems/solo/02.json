@@ -1,0 +1,84 @@
+{
+  "id": "solo-2",
+  "number": 2,
+  "title": "One server is not enough",
+  "story": "Pebblenote is a small site where students ask and answer homework questions. Everything runs on one app server and one database. Most of the day that is plenty. In the evening everyone logs on at once, pages hang, people hit refresh, and it gets worse. Exams start next week, and nobody has ever checked what happens if that one server dies.",
+  "goal": "Answer at least 98% of requests within 300 ms, all evening.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 2016,
+  "flows": [
+    { "kind": "READ", "perSecond": 620, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 80, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 700, "from": 20, "to": 55 },
+    { "kind": "WRITE", "perSecond": 100, "from": 20, "to": 55 }
+  ],
+  "hiddenFlows": [
+    { "kind": "READ", "perSecond": 350, "from": 32, "to": 38 }
+  ],
+  "failures": [
+    { "effect": "KILL", "type": "app-server", "from": 62, "to": 80, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.98,
+  "budget": 300,
+  "goodCost": 200,
+  "offered": ["app-server", "load-balancer", "database"],
+  "startingDesign": {
+    "nodes": [
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "app-server-1" },
+      { "from": "app-server-1", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Stack Overflow: The Architecture, 2016 Edition, by Nick Craver",
+    "url": "https://nickcraver.com/blog/2016/02/17/stack-overflow-the-architecture-2016-edition/"
+  },
+  "lesson": "A load balancer lets several app servers share the work. Keep more of them than an average moment needs: spare capacity absorbs a rush, and a spare server means losing one does not take the site down.",
+  "simplified": "In 2016 the real site had nine main web servers behind load balancers. Its author says one server could carry the whole site and had done so by accident, but calls that a bad idea, and gives headroom, redundancy and rolling releases as reasons for having more. Here one server cannot carry the rush, so the need for more is easy to see. Traffic, capacities and prices are made up and much smaller. The cache, search, second data centre and database replicas are left out, and so is the need for a second load balancer.",
+  "referenceDesigns": [
+    {
+      "name": "Two servers, lowest cost",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "database-1" }
+        ]
+      }
+    },
+    {
+      "name": "Three servers, room to spare",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "database-1" }
+        ]
+      }
+    }
+  ]
+}

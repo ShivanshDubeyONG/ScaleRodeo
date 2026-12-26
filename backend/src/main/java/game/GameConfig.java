@@ -1,0 +1,32 @@
+package game;
+
+import java.io.IOException;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.ClassPathResource;
+
+import game.engine.Balance;
+import game.engine.Components;
+import game.engine.Engine;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Reads the balance files and hands them to the engine, which knows nothing about files or Spring. */
+@Configuration
+class GameConfig {
+
+	@Bean
+	Components components(JsonMapper json) throws IOException {
+		return json.readValue(new ClassPathResource("components.json").getContentAsByteArray(), Components.class);
+	}
+
+	@Bean
+	Balance balance(JsonMapper json) throws IOException {
+		return json.readValue(new ClassPathResource("balance.json").getContentAsByteArray(), Balance.class);
+	}
+
+	@Bean
+	Engine engine(Components components, Balance balance) {
+		return new Engine(components, balance);
+	}
+}

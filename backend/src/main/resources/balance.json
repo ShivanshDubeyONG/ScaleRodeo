@@ -1,0 +1,13 @@
+{
+  "goalPoints": 60,
+  "costPoints": 20,
+  "failurePoints": 20,
+  "goalFloor": 0.5,
+  "stars": [50, 70, 85],
+  "busyAt": 0.7,
+  "strugglingAt": 0.95,
+  "slowestAt": 0.95,
+  "timeoutMs": 2000,
+  "retryShare": 0.5,
+  "upShare": 0.95
+}

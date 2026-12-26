@@ -1,0 +1,32 @@
+package game.play;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import game.engine.InvalidDesignException;
+import game.engine.InvalidDesignException.Issue;
+
+/** Every rejected design comes back in one shape: a list of issues the browser can show. */
+@RestControllerAdvice
+class Errors {
+
+	record Rejection(List<Issue> issues) {
+	}
+
+	@ExceptionHandler
+	@ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+	Rejection invalid(InvalidDesignException invalid) {
+		return new Rejection(invalid.issues());
+	}
+
+	@ExceptionHandler
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	Rejection unreadable(HttpMessageNotReadableException unreadable) {
+		return new Rejection(List.of(new Issue("malformed", "Send only a design: nodes and links, and nothing else.")));
+	}
+}

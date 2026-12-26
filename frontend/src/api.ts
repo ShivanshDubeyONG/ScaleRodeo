@@ -1,0 +1,89 @@
+export interface Design {
+  nodes: { id: string; type: string }[]
+  links: { from: string; to: string }[]
+}
+
+export type State = 'IDLE' | 'BUSY' | 'STRUGGLING' | 'DOWN'
+
+export interface ComponentSecond {
+  id: string
+  type: string
+  received: number
+  capacity: number
+  load: number
+  delayMs: number
+  errors: number
+  waiting: number
+  state: State
+}
+
+export interface Second {
+  second: number
+  newRequests: number
+  retries: number
+  good: number
+  late: number
+  failed: number
+  delayMs: number
+  failure: boolean
+  components: ComponentSecond[]
+}
+
+export interface Overall {
+  goalMet: boolean
+  goodShare: number
+  failureGoodShare: number | null
+  p99DelayMs: number | null
+  uptime: number
+  cost: number
+}
+
+export interface LevelSummary {
+  id: string
+  number: number
+  title: string
+  bestScore: number | null
+  bestStars: number
+}
+
+export interface Level extends LevelSummary {
+  story: string
+  goal: string
+  seconds: number
+  flows: { kind: string; perSecond: number; from: number; to: number }[]
+  delayLimitMs: number
+  target: number
+  budget: number
+  goodCost: number
+  offered: { type: string; cost: number; capacity: number; delayMs: number }[]
+  startingDesign: Design
+}
+
+export interface TestResult {
+  overall: Overall
+  timeline: Second[]
+}
+
+export interface FinalResult extends TestResult {
+  score: { total: number; stars: number; goalPoints: number; costPoints: number; failurePoints: number }
+  lesson: string
+  source: { title: string; url: string }
+}
+
+async function call<T>(path: string, design?: Design): Promise<T> {
+  const response = await fetch(
+    `/api/levels${path}`,
+    design && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(design) },
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    const issues: { message: string }[] = body?.issues ?? []
+    throw new Error(issues.map((issue) => issue.message).join(' ') || 'The server did not answer. Try again.')
+  }
+  return response.json()
+}
+
+export const getLevels = () => call<LevelSummary[]>('')
+export const getLevel = (id: string) => call<Level>(`/${encodeURIComponent(id)}`)
+export const testDesign = (id: string, design: Design) => call<TestResult>(`/${encodeURIComponent(id)}/test`, design)
+export const submitDesign = (id: string, design: Design) => call<FinalResult>(`/${encodeURIComponent(id)}/submit`, design)
