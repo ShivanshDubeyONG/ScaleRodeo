@@ -1,6 +1,6 @@
 # Scale Rodeo
 
-A 1v1 system design game. Right now: Solo Levels 1 to 5, where you build, test and submit your own designs, then get a review of what to change. See [the plan](docs/PLAN.md) for what comes next.
+A 1v1 system design game. Right now: Solo Levels 1 to 5, where you build, test and submit your own designs, then get a review of what to change. In Simulation you set the traffic, build anything and break it while it runs. See [the plan](docs/PLAN.md) for what comes next.
 
 Needs Java 25, Node 22 and PostgreSQL 18. Commands are for PowerShell, from the project folder.
 

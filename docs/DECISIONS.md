@@ -42,6 +42,15 @@
 - **The bottleneck is the cause, not where requests fail.** A server held up by a slow database is not blamed for it. When files only came a long way, no component is blamed.
 - **Not graded** means the design cannot run without that component, so there is nothing to compare.
 
+## Simulation
+
+- **An event is part of the run.** The browser sends the design, the traffic and every event so far, and the server runs all of it again with the same seed. Nothing is kept between requests.
+- **Going back and doing something else** drops the events that came later, because they have not happened yet.
+- **A killed component stays down.** A spike (3 times the traffic) and a slow database (5 times slower) last 15 seconds, so the recovery can be seen too.
+- **The same thing cannot be done twice at once**, such as slowing a database that is already slow. This also limits how many events fit in a run.
+- **Limits per type cap the size**, 17 components in all, so the board still works on a phone. There is one database, as in Solo, and no budget.
+- **The goal is 90%**, because about 15% of files are rarely asked for and always come the long way.
+
 ## Backend
 
 - **Test runs return no score**, because one without the hidden parts would mislead.

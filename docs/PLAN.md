@@ -1,6 +1,6 @@
 # Scale Rodeo PLAN: Phase 1, "is it fun?"
 
-Status: **approved on 2026-12-27, including the defaults in section 10.** Steps finished: 1 to 5. Step 6 has not started.
+Status: **approved on 2026-12-27, including the defaults in section 10.** Steps finished: 1 to 6. Step 7 has not started.
 
 Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. This plan covers Phase 1 only. Later phases are planned when they arrive.
 
@@ -51,6 +51,7 @@ backend/src/main/resources/
   components.json    capacity, delay, cost, failure and allowed connections per component
   balance.json       score weights, star limits, review limits
   problems/solo/     01.json to 05.json
+  problems/sandbox.json  traffic, caps and events of Simulation mode
 frontend/src/
   board/      SVG board, tap to place, tap to connect, automatic layout
   replay/     plays the timeline the server returns
@@ -130,7 +131,8 @@ A guest is a random id in an HttpOnly cookie, with no personal data. Phase 2 lin
 | `GET /api/levels/{id}` | The problem, without hidden flows, failures or reference designs |
 | `POST /api/levels/{id}/test` | Runs the known traffic only. Not saved |
 | `POST /api/levels/{id}/submit` | Final test with hidden parts. Saves it, returns score, timeline and review |
-| `POST /api/simulate` | Simulation mode. Size and traffic are capped |
+| `GET /api/simulate` | What Simulation mode offers: components, traffic caps and events |
+| `POST /api/simulate` | Runs a design, traffic and events. Size and traffic are capped, and nothing is saved |
 
 The browser sends only a design. The server checks components, connections and budget, then calculates everything.
 
@@ -175,6 +177,8 @@ Each step runs and can be tried before the next one starts.
 Step 3's real-phone check passed on 2026-12-27: Level 2 was built, tested and submitted on an Android phone.
 
 Step 5 was checked on 2026-12-27 in an emulated phone at 320 px and on desktop, not yet on a real phone. The slowest review of 325 designs for Level 5 took 131 ms.
+
+Step 6 was checked on 2026-12-27 in an emulated phone at 320 px and on desktop, not yet on a real phone.
 
 Step 7 has two visual references: `design/visual-samples.html` and `design/visual-samples.pdf`. The owner wants the app to look exactly like them. Open both before starting, and match them on the real screens: bright blue framing, a sandy playfield, yellow main buttons, characters whose state shows their load, and the compact phone board and action bar. Keep the Scale Rodeo name and the real component names.
 

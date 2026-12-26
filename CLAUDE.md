@@ -6,7 +6,7 @@ Read before working, all in `docs/`: `MVP.md` (what to build), `HANDOFF.md` (how
 
 ## Current state
 
-Phase 1, approved on 2026-12-27. Steps 1 to 5 of `PLAN.md` are finished. Step 6 has not started. Update this line as steps finish.
+Phase 1, approved on 2026-12-27. Steps 1 to 6 of `PLAN.md` are finished. Step 7 has not started. Update this line as steps finish.
 
 ## Stack: locked
 
