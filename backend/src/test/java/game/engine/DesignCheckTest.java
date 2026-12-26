@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -49,16 +50,13 @@ class DesignCheckTest {
 		assertThat(codes(List.of(APP, DB), List.of(ENTRY, new Link("app", "ghost")))).containsExactly("unknown_node");
 		assertThat(codes(List.of(APP, APP, DB), List.of(ENTRY, APP_TO_DB))).containsExactly("bad_id");
 		assertThat(codes(List.of(APP, new Node("x", "blockchain")), List.of(ENTRY))).containsExactly("unknown_component");
-		assertThat(codes(List.of(APP, DB, new Node("db2", "database")),
-				List.of(ENTRY, APP_TO_DB, new Link("app", "db2"))))
-			.containsExactly("too_many");
 		assertThat(DesignCheck.graph(new Design(null, null), COMPONENTS)).extracting(Issue::code).containsExactly("malformed");
 	}
 
 	@Test
 	void loopsAreRejected() {
 		// The real connection rules cannot form a loop yet, so this uses a server that may call other servers.
-		Component chatty = new Component("app-server", 40, 100, 10, 20, 0, 0, List.of("app-server", "database"));
+		Component chatty = new Component("app-server", 40, 100, 10, 20, 0, List.of("app-server", "database"));
 		Components components = new Components(List.of("app-server"), List.of(chatty, DATABASE));
 		Design loop = new Design(List.of(APP, new Node("app2", "app-server"), DB),
 				List.of(ENTRY, APP_TO_DB, new Link("app", "app2"), new Link("app2", "app")));
@@ -69,13 +67,26 @@ class DesignCheckTest {
 	}
 
 	@Test
+	void onlyAProblemCanLimitHowManyOfAComponentThereAre() {
+		Design twoDatabases = new Design(List.of(APP, DB, new Node("db2", "database")),
+				List.of(ENTRY, APP_TO_DB, new Link("app", "db2")));
+		Problem p = steady(1);
+		assertThat(DesignCheck.all(twoDatabases, p, COMPONENTS)).isEmpty();
+
+		Problem limited = new Problem(p.seconds(), p.flows(), 0, p.failures(), 300, 0.99, 300, 200, p.offered(),
+				Map.of("database", 1));
+		assertThat(DesignCheck.all(twoDatabases, limited, COMPONENTS)).extracting(Issue::code).containsExactly("too_many");
+		assertThat(DesignCheck.all(balanced(3), limited, COMPONENTS)).isEmpty();
+	}
+
+	@Test
 	void budgetAndAvailabilityAreChecked() {
 		// 30 + 90 + 5 * 40 = 320, over the budget of 300.
 		assertThat(DesignCheck.all(balanced(5), steady(1), COMPONENTS)).extracting(Issue::code).containsExactly("over_budget");
 
 		Problem p = steady(1);
 		Problem noBalancer = new Problem(p.seconds(), p.flows(), 0, p.failures(), 300, 0.99, 300, 200,
-				List.of("app-server", "database"));
+				List.of("app-server", "database"), Map.of());
 		assertThat(DesignCheck.all(balanced(2), noBalancer, COMPONENTS)).extracting(Issue::code)
 			.containsExactly("not_available");
 	}

@@ -9,13 +9,14 @@ const CHART = { width: 360, height: 72 }
 const whole = (n: number) => Math.round(n).toLocaleString('en')
 
 interface Props {
+  title: string
   design: Design
   offered: Level['offered']
   timeline: Second[]
 }
 
 /** Plays back what the server worked out. Nothing here is calculated beyond layout. */
-export function Replay({ design, offered, timeline }: Props) {
+export function Replay({ title, design, offered, timeline }: Props) {
   const [at, setAt] = useState(0)
   const [playing, setPlaying] = useState(true)
   const last = timeline.length - 1
@@ -43,7 +44,7 @@ export function Replay({ design, offered, timeline }: Props) {
 
   return (
     <section className="replay" ref={section}>
-      <p className="explain">{explain(design, moment)}</p>
+      <div className="explain"><h2>{title}</h2>{explain(design, moment)}</div>
       <Board design={design} offered={offered} moment={moment} />
 
       <div className="card">

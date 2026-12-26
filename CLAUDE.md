@@ -2,11 +2,11 @@
 
 Scale Rodeo is a 1v1 system design game. Two players get the same real-world problem, each builds a system, and a simulation picks the winner.
 
-Read before working: `MVP.md` (what to build), `HANDOFF.md` (how to build it), `PLAN.md` (current phase). Look at `design/visual-samples.pdf` for the look. `MVP.md` wins on product, `HANDOFF.md` on engineering.
+Read before working, all in `docs/`: `MVP.md` (what to build), `HANDOFF.md` (how to build it), `PLAN.md` (current phase). Look at `design/visual-samples.pdf` for the look. `MVP.md` wins on product, `HANDOFF.md` on engineering.
 
 ## Current state
 
-Phase 1, approved on 2026-12-27. Steps 1 and 2 of `PLAN.md` are finished. Step 3 has not started. Update this line as steps finish.
+Phase 1, approved on 2026-12-27. Steps 1 and 2 of `PLAN.md` are finished. Step 3 is built and passes its tests, but still needs a check on a real phone. Step 4 has not started. Update this line as steps finish.
 
 ## Stack: locked
 
@@ -36,7 +36,7 @@ Do not add or swap a language, framework, database, service or library. If one s
 - Follow the build steps in `PLAN.md` in order. Each must run and pass its tests before the next.
 - Build only what the current phase lists. Do not start later-phase features early.
 - Simple, direct code. No layers "for later". Reuse before writing something new. Comment only what code cannot explain.
-- Docs are `PLAN.md`, `README.md` and `DECISIONS.md` (one or two lines per important choice). Do not create others.
+- Docs are `README.md` at the top, and `PLAN.md` and `DECISIONS.md` (one or two lines per important choice) in `docs/`. Do not create others.
 
 ## Always test
 

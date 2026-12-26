@@ -2,6 +2,7 @@ package game.engine;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import game.engine.Design.Link;
 import game.engine.Design.Node;
@@ -14,11 +15,11 @@ final class Fixtures {
 
 	static final Balance BALANCE = new Balance(60, 20, 20, 0.5, List.of(50, 70, 85), 0.7, 0.95, 0.95, 2000, 0.5, 0.95);
 
-	static final Component BALANCER = new Component("load-balancer", 30, 10_000, 1, 0, 3, 0, List.of("app-server"));
+	static final Component BALANCER = new Component("load-balancer", 30, 10_000, 1, 0, 3, List.of("app-server"));
 
-	static final Component SERVER = new Component("app-server", 40, 100, 10, 20, 0, 0, List.of("database"));
+	static final Component SERVER = new Component("app-server", 40, 100, 10, 20, 0, List.of("database"));
 
-	static final Component DATABASE = new Component("database", 90, 1000, 5, 0, 0, 1, List.of());
+	static final Component DATABASE = new Component("database", 90, 1000, 5, 0, 0, List.of());
 
 	static final Components COMPONENTS = new Components(List.of("load-balancer", "app-server"),
 			List.of(BALANCER, SERVER, DATABASE));
@@ -44,7 +45,7 @@ final class Fixtures {
 	/** 30 seconds of steady reads with no random variation. */
 	static Problem steady(double perSecond, Failure... failures) {
 		return new Problem(30, List.of(new Flow(Kind.READ, perSecond, 0, 30)), 0, List.of(failures), 300, 0.99, 300, 200,
-				List.of("load-balancer", "app-server", "database"));
+				List.of("load-balancer", "app-server", "database"), Map.of());
 	}
 
 	static Result.ComponentSecond at(Result result, int second, String id) {

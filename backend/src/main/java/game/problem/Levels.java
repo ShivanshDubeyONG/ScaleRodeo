@@ -60,8 +60,9 @@ public class Levels {
 		require(problems, "source", level.source() == null ? null : level.source().url());
 		require(problems, "flows", level.flows());
 		require(problems, "offered", level.offered());
-		if (level.hiddenFlows() == null || level.failures() == null || level.startingDesign() == null) {
-			problems.add("hiddenFlows, failures and startingDesign must be present");
+		if (level.hiddenFlows() == null || level.failures() == null || level.limits() == null
+				|| level.startingDesign() == null) {
+			problems.add("hiddenFlows, failures, limits and startingDesign must be present");
 		}
 		if (level.referenceDesigns() == null || level.referenceDesigns().size() < 2) {
 			problems.add("needs at least 2 reference designs");

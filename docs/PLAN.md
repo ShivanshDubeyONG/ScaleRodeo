@@ -1,6 +1,6 @@
 # Scale Rodeo PLAN: Phase 1, "is it fun?"
 
-Status: **approved on 2026-12-27, including the defaults in section 10.** Steps finished: 1 and 2. Step 3 has not started.
+Status: **approved on 2026-12-27, including the defaults in section 10.** Steps finished: 1 and 2. Step 3 is built and tested, but still needs a check on a real phone. Step 4 has not started.
 
 Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. This plan covers Phase 1 only. Later phases are planned when they arrive.
 

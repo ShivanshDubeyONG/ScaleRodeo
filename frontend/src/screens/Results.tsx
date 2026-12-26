@@ -1,7 +1,7 @@
 import type { FinalResult, Level, TestResult } from '../api.ts'
 import { Stars } from './Stars.tsx'
 
-const percent = (share: number) => `${(Math.floor(share * 1000) / 10).toFixed(1)}%`
+export const percent = (share: number) => `${(Math.floor(share * 1000) / 10).toFixed(1)}%`
 
 export function Results({ level, result }: { level: Level; result: TestResult | FinalResult }) {
   const { overall } = result
@@ -11,6 +11,10 @@ export function Results({ level, result }: { level: Level; result: TestResult | 
       {final ? (
         <>
           <h2>Final score {final.score.total} <Stars count={final.score.stars} /></h2>
+          <p className={overall.goalMet ? '' : 'bad'}>
+            <strong>{overall.goalMet ? 'Goal met' : 'Goal missed'}</strong>: {percent(overall.goodShare)} good in normal
+            time, needs {percent(level.target)}
+          </p>
           <p>
             Goal {Math.round(final.score.goalPoints)} of 60, cost {Math.round(final.score.costPoints)} of 20, surviving
             failures {Math.round(final.score.failurePoints)} of 20
@@ -21,13 +25,13 @@ export function Results({ level, result }: { level: Level; result: TestResult | 
       )}
       <dl>
         <div>
-          <dt>Good requests</dt>
+          <dt>{final ? 'Good, normal time' : 'Good requests'}</dt>
           <dd className={overall.goalMet ? '' : 'bad'}>{percent(overall.goodShare)}</dd>
           <dd className="note">goal {percent(level.target)}</dd>
         </div>
         {overall.failureGoodShare !== null && (
           <div>
-            <dt>During failures</dt>
+            <dt>Good, during failures</dt>
             <dd>{percent(overall.failureGoodShare)}</dd>
           </div>
         )}

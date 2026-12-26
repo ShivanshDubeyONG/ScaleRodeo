@@ -8,7 +8,6 @@
       "delayMs": 1,
       "slots": 0,
       "healthCheckSeconds": 3,
-      "maxPerDesign": 0,
       "connectsTo": ["app-server"]
     },
     {
@@ -18,7 +17,6 @@
       "delayMs": 20,
       "slots": 400,
       "healthCheckSeconds": 0,
-      "maxPerDesign": 0,
       "connectsTo": ["database"]
     },
     {
@@ -28,7 +26,6 @@
       "delayMs": 5,
       "slots": 0,
       "healthCheckSeconds": 0,
-      "maxPerDesign": 1,
       "connectsTo": []
     }
   ]

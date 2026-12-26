@@ -1,6 +1,7 @@
 package game.problem;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import game.engine.Design;
@@ -14,11 +15,12 @@ import game.engine.Problem.Flow;
  *
  * @param flows traffic the player is told about
  * @param hiddenFlows extra traffic that only the final test adds
+ * @param limits most of a component type this level allows, for types it limits
  * @param simplified how the level differs from its source
  */
 public record Level(String id, int number, String title, String story, String goal, int seconds, double trafficVariation,
 		long seed, List<Flow> flows, List<Flow> hiddenFlows, List<Failure> failures, double delayLimitMs, double target,
-		int budget, int goodCost, List<String> offered, Design startingDesign, Source source, String lesson,
+		int budget, int goodCost, List<String> offered, Map<String, Integer> limits, Design startingDesign, Source source, String lesson,
 		String simplified, List<Reference> referenceDesigns) {
 
 	public record Source(String title, String url) {
@@ -38,6 +40,7 @@ public record Level(String id, int number, String title, String story, String go
 	}
 
 	private Problem problem(List<Flow> traffic, List<Failure> built) {
-		return new Problem(seconds, traffic, trafficVariation, built, delayLimitMs, target, budget, goodCost, offered);
+		return new Problem(seconds, traffic, trafficVariation, built, delayLimitMs, target, budget, goodCost, offered,
+				limits);
 	}
 }

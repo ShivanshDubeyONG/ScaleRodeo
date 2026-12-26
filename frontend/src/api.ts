@@ -55,7 +55,11 @@ export interface Level extends LevelSummary {
   target: number
   budget: number
   goodCost: number
-  offered: { type: string; cost: number; capacity: number; delayMs: number }[]
+  offered: { type: string; cost: number; capacity: number; delayMs: number; connectsTo: string[] }[]
+  /** Most of a component type this level allows, for types it limits. */
+  limits: Record<string, number>
+  /** Component types that Users may connect to. */
+  entryPoints: string[]
   startingDesign: Design
 }
 
@@ -70,6 +74,9 @@ export interface FinalResult extends TestResult {
   source: { title: string; url: string }
 }
 
+/** More than this would cover the board on a phone. */
+const SHOWN_ISSUES = 2
+
 async function call<T>(path: string, design?: Design): Promise<T> {
   const response = await fetch(
     `/api/levels${path}`,
@@ -78,7 +85,9 @@ async function call<T>(path: string, design?: Design): Promise<T> {
   if (!response.ok) {
     const body = await response.json().catch(() => null)
     const issues: { message: string }[] = body?.issues ?? []
-    throw new Error(issues.map((issue) => issue.message).join(' ') || 'The server did not answer. Try again.')
+    if (!issues.length) throw new Error('The server did not answer. Try again.')
+    const more = issues.length - SHOWN_ISSUES
+    throw new Error(issues.slice(0, SHOWN_ISSUES).map((issue) => issue.message).join(' ') + (more > 0 ? ` Then ${more} more to fix.` : ''))
   }
   return response.json()
 }

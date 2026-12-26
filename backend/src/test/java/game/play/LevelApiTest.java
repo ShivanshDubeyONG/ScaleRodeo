@@ -184,10 +184,15 @@ class LevelApiTest {
 		String illegal = starting.replace("\"from\":\"users\",\"to\":\"app-server-1\"",
 				"\"from\":\"users\",\"to\":\"database-1\"");
 
+		String twoDatabases = """
+				{"nodes":[{"id":"a","type":"app-server"},{"id":"db1","type":"database"},{"id":"db2","type":"database"}],
+				"links":[{"from":"users","to":"a"},{"from":"a","to":"db1"},{"from":"a","to":"db2"}]}""";
+
 		for (String action : new String[] { "test", "submit" }) {
 			rejected(action, overBudget, "over_budget");
 			rejected(action, unknown, "unknown_component");
 			rejected(action, illegal, "illegal_link");
+			rejected(action, twoDatabases, "too_many");
 			rejected(action, "{\"nodes\":[],\"links\":[]}", "empty");
 			rejected(action, "{}", "malformed");
 			send(action, "not json").andExpect(status().isBadRequest());

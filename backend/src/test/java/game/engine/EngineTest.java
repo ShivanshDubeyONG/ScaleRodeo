@@ -146,6 +146,17 @@ class EngineTest {
 	}
 
 	@Test
+	void everyDatabaseInADesignGetsItsShareOfTheWork() {
+		Design design = new Design(
+				List.of(new Node("app", "app-server"), new Node("db1", "database"), new Node("db2", "database")),
+				List.of(new Link("users", "app"), new Link("app", "db1"), new Link("app", "db2")));
+		Result result = ENGINE.run(design, steady(80), 1);
+		assertThat(at(result, 5, "db1").received()).isEqualTo(40, within(0.01));
+		assertThat(at(result, 5, "db2").received()).isEqualTo(40, within(0.01));
+		assertThat(result.timeline().get(5).good()).isEqualTo(80, within(0.01));
+	}
+
+	@Test
 	void noRequestIsLostOrInvented() {
 		Result result = ENGINE.run(balanced(2), withVariation(steady(230, SERVER_DIES, DATABASE_SLOWS)), 3);
 		double waitingBefore = 0;
@@ -187,7 +198,7 @@ class EngineTest {
 
 	private static Problem withVariation(Problem p) {
 		return new Problem(p.seconds(), List.of(p.flows().getFirst(), new Flow(Kind.WRITE, 10, 5, 25)), 0.05, p.failures(),
-				p.delayLimitMs(), p.target(), p.budget(), p.goodCost(), p.offered());
+				p.delayLimitMs(), p.target(), p.budget(), p.goodCost(), p.offered(), p.limits());
 	}
 
 	private static List<String> withoutIds(Result result) {

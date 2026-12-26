@@ -1,6 +1,6 @@
 # Scale Rodeo
 
-A 1v1 system design game. Right now: Solo Level 2 with a fixed starting design. See `PLAN.md` for what comes next.
+A 1v1 system design game. Right now: Solo Level 2, where you build, test and submit your own design. See [the plan](docs/PLAN.md) for what comes next.
 
 Needs Java 25, Node 22 and PostgreSQL 18. Commands are for PowerShell, from the project folder.
 
@@ -37,7 +37,7 @@ $env:DATABASE_URL = "jdbc:postgresql://localhost:5433/scalerodeo"
 .\mvnw.cmd spring-boot:run
 ```
 
-Open http://localhost:8080. The tables are created on first start.
+Open http://localhost:8080. The tables are created on first start. To play on a phone on the same Wi-Fi, open `http://<this computer's IP address>:8080`, and let Java through Windows Firewall if it asks.
 
 While working on the frontend, keep the app running and use `npm run dev` in `frontend`, then open http://localhost:5173.
 

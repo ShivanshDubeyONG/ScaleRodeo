@@ -1,15 +1,18 @@
 package game.engine;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * What a design is tested against.
  *
  * @param trafficVariation how much traffic moves around its average each second, 0.05 for 5% either way
+ * @param limits most of a component type this problem allows, for types it limits
  * @param target share of good requests that earns full goal points
  */
 public record Problem(int seconds, List<Flow> flows, double trafficVariation, List<Failure> failures,
-		double delayLimitMs, double target, int budget, int goodCost, List<String> offered) {
+		double delayLimitMs, double target, int budget, int goodCost, List<String> offered,
+		Map<String, Integer> limits) {
 
 	public enum Kind {
 		READ, WRITE

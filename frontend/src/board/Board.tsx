@@ -1,11 +1,11 @@
+import type { KeyboardEvent } from 'react'
 import type { ComponentSecond, Design, Level, Second } from '../api.ts'
 import { nodeName, STATES } from '../names.ts'
-import { rows } from './rows.ts'
+import { layout, route, USERS } from './layout.ts'
 
-const WIDTH = 360
-const BOX = 106
-const STEP = 136
-const TOP = 80
+const USERS_BOX = 44
+const EDITING = { top: 90, box: 64, gap: 44 }
+const REPLAYING = { top: 80, box: 106, gap: 30 }
 
 const whole = (n: number) => Math.round(n).toLocaleString('en')
 
@@ -13,58 +13,114 @@ function barClass(component: ComponentSecond) {
   return { IDLE: 'good', BUSY: 'late', STRUGGLING: 'failed', DOWN: 'down' }[component.state]
 }
 
+export type Selection = { node: string } | { from: string; to: string } | null
+
+export interface Editing {
+  selection: Selection
+  /** Components that glow, because tapping one finishes the connection. */
+  targets: string[]
+  onNode: (id: string) => void
+  onLink: (from: string, to: string) => void
+  onEmpty: () => void
+}
+
 interface Props {
   design: Design
   offered: Level['offered']
-  /** The moment to show. Without one, the board shows what each part can do. */
+  /** The moment of a replay to show. */
   moment?: Second
+  editing?: Editing
 }
 
-export function Board({ design, offered, moment }: Props) {
-  const place = new Map<string, { x: number; y: number; width: number }>()
-  rows(design).forEach((row, r) => {
-    const width = Math.min(190, (WIDTH - 8) / row.length - 8)
-    row.forEach((id, i) => {
-      place.set(id, { x: (WIDTH * (i + 0.5)) / row.length, y: TOP + r * STEP, width })
-    })
-  })
-  const height = Math.max(...[...place.values()].map((p) => p.y)) + BOX + 12
+/** Makes a shape work as a button for taps, clicks and the keyboard. */
+function button(label: string, press: () => void, pressed: boolean) {
+  return {
+    role: 'button',
+    tabIndex: 0,
+    'aria-label': label,
+    'aria-pressed': pressed,
+    onClick: (event: { stopPropagation: () => void }) => {
+      event.stopPropagation()
+      press()
+    },
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return
+      event.preventDefault()
+      press()
+    },
+  }
+}
 
+export function Board({ design, offered, moment, editing }: Props) {
+  const size = moment ? REPLAYING : EDITING
+  const { width, height, places } = layout(design, offered, size)
+  const selection = editing?.selection
+  const source = selection && 'node' in selection ? selection.node : undefined
+
+  const mark = (id: string) => (id === source ? ' selected' : editing?.targets.includes(id) ? ' target' : '')
+  const press = (id: string) =>
+    editing && button(nodeName(design, id), () => editing.onNode(id), id === source)
+
+  const users = places.get(USERS)!
   return (
-    <svg className="board" viewBox={`0 0 ${WIDTH} ${height}`} role="img" aria-label="Your system, from users to database">
+    <svg
+      className={editing ? 'board editing' : 'board'}
+      viewBox={`0 0 ${width} ${height}`}
+      role={editing ? 'group' : 'img'}
+      aria-label="Your system, from users to database"
+      onClick={editing?.onEmpty}
+    >
       {design.links.map(({ from, to }) => {
-        const start = from === 'users' ? { x: WIDTH / 2, y: 50 - BOX } : place.get(from)!
-        const end = place.get(to)!
+        const { path, middle } = route(places.get(from)!, places.get(to)!, from === USERS ? USERS_BOX : size.box)
         const target = moment?.components.find((c) => c.id === to)
-        const trouble = target && target.errors > 0
-        const line = { x1: start.x, y1: start.y + BOX, x2: end.x, y2: end.y }
+        const chosen = !!selection && 'from' in selection && selection.from === from && selection.to === to
+        const label = `Connection from ${nodeName(design, from)} to ${nodeName(design, to)}`
         return (
-          <g key={`${from} ${to}`}>
-            <line className="pipe-edge" {...line} />
-            <line className="pipe" {...line} />
-            {target && target.received > 0 && <line className={trouble ? 'traffic trouble' : 'traffic'} {...line} />}
+          <g
+            key={`${from} ${to}`}
+            data-link={`${from} ${to}`}
+            {...(editing && button(label, () => editing.onLink(from, to), chosen))}
+          >
+            <path className={chosen ? 'pipe-edge selected' : 'pipe-edge'} d={path} />
+            <path className="pipe" d={path} />
+            {target && target.received > 0 && (
+              <path className={target.errors > 0 ? 'traffic trouble' : 'traffic'} d={path} />
+            )}
+            {editing && (
+              <>
+                <path className="reach" d={path} />
+                <circle className="reach-middle" cx={middle.x} cy={middle.y} r={20} />
+              </>
+            )}
           </g>
         )
       })}
 
-      <g>
-        <rect className="users" x={WIDTH / 2 - 95} y={4} width={190} height={46} rx={10} />
-        <text className="on-blue name" x={WIDTH / 2} y={24}>
+      <g data-node={USERS} {...press(USERS)}>
+        <rect className={`users${mark(USERS)}`} x={users.x - 95} y={users.y} width={190} height={USERS_BOX} rx={10} />
+        <text className="on-blue name" x={users.x} y={moment ? 23 : 31}>
           {moment ? `Users ${whole(moment.newRequests)}/s` : 'Users'}
         </text>
-        <text className="on-blue small" x={WIDTH / 2} y={41}>
+        <text className="on-blue small" x={users.x} y={40}>
           {moment && moment.retries >= 1 ? `+ ${whole(moment.retries)} trying again` : ''}
         </text>
       </g>
 
       {design.nodes.map((node) => {
-        const { x, y, width } = place.get(node.id)!
+        const { x, y, width: box } = places.get(node.id)!
         const now = moment?.components.find((c) => c.id === node.id)
         const spec = offered.find((c) => c.type === node.type)
-        const inner = width - 20
+        const inner = box - 20
         return (
-          <g key={node.id} data-node={node.id} data-state={now?.state}>
-            <rect className={`node ${now ? barClass(now) : ''}`} x={x - width / 2} y={y} width={width} height={BOX} rx={12} />
+          <g key={node.id} data-node={node.id} data-state={now?.state} {...press(node.id)}>
+            <rect
+              className={`node ${now ? barClass(now) : ''}${mark(node.id)}`}
+              x={x - box / 2}
+              y={y}
+              width={box}
+              height={size.box}
+              rx={12}
+            />
             <text className="name" x={x} y={y + 21}>
               {nodeName(design, node.id)}
             </text>
@@ -95,10 +151,10 @@ export function Board({ design, offered, moment }: Props) {
             ) : (
               spec && (
                 <>
-                  <text className="small" x={x} y={y + 52}>
-                    Handles {whole(spec.capacity)}/s
+                  <text className="small" x={x} y={y + 39}>
+                    {whole(spec.capacity)}/s
                   </text>
-                  <text className="small" x={x} y={y + 72}>
+                  <text className="small" x={x} y={y + 55}>
                     ${spec.cost}
                   </text>
                 </>

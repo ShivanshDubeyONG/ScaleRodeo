@@ -16,7 +16,7 @@ public final class DesignCheck {
 	private DesignCheck() {
 	}
 
-	/** Everything a player's design must satisfy: the graph, the components on offer and the budget. */
+	/** Everything a player's design must satisfy: the graph, the components on offer, the level's limits and the budget. */
 	public static List<Issue> all(Design design, Problem problem, Components components) {
 		List<Issue> issues = new ArrayList<>(graph(design, components));
 		if (!issues.isEmpty()) {
@@ -29,6 +29,11 @@ public final class DesignCheck {
 				issues.add(new Issue("not_available", node.type() + " is not available in this level."));
 			}
 		}
+		problem.limits().forEach((type, most) -> {
+			if (design.nodes().stream().filter(node -> node.type().equals(type)).count() > most) {
+				issues.add(new Issue("too_many", "This level allows at most " + most + " " + type + ". Remove one."));
+			}
+		});
 		if (cost > problem.budget()) {
 			issues.add(new Issue("over_budget", "This design costs $" + cost + ". The budget is $" + problem.budget() + "."));
 		}
@@ -59,13 +64,6 @@ public final class DesignCheck {
 			return issues;
 		}
 
-		for (Component component : components.components()) {
-			long count = design.nodes().stream().filter(node -> node.type().equals(component.type())).count();
-			if (component.maxPerDesign() > 0 && count > component.maxPerDesign()) {
-				issues.add(new Issue("too_many",
-						"A design can have at most " + component.maxPerDesign() + " " + component.type() + "."));
-			}
-		}
 		checkLinks(design, components, ids, issues);
 		if (issues.isEmpty() && hasLoop(design)) {
 			issues.add(new Issue("loop", "Connections cannot form a loop."));
@@ -107,11 +105,11 @@ public final class DesignCheck {
 	private static void checkConnected(Design design, Components components, List<Issue> issues) {
 		for (Node node : design.nodes()) {
 			if (design.links().stream().noneMatch(link -> link.to().equals(node.id()))) {
-				issues.add(new Issue("not_connected", "Nothing sends traffic to " + node.id() + "."));
+				issues.add(new Issue("not_connected", "Nothing sends traffic to " + node.id() + ". Connect it or remove it."));
 			}
 			boolean needsNext = !components.find(node.type()).connectsTo().isEmpty();
 			if (needsNext && design.links().stream().noneMatch(link -> link.from().equals(node.id()))) {
-				issues.add(new Issue("not_connected", node.id() + " has nowhere to send its requests."));
+				issues.add(new Issue("not_connected", node.id() + " has nowhere to send its requests. Connect it to something."));
 			}
 		}
 	}

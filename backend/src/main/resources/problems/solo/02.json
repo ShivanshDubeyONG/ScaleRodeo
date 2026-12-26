@@ -23,7 +23,8 @@
   "target": 0.98,
   "budget": 300,
   "goodCost": 200,
-  "offered": ["app-server", "load-balancer", "database"],
+  "offered": ["load-balancer", "app-server", "database"],
+  "limits": { "database": 1 },
   "startingDesign": {
     "nodes": [
       { "id": "app-server-1", "type": "app-server" },
@@ -39,7 +40,7 @@
     "url": "https://nickcraver.com/blog/2016/02/17/stack-overflow-the-architecture-2016-edition/"
   },
   "lesson": "A load balancer lets several app servers share the work. Keep more of them than an average moment needs: spare capacity absorbs a rush, and a spare server means losing one does not take the site down.",
-  "simplified": "In 2016 the real site had nine main web servers behind load balancers. Its author says one server could carry the whole site and had done so by accident, but calls that a bad idea, and gives headroom, redundancy and rolling releases as reasons for having more. Here one server cannot carry the rush, so the need for more is easy to see. Traffic, capacities and prices are made up and much smaller. The cache, search, second data centre and database replicas are left out, and so is the need for a second load balancer.",
+  "simplified": "In 2016 the real site had nine main web servers behind load balancers. Its author says one server could carry the whole site and had done so by accident, but calls that a bad idea, and gives headroom, redundancy and rolling releases as reasons for having more. Here one server cannot carry the rush, so the need for more is easy to see. Traffic, the surge, the server failure, capacities and prices are all made up, and much smaller. The cache, search, second data centre and database replicas are left out, and so is the need for a second load balancer.",
   "referenceDesigns": [
     {
       "name": "Two servers, lowest cost",

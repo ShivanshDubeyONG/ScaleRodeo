@@ -20,10 +20,18 @@ export function componentName(type: string): string {
   return COMPONENTS[type] ?? type
 }
 
-/** "App server", or "App server 2" when the design has more than one. */
+/** "App server", or "App server 2" when the design has more than one. The number comes from the id, so it never changes. */
 export function nodeName(design: Design, id: string): string {
   const node = design.nodes.find((n) => n.id === id)
   if (!node) return componentName(id)
-  const same = design.nodes.filter((n) => n.type === node.type)
-  return same.length === 1 ? componentName(node.type) : `${componentName(node.type)} ${same.indexOf(node) + 1}`
+  const alone = design.nodes.filter((n) => n.type === node.type).length === 1
+  return alone ? componentName(node.type) : `${componentName(node.type)} ${id.match(/\d+$/)?.[0] ?? ''}`.trim()
+}
+
+/** The server only knows ids and types, so its messages get their display names here. */
+export function inPlainNames(design: Design, message: string): string {
+  let text = message
+  for (const node of design.nodes) text = text.replaceAll(new RegExp(`\\b${node.id}\\b`, 'g'), nodeName(design, node.id))
+  for (const type of Object.keys(COMPONENTS)) text = text.replaceAll(new RegExp(`\\b${type}\\b`, 'g'), componentName(type))
+  return text
 }
