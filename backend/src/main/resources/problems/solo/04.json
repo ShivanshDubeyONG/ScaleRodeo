@@ -1,0 +1,102 @@
+{
+  "id": "solo-4",
+  "number": 4,
+  "title": "Far from the servers",
+  "story": "Peakreel streams short mountain films. Its servers are in one city, but most viewers are on other continents. Pages open quickly, because they are small. Videos are big, and every piece has to cross the world, so they keep stopping. Most people watch the same few hundred films, and the rest is a long list of old ones that few people open. A big premiere is coming too.",
+  "goal": "Answer at least 80% of requests within 300 ms, videos included.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 2011,
+  "flows": [
+    { "kind": "STATIC", "perSecond": 240, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 120, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 20, "from": 0, "to": 90 },
+    { "kind": "STATIC", "perSecond": 80, "from": 20, "to": 60 }
+  ],
+  "hiddenFlows": [
+    { "kind": "STATIC", "perSecond": 2600, "from": 34, "to": 44 }
+  ],
+  "popular": { "STATIC": { "share": 0.85, "items": 400 } },
+  "queriesPerRead": 1,
+  "distanceMs": 400,
+  "maxLagSeconds": 0,
+  "failures": [
+    { "effect": "SLOW", "type": "app-server", "from": 68, "to": 80, "slowBy": 4 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.8,
+  "budget": 320,
+  "goodCost": 190,
+  "offered": ["cdn", "load-balancer", "app-server", "database", "object-storage"],
+  "limits": { "database": 1 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "app-server-1" },
+      { "from": "app-server-1", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Open Connect Overview, by Netflix",
+    "url": "https://openconnect.netflix.com/Open-Connect-Overview.pdf"
+  },
+  "lesson": "A CDN keeps copies of popular files close to viewers, so they do not have to cross the world. A file it does not have yet still makes the whole trip, and costs your servers work. Object storage can take that work off them, but it does not make the trip any shorter.",
+  "simplified": "The real network has thousands of machines inside internet providers and exchange points, and fills them during quiet hours with what it predicts people will watch. Here the CDN is one component that fills up as people ask. Object storage is our addition and is not in the source. The company, traffic, premiere, slow server, distance, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "CDN only, lowest cost",
+      "design": {
+        "nodes": [
+          { "id": "cdn-1", "type": "cdn" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "cdn-1" },
+          { "from": "cdn-1", "to": "app-server-1" },
+          { "from": "app-server-1", "to": "database-1" }
+        ]
+      }
+    },
+    {
+      "name": "Files in object storage, off the server",
+      "design": {
+        "nodes": [
+          { "id": "cdn-1", "type": "cdn" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "object-storage-1", "type": "object-storage" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "cdn-1" },
+          { "from": "cdn-1", "to": "app-server-1" },
+          { "from": "cdn-1", "to": "object-storage-1" },
+          { "from": "app-server-1", "to": "database-1" }
+        ]
+      }
+    },
+    {
+      "name": "A spare server instead",
+      "design": {
+        "nodes": [
+          { "id": "cdn-1", "type": "cdn" },
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "cdn-1" },
+          { "from": "cdn-1", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "database-1" }
+        ]
+      }
+    }
+  ]
+}

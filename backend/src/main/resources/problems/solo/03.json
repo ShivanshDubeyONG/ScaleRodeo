@@ -1,0 +1,81 @@
+{
+  "id": "solo-3",
+  "number": 3,
+  "title": "The same pages, again and again",
+  "story": "Tawa Tales is a recipe site. At dinner time everyone opens the same few recipes, and for every visitor the server asks the database for the same things all over again. Nine out of ten reads are for something popular. The server is fine, but the database cannot keep up, and pages crawl just when people are hungry. Someone also remembers that the machines get restarted now and then.",
+  "goal": "Answer at least 95% of requests within 300 ms, through dinner time.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 521,
+  "flows": [
+    { "kind": "READ", "perSecond": 350, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 40, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 310, "from": 20, "to": 65 }
+  ],
+  "hiddenFlows": [
+    { "kind": "READ", "perSecond": 100, "from": 30, "to": 36 }
+  ],
+  "popular": { "READ": { "share": 0.9, "items": 2000 } },
+  "queriesPerRead": 5,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "cache", "from": 48, "to": 52, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 320,
+  "goodCost": 180,
+  "offered": ["load-balancer", "app-server", "cache", "database"],
+  "limits": { "database": 1 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "app-server-1" },
+      { "from": "app-server-1", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Scaling Memcache at Facebook, NSDI 2013",
+    "url": "https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala"
+  },
+  "lesson": "A cache keeps the answers to popular questions, so the database does not have to work them out again. It starts empty and fills up as people ask. When it restarts it is empty again, and everything lands on the database until it warms up.",
+  "simplified": "The paper describes hundreds of cache servers, with web servers asking the cache first and the database only on a miss, which is what this level copies. It says one popular page fetches 521 different items on average. Here a read needs 5 queries. Losing part of the cache can overload the systems behind it, so the real system keeps spare machines to take over. Here that is simply a second cache. How writes clear old entries is left out, so cached answers are never out of date. The company, traffic, restart, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "One cache, lowest cost",
+      "design": {
+        "nodes": [
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "app-server-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "cache-1" }
+        ]
+      }
+    },
+    {
+      "name": "Two caches, so one can restart",
+      "design": {
+        "nodes": [
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "cache-2", "type": "cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "app-server-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "cache-2" }
+        ]
+      }
+    }
+  ]
+}

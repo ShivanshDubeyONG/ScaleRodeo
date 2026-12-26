@@ -3,6 +3,7 @@ package game.problem;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,40 @@ class LevelsTest {
 		Balance balance = json.readValue(new ClassPathResource("balance.json").getContentAsByteArray(), Balance.class);
 		levels = new Levels(json, components);
 		engine = new Engine(components, balance);
+	}
+
+	@Test
+	void theFirstChapterIsComplete() {
+		assertThat(levels.all()).extracting(Level::id).containsExactly("solo-1", "solo-2", "solo-3", "solo-4", "solo-5");
+	}
+
+	@Test
+	void everyLevelHasTwoDifferentDesignsThatScoreWell() {
+		for (Level level : levels.all()) {
+			// PLAN.md section 10: with only a server and a database, Level 1 has one sensible design.
+			int least = level.id().equals("solo-1") ? 1 : 2;
+			List<List<String>> parts = level.referenceDesigns()
+				.stream()
+				.map(reference -> reference.design().nodes().stream().map(node -> node.type()).sorted().toList())
+				.toList();
+			assertThat(parts).as(level.id()).hasSizeGreaterThanOrEqualTo(least).doesNotHaveDuplicates();
+		}
+	}
+
+	@Test
+	void levelTwoStillScoresTheSame() {
+		Level level = levels.find("solo-2").orElseThrow();
+		assertThat(engine.run(level.startingDesign(), level.complete(), level.seed()).score().total()).isEqualTo(4);
+		assertThat(level.referenceDesigns())
+			.extracting(reference -> engine.run(reference.design(), level.complete(), level.seed()).score().total())
+			.containsExactly(87, 91);
+	}
+
+	@Test
+	void onlyLevelOneStartsEmpty() {
+		assertThat(levels.all()).filteredOn(level -> level.startingDesign().nodes().isEmpty())
+			.extracting(Level::id)
+			.containsExactly("solo-1");
 	}
 
 	@Test

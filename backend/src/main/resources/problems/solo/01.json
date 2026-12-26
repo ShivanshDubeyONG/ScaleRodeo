@@ -1,0 +1,53 @@
+{
+  "id": "solo-1",
+  "number": 1,
+  "title": "Somewhere to run",
+  "story": "Askling is a new site where first-year students ask each other questions. So far it only runs on its maker's laptop, and tomorrow the whole college gets the link. It needs two things. An app server runs the site's code and answers every request. A database keeps the questions and answers safe, so they are still there tomorrow. Add both, then connect them in the order a request travels: Users, App server, Database.",
+  "goal": "Answer at least 99% of requests within 300 ms.",
+  "seconds": 60,
+  "trafficVariation": 0.04,
+  "seed": 2013,
+  "flows": [
+    { "kind": "READ", "perSecond": 350, "from": 0, "to": 60 },
+    { "kind": "WRITE", "perSecond": 50, "from": 0, "to": 60 }
+  ],
+  "hiddenFlows": [
+    { "kind": "READ", "perSecond": 250, "from": 25, "to": 40 }
+  ],
+  "popular": {},
+  "queriesPerRead": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "failures": [],
+  "delayLimitMs": 300,
+  "target": 0.99,
+  "budget": 200,
+  "goodCost": 130,
+  "offered": ["app-server", "database"],
+  "limits": { "database": 1 },
+  "startingDesign": {
+    "nodes": [],
+    "links": []
+  },
+  "source": {
+    "title": "What it takes to run Stack Overflow, by Nick Craver",
+    "url": "https://nickcraver.com/blog/2013/11/22/what-it-takes-to-run-stack-overflow/"
+  },
+  "lesson": "An app server runs your code, and a database remembers things. Every request goes to the server, which asks the database for what it needs. Even very large sites are built around this pair.",
+  "simplified": "In 2013 the real network of sites ran on 11 web servers and 4 SQL servers, with load balancers, caches and search servers around them. Its author reckoned that without the spare machines it needed about 2 web servers and 2 SQL servers. Here it is one of each, and everything around them is left out. The company, traffic, capacities and prices are made up and much smaller.",
+  "referenceDesigns": [
+    {
+      "name": "One server and one database",
+      "design": {
+        "nodes": [
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "app-server-1" },
+          { "from": "app-server-1", "to": "database-1" }
+        ]
+      }
+    }
+  ]
+}

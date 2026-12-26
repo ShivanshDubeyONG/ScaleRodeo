@@ -1,0 +1,94 @@
+{
+  "id": "solo-5",
+  "number": 5,
+  "title": "Drowning in reads",
+  "story": "Doodlewall is an online whiteboard for teams. Every team opens its own boards, so the reads are all different: only three in ten are for something popular. Opening one board takes 10 database queries, and more teams join every week. The one database is swamped, and it also has to save every change people make. Answers more than 2 seconds out of date count as wrong.",
+  "goal": "Answer at least 95% of requests within 300 ms, and never more than 2 seconds out of date.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 2020,
+  "flows": [
+    { "kind": "READ", "perSecond": 240, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 50, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 100, "from": 12, "to": 90 },
+    { "kind": "READ", "perSecond": 140, "from": 20, "to": 60 },
+    { "kind": "WRITE", "perSecond": 50, "from": 20, "to": 60 }
+  ],
+  "hiddenFlows": [
+    { "kind": "WRITE", "perSecond": 280, "from": 34, "to": 44 }
+  ],
+  "popular": { "READ": { "share": 0.3, "items": 4000 } },
+  "queriesPerRead": 10,
+  "distanceMs": 0,
+  "maxLagSeconds": 2,
+  "failures": [
+    { "effect": "KILL", "type": "read-replica", "from": 68, "to": 76, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 380,
+  "goodCost": 270,
+  "offered": ["app-server", "cache", "database", "read-replica"],
+  "limits": { "database": 1 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "app-server-1" },
+      { "from": "app-server-1", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "The growing pains of database architecture, by Tim Liang, Figma",
+    "url": "https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/"
+  },
+  "lesson": "Read replicas are copies of the database that share the reading. Every write still goes to the one main database, and each replica has to copy it. When writes come faster than a replica can copy, it falls behind and gives old answers.",
+  "simplified": "In 2020 the real team had one large database reaching 65% of its processor at busy times. They moved to a bigger machine, added replicas, a connection pooler, and new databases for new features. Replicas were not enough on their own: writes were a large part of the load, and some reads could not accept answers that were behind. They went on to split the database by tables, which this level leaves out. Here all reads can go to a replica, and the database is already overloaded. The cache is our addition and is not in the source. The company, traffic, burst of writes, lost replica, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Two replicas and a cache",
+      "design": {
+        "nodes": [
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "database-1", "type": "database" },
+          { "id": "read-replica-1", "type": "read-replica" },
+          { "id": "read-replica-2", "type": "read-replica" }
+        ],
+        "links": [
+          { "from": "users", "to": "app-server-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "read-replica-1" },
+          { "from": "app-server-1", "to": "read-replica-2" },
+          { "from": "database-1", "to": "read-replica-1" },
+          { "from": "database-1", "to": "read-replica-2" }
+        ]
+      }
+    },
+    {
+      "name": "Three replicas",
+      "design": {
+        "nodes": [
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "database-1", "type": "database" },
+          { "id": "read-replica-1", "type": "read-replica" },
+          { "id": "read-replica-2", "type": "read-replica" },
+          { "id": "read-replica-3", "type": "read-replica" }
+        ],
+        "links": [
+          { "from": "users", "to": "app-server-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "read-replica-1" },
+          { "from": "app-server-1", "to": "read-replica-2" },
+          { "from": "app-server-1", "to": "read-replica-3" },
+          { "from": "database-1", "to": "read-replica-1" },
+          { "from": "database-1", "to": "read-replica-2" },
+          { "from": "database-1", "to": "read-replica-3" }
+        ]
+      }
+    }
+  ]
+}

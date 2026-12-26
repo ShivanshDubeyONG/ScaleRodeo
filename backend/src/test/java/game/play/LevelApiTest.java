@@ -74,7 +74,8 @@ class LevelApiTest {
 		web.perform(get("/api/levels"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.length()").value(levels.all().size()))
-			.andExpect(jsonPath("$[0].id").value("solo-2"))
+			.andExpect(jsonPath("$[0].id").value("solo-1"))
+			.andExpect(jsonPath("$[1].id").value("solo-2"))
 			.andExpect(jsonPath("$[0].bestScore").isEmpty());
 		web.perform(get("/api/levels/solo-99")).andExpect(status().isNotFound());
 	}
@@ -90,6 +91,33 @@ class LevelApiTest {
 		}
 		assertThat(json.readTree(view).get("flows")).hasSize(level.flows().size());
 		assertThat(json.readTree(view).get("startingDesign").get("nodes")).hasSize(2);
+	}
+
+	@Test
+	void noLevelGivesItsHiddenPartsAway() throws Exception {
+		for (Level each : levels.all()) {
+			String view = web.perform(get("/api/levels/" + each.id())).andReturn().getResponse().getContentAsString();
+			assertThat(view).as(each.id())
+				.doesNotContainIgnoringCase("hidden")
+				.doesNotContain("\"failures\"", "KILL", "SLOW", "referenceDesigns", "\"seed\"", "\"popular\"", "simplified",
+						"\"lesson\"", each.source().url());
+			assertThat(json.readTree(view).get("flows")).hasSize(each.flows().size());
+		}
+	}
+
+	@Test
+	void levelOneStartsWithAnEmptyBoardThatCannotRunYet() throws Exception {
+		web.perform(get("/api/levels/solo-1"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.startingDesign.nodes").isEmpty())
+			.andExpect(jsonPath("$.offered.length()").value(2));
+		for (String action : new String[] { "test", "submit" }) {
+			web.perform(post("/api/levels/solo-1/" + action).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"nodes\":[],\"links\":[]}"))
+				.andExpect(status().isUnprocessableContent())
+				.andExpect(jsonPath("$.issues[0].code").value("empty"));
+		}
+		assertThat(attempts()).isZero();
 	}
 
 	@Test
@@ -133,14 +161,14 @@ class LevelApiTest {
 
 		int best = engine.run(level.referenceDesigns().getLast().design(), level.complete(), level.seed()).score().total();
 		web.perform(get("/api/levels").cookie(guest))
-			.andExpect(jsonPath("$[0].bestScore").value(best))
-			.andExpect(jsonPath("$[0].bestStars").value(3));
+			.andExpect(jsonPath("$[1].bestScore").value(best))
+			.andExpect(jsonPath("$[1].bestStars").value(3));
 		web.perform(get("/api/levels/solo-2").cookie(guest)).andExpect(jsonPath("$.bestScore").value(best));
 		assertThat(db.sql("select count(*) from guest").query(Integer.class).single()).isEqualTo(1);
 
 		// Someone else sees nothing of it.
 		web.perform(get("/api/levels").cookie(new Cookie("guest", UUID.randomUUID().toString())))
-			.andExpect(jsonPath("$[0].bestScore").isEmpty());
+			.andExpect(jsonPath("$[1].bestScore").isEmpty());
 	}
 
 	@Test
