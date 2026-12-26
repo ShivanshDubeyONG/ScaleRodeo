@@ -15,6 +15,19 @@ const COMPONENTS: Record<string, string> = {
   worker: 'Worker',
 }
 
+/** What it does, in a few words. */
+const ROLES: Record<string, string> = {
+  'app-server': 'Does the actual work',
+  database: 'Remembers everything',
+  'load-balancer': 'Sends requests to a free server',
+  cache: 'Tiny and quick, remembers what is popular',
+  cdn: 'Keeps copies of files close to the users',
+  'object-storage': 'Holds big files for little money',
+  'read-replica': 'A copy of the database, only for reading',
+  queue: 'Makes everyone wait their turn',
+  worker: 'Does the slow jobs from the queue',
+}
+
 export const STATES: Record<State, string> = {
   IDLE: 'Idle',
   BUSY: 'Busy',
@@ -32,6 +45,14 @@ export const KINDS: Record<Kind, string> = {
 export function componentName(type: string): string {
   return COMPONENTS[type] ?? type
 }
+
+export const roleOf = (type: string) => ROLES[type] ?? ''
+
+/** A read can take many queries, so a database has its own unit. */
+export const unitOf = (type: string) =>
+  type === 'database' || type === 'read-replica' ? 'queries' : type === 'queue' || type === 'worker' ? 'tasks' : 'requests'
+
+export const whole = (n: number) => Math.round(n).toLocaleString('en')
 
 /** "App server", or "App server 2" when the design has more than one. The number comes from the id, so it never changes. */
 export function nodeName(design: Design, id: string): string {
