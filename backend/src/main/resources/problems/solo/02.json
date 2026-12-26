@@ -16,6 +16,10 @@
   "hiddenFlows": [
     { "kind": "READ", "perSecond": 350, "from": 32, "to": 38 }
   ],
+  "popular": {},
+  "queriesPerRead": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
   "failures": [
     { "effect": "KILL", "type": "app-server", "from": 62, "to": 80, "slowBy": 1 }
   ],

@@ -5,10 +5,13 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import game.engine.Design.Link;
 import game.engine.Design.Node;
 import game.engine.InvalidDesignException.Issue;
+import game.engine.Problem.Kind;
 
 /** Decides whether a design may run. Says nothing about whether it is any good. */
 public final class DesignCheck {
@@ -22,6 +25,7 @@ public final class DesignCheck {
 		if (!issues.isEmpty()) {
 			return issues;
 		}
+		checkRoutes(design, problem, components, issues);
 		int cost = 0;
 		for (Node node : design.nodes()) {
 			cost += components.find(node.type()).cost();
@@ -107,11 +111,58 @@ public final class DesignCheck {
 			if (design.links().stream().noneMatch(link -> link.to().equals(node.id()))) {
 				issues.add(new Issue("not_connected", "Nothing sends traffic to " + node.id() + ". Connect it or remove it."));
 			}
-			boolean needsNext = !components.find(node.type()).connectsTo().isEmpty();
-			if (needsNext && design.links().stream().noneMatch(link -> link.from().equals(node.id()))) {
+			Role role = components.find(node.type()).role();
+			if (role == Role.REPLICA && design.links().stream().noneMatch(link -> link.to().equals(node.id())
+					&& !link.from().equals(Design.USERS) && components.role(design, link.from()) == Role.DATABASE)) {
+				issues.add(new Issue("nothing_to_copy", node.id() + " has nothing to copy. Connect a database to it."));
+			}
+			if (role.needsNext() && design.links().stream().noneMatch(link -> link.from().equals(node.id()))) {
 				issues.add(new Issue("not_connected", node.id() + " has nowhere to send its requests. Connect it to something."));
 			}
 		}
+	}
+
+	/** Follows each kind of traffic through the design, to find components that would be asked for something they cannot do. */
+	private static void checkRoutes(Design design, Problem problem, Components components, List<Issue> issues) {
+		for (Kind kind : Kind.values()) {
+			if (problem.flows().stream().noneMatch(flow -> flow.kind() == kind)) {
+				continue;
+			}
+			List<String> reached = new ArrayList<>(next(design, Design.USERS));
+			for (int i = 0; i < reached.size(); i++) {
+				String id = reached.get(i);
+				Role role = components.role(design, id);
+				List<String> takers = role.asks(kind)
+					.stream()
+					.map(asked -> next(design, id).stream().filter(to -> components.role(design, to) == asked).toList())
+					.filter(found -> !found.isEmpty())
+					.findFirst()
+					.orElse(List.of());
+				takers.stream().filter(taker -> !reached.contains(taker)).forEach(reached::add);
+				if (takers.isEmpty() && !role.answers(kind)) {
+					Set<String> could = components.components()
+						.stream()
+						.filter(c -> role.asks(kind).contains(c.role()) && problem.offered().contains(c.type()))
+						.map(Component::type)
+						.collect(Collectors.toCollection(TreeSet::new));
+					issues.add(new Issue("no_route", id + " has nowhere to send " + plural(kind) + ". Connect it to "
+							+ String.join(" or ", could) + "."));
+				}
+			}
+		}
+	}
+
+	private static String plural(Kind kind) {
+		return switch (kind) {
+			case READ -> "reads";
+			case WRITE -> "writes";
+			case STATIC -> "files";
+			case TASK -> "slow tasks";
+		};
+	}
+
+	private static List<String> next(Design design, String id) {
+		return design.links().stream().filter(link -> link.from().equals(id)).map(Link::to).toList();
 	}
 
 	/** Repeatedly removes nodes that nothing left points at. Whatever cannot be removed is in a loop. */

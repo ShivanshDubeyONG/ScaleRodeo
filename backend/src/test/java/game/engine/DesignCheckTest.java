@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import game.engine.Design.Link;
 import game.engine.Design.Node;
 import game.engine.InvalidDesignException.Issue;
+import game.engine.Problem.Flow;
+import game.engine.Problem.Kind;
 
 class DesignCheckTest {
 
@@ -56,7 +58,8 @@ class DesignCheckTest {
 	@Test
 	void loopsAreRejected() {
 		// The real connection rules cannot form a loop yet, so this uses a server that may call other servers.
-		Component chatty = new Component("app-server", 40, 100, 10, 20, 0, List.of("app-server", "database"));
+		Component chatty = new Component("app-server", Role.SERVER, 40, 100, 10, 20, 0, 0, 0, Map.of(),
+				List.of("app-server", "database"));
 		Components components = new Components(List.of("app-server"), List.of(chatty, DATABASE));
 		Design loop = new Design(List.of(APP, new Node("app2", "app-server"), DB),
 				List.of(ENTRY, APP_TO_DB, new Link("app", "app2"), new Link("app2", "app")));
@@ -73,10 +76,34 @@ class DesignCheckTest {
 		Problem p = steady(1);
 		assertThat(DesignCheck.all(twoDatabases, p, COMPONENTS)).isEmpty();
 
-		Problem limited = new Problem(p.seconds(), p.flows(), 0, p.failures(), 300, 0.99, 300, 200, p.offered(),
+		Problem limited = new Problem(p.seconds(), p.flows(), 0, p.popular(), 1, 0, 0, p.failures(), 300, 0.99, 300, 200, p.offered(),
 				Map.of("database", 1));
 		assertThat(DesignCheck.all(twoDatabases, limited, COMPONENTS)).extracting(Issue::code).containsExactly("too_many");
 		assertThat(DesignCheck.all(balanced(3), limited, COMPONENTS)).isEmpty();
+	}
+
+	@Test
+	void everyKindOfTrafficNeedsSomewhereToGo() {
+		Problem mixed = problem(Map.of(), 1, List.of(), new Flow(Kind.READ, 1, 0, 30), new Flow(Kind.WRITE, 1, 0, 30));
+		// A cache does not store anything for good, and a replica cannot take writes.
+		assertThat(issues(mixed, "users>app-server", "app-server>cache")).containsExactly(
+				"app-server has nowhere to send reads. Connect it to database or read-replica.",
+				"app-server has nowhere to send writes. Connect it to database.");
+		assertThat(issues(mixed, "users>cdn", "cdn>object-storage")).hasSize(2)
+			.allMatch(message -> message.endsWith("Connect it to app-server or load-balancer."));
+		assertThat(issues(mixed, "users>app-server", "app-server>database", "app-server>cache")).isEmpty();
+	}
+
+	@Test
+	void aReplicaNeedsADatabaseToCopyAndAQueueNeedsAWorker() {
+		assertThat(issues(steady(1), "users>app-server", "app-server>database", "app-server>read-replica"))
+			.containsExactly("read-replica has nothing to copy. Connect a database to it.");
+		assertThat(issues(steady(1), "users>app-server", "app-server>database", "app-server>queue"))
+			.containsExactly("queue has nowhere to send its requests. Connect it to something.");
+	}
+
+	private static List<String> issues(Problem problem, String... links) {
+		return DesignCheck.all(design(links), problem, COMPONENTS).stream().map(Issue::message).toList();
 	}
 
 	@Test
@@ -85,7 +112,7 @@ class DesignCheckTest {
 		assertThat(DesignCheck.all(balanced(5), steady(1), COMPONENTS)).extracting(Issue::code).containsExactly("over_budget");
 
 		Problem p = steady(1);
-		Problem noBalancer = new Problem(p.seconds(), p.flows(), 0, p.failures(), 300, 0.99, 300, 200,
+		Problem noBalancer = new Problem(p.seconds(), p.flows(), 0, p.popular(), 1, 0, 0, p.failures(), 300, 0.99, 300, 200,
 				List.of("app-server", "database"), Map.of());
 		assertThat(DesignCheck.all(balanced(2), noBalancer, COMPONENTS)).extracting(Issue::code)
 			.containsExactly("not_available");

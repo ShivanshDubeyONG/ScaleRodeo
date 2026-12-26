@@ -180,7 +180,7 @@ class LevelApiTest {
 				{"from":"lb","to":"b"},{"from":"lb","to":"c"},{"from":"lb","to":"d"},{"from":"lb","to":"e"},
 				{"from":"a","to":"db"},{"from":"b","to":"db"},{"from":"c","to":"db"},{"from":"d","to":"db"},
 				{"from":"e","to":"db"}]}""";
-		String unknown = starting.replace("\"type\":\"app-server\"", "\"type\":\"cache\"");
+		String unknown = starting.replace("\"type\":\"app-server\"", "\"type\":\"blockchain\"");
 		String illegal = starting.replace("\"from\":\"users\",\"to\":\"app-server-1\"",
 				"\"from\":\"users\",\"to\":\"database-1\"");
 

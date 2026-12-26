@@ -1,31 +1,121 @@
 {
-  "entryPoints": ["load-balancer", "app-server"],
+  "entryPoints": ["cdn", "load-balancer", "app-server"],
   "components": [
     {
+      "type": "cdn",
+      "role": "CDN",
+      "cost": 60,
+      "capacity": 20000,
+      "delayMs": 10,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "holds": 5000,
+      "copyPerSecond": 0,
+      "work": {},
+      "connectsTo": ["load-balancer", "app-server", "object-storage"]
+    },
+    {
       "type": "load-balancer",
+      "role": "BALANCER",
       "cost": 30,
       "capacity": 20000,
       "delayMs": 1,
       "slots": 0,
       "healthCheckSeconds": 3,
+      "holds": 0,
+      "copyPerSecond": 0,
+      "work": {},
       "connectsTo": ["app-server"]
     },
     {
       "type": "app-server",
+      "role": "SERVER",
       "cost": 40,
       "capacity": 1000,
       "delayMs": 20,
       "slots": 400,
       "healthCheckSeconds": 0,
-      "connectsTo": ["database"]
+      "holds": 0,
+      "copyPerSecond": 0,
+      "work": {"STATIC": 2, "TASK": 20},
+      "connectsTo": ["cache", "database", "read-replica", "object-storage", "queue"]
+    },
+    {
+      "type": "cache",
+      "role": "CACHE",
+      "cost": 50,
+      "capacity": 10000,
+      "delayMs": 1,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "holds": 10000,
+      "copyPerSecond": 0,
+      "work": {},
+      "connectsTo": []
     },
     {
       "type": "database",
+      "role": "DATABASE",
       "cost": 90,
       "capacity": 3000,
       "delayMs": 5,
       "slots": 0,
       "healthCheckSeconds": 0,
+      "holds": 0,
+      "copyPerSecond": 0,
+      "work": {},
+      "connectsTo": ["read-replica"]
+    },
+    {
+      "type": "read-replica",
+      "role": "REPLICA",
+      "cost": 70,
+      "capacity": 3000,
+      "delayMs": 5,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "holds": 0,
+      "copyPerSecond": 300,
+      "work": {},
+      "connectsTo": []
+    },
+    {
+      "type": "object-storage",
+      "role": "FILES",
+      "cost": 20,
+      "capacity": 5000,
+      "delayMs": 60,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "holds": 0,
+      "copyPerSecond": 0,
+      "work": {},
+      "connectsTo": []
+    },
+    {
+      "type": "queue",
+      "role": "QUEUE",
+      "cost": 30,
+      "capacity": 5000,
+      "delayMs": 2,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "holds": 2000,
+      "copyPerSecond": 0,
+      "work": {},
+      "connectsTo": ["worker"]
+    },
+    {
+      "type": "worker",
+      "role": "WORKER",
+      "cost": 40,
+      "capacity": 50,
+      "delayMs": 400,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "holds": 0,
+      "copyPerSecond": 0,
+      "work": {},
       "connectsTo": []
     }
   ]

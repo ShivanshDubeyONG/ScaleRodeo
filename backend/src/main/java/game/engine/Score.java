@@ -34,10 +34,11 @@ final class Score {
 		this.balance = balance;
 	}
 
-	Second record(int second, double newRequests, double retries, List<Parcel> answered, double failed,
-			List<ComponentSecond> components) {
+	Second record(int second, double newRequests, double retries, List<Parcel> answered,
+			List<Parcel> outdated, double failed, List<ComponentSecond> components) {
 		double onTime = 0;
 		double late = 0;
+		double old = 0;
 		double delay = 0;
 		for (Parcel parcel : answered) {
 			if (parcel.delayMs() <= problem.delayLimitMs()) {
@@ -49,7 +50,13 @@ final class Score {
 			delay += parcel.amount() * parcel.delayMs();
 			answeredByDelay.merge(parcel.delayMs(), parcel.amount(), Double::sum);
 		}
-		double total = onTime + late + failed;
+		for (Parcel parcel : outdated) {
+			old += parcel.amount();
+			delay += parcel.amount() * parcel.delayMs();
+			answeredByDelay.merge(parcel.delayMs(), parcel.amount(), Double::sum);
+		}
+		double answers = onTime + late + old;
+		double total = answers + failed;
 		boolean failure = problem.failures().stream().anyMatch(built -> Engine.active(built, second));
 		if (failure) {
 			goodInFailures += onTime;
@@ -59,11 +66,11 @@ final class Score {
 			good += onTime;
 			finished += total;
 		}
-		if (total == 0 || (onTime + late) / total >= balance.upShare()) {
+		if (total == 0 || answers / total >= balance.upShare()) {
 			secondsUp++;
 		}
-		return new Second(second, newRequests, retries, onTime, late, failed,
-				onTime + late == 0 ? 0 : delay / (onTime + late), failure, components);
+		return new Second(second, newRequests, retries, onTime, late, old, failed,
+				answers == 0 ? 0 : delay / answers, failure, components);
 	}
 
 	Result result(int cost, List<Second> timeline) {

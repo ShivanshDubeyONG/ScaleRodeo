@@ -2,6 +2,8 @@ package game.engine;
 
 import java.util.List;
 
+import game.engine.Result.State;
+
 /**
  * balance.json.
  *
@@ -16,4 +18,8 @@ import java.util.List;
  */
 public record Balance(int goalPoints, int costPoints, int failurePoints, double goalFloor, List<Integer> stars,
 		double busyAt, double strugglingAt, double slowestAt, double timeoutMs, double retryShare, double upShare) {
+
+	State state(double load) {
+		return load >= strugglingAt ? State.STRUGGLING : load >= busyAt ? State.BUSY : State.IDLE;
+	}
 }

@@ -60,12 +60,10 @@ public class Levels {
 		require(problems, "source", level.source() == null ? null : level.source().url());
 		require(problems, "flows", level.flows());
 		require(problems, "offered", level.offered());
-		if (level.hiddenFlows() == null || level.failures() == null || level.limits() == null
+		require(problems, "referenceDesigns", level.referenceDesigns());
+		if (level.hiddenFlows() == null || level.popular() == null || level.failures() == null || level.limits() == null
 				|| level.startingDesign() == null) {
-			problems.add("hiddenFlows, failures, limits and startingDesign must be present");
-		}
-		if (level.referenceDesigns() == null || level.referenceDesigns().size() < 2) {
-			problems.add("needs at least 2 reference designs");
+			problems.add("hiddenFlows, popular, failures, limits and startingDesign must be present");
 		}
 		if (!problems.isEmpty()) {
 			return problems;
@@ -74,9 +72,26 @@ public class Levels {
 				|| level.goodCost() >= level.budget()) {
 			problems.add("seconds, delayLimitMs, target or goodCost is out of range");
 		}
-		for (Flow flow : level.flows()) {
+		if (level.queriesPerRead() <= 0 || level.distanceMs() < 0 || level.maxLagSeconds() < 0) {
+			problems.add("queriesPerRead, distanceMs or maxLagSeconds is out of range");
+		}
+		level.popular().forEach((kind, popular) -> {
+			if (popular.share() < 0 || popular.share() > 1 || popular.items() <= 0) {
+				problems.add("bad popular " + kind);
+			}
+		});
+		for (Flow flow : level.complete().flows()) {
 			if (flow.perSecond() <= 0 || flow.from() >= flow.to()) {
 				problems.add("bad flow " + flow);
+			}
+			// A design is checked against the known traffic, so a hidden kind could have nowhere to go.
+			if (level.flows().stream().noneMatch(known -> known.kind() == flow.kind())) {
+				problems.add("hidden traffic of a kind the player is not told about: " + flow.kind());
+			}
+		}
+		for (String type : level.offered()) {
+			if (components.find(type) == null) {
+				problems.add("offers an unknown component, " + type);
 			}
 		}
 		if (!level.startingDesign().nodes().isEmpty()) {

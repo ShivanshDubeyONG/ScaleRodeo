@@ -1,0 +1,43 @@
+package game.engine;
+
+import java.util.List;
+
+import game.engine.Problem.Kind;
+
+/** What a component does with traffic. Several components can share a role and differ only in their numbers. */
+public enum Role {
+
+	BALANCER, SERVER, DATABASE, CACHE, CDN, FILES, REPLICA, QUEUE, WORKER;
+
+	/** Whether it can finish this kind of request without asking anything else. */
+	boolean answers(Kind kind) {
+		return switch (this) {
+			// A server with no object storage keeps files on its own disk, and with no queue does slow tasks itself.
+			case SERVER, FILES -> kind == Kind.STATIC || (this == SERVER && kind == Kind.TASK);
+			case DATABASE -> kind == Kind.READ || kind == Kind.WRITE;
+			case CACHE, REPLICA -> kind == Kind.READ;
+			case QUEUE, WORKER -> kind == Kind.TASK;
+			case BALANCER, CDN -> false;
+		};
+	}
+
+	/** Who it asks for this kind of request, best first. Caches are left out: they are tried before any of these. */
+	List<Role> asks(Kind kind) {
+		return switch (this) {
+			case BALANCER -> List.of(SERVER);
+			case SERVER -> switch (kind) {
+				case READ -> List.of(REPLICA, DATABASE);
+				case WRITE -> List.of(DATABASE);
+				case STATIC -> List.of(FILES);
+				case TASK -> List.of(QUEUE);
+			};
+			case CDN -> kind == Kind.STATIC ? List.of(FILES, BALANCER, SERVER) : List.of(BALANCER, SERVER);
+			default -> List.of();
+		};
+	}
+
+	/** Whether it is no use without another component behind it. */
+	boolean needsNext() {
+		return this == BALANCER || this == SERVER || this == CDN || this == QUEUE;
+	}
+}

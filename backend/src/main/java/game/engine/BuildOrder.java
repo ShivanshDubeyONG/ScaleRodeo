@@ -12,14 +12,14 @@ import game.engine.Design.Node;
 
 /**
  * Puts a design's nodes in one fixed order, upstream first, that depends on its shape and not on the order it was built
- * in or the ids it was given.
+ * in or the ids it was given. A cache comes before the other components its server asks, because they get what it misses.
  */
 final class BuildOrder {
 
 	private BuildOrder() {
 	}
 
-	static List<Node> of(Design design) {
+	static List<Node> of(Design design, Components components) {
 		Map<String, Integer> rank = new TreeMap<>();
 		Map<String, Integer> depth = new TreeMap<>();
 		design.nodes().forEach(node -> {
@@ -39,7 +39,15 @@ final class BuildOrder {
 
 			for (Link link : design.links()) {
 				if (!link.from().equals(Design.USERS)) {
-					depth.merge(link.to(), depth.get(link.from()) + 1, Math::max);
+					int above = depth.get(link.from());
+					if (components.role(design, link.to()) != Role.CACHE) {
+						for (Link other : design.links()) {
+							if (other.from().equals(link.from()) && components.role(design, other.to()) == Role.CACHE) {
+								above = Math.max(above, depth.get(other.to()));
+							}
+						}
+					}
+					depth.merge(link.to(), above + 1, Math::max);
 				}
 			}
 		}
