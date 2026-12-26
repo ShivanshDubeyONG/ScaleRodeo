@@ -182,9 +182,6 @@ class EngineTest {
 	void engineAndSearchArePlainJava() throws IOException {
 		for (String name : List.of("engine", "search")) {
 			Path folder = Path.of("src/main/java/game", name);
-			if (!Files.exists(folder)) {
-				continue; // search/ arrives with match review
-			}
 			try (Stream<Path> files = Files.walk(folder)) {
 				for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
 					assertThat(Files.readAllLines(file).stream().filter(line -> line.startsWith("import ")))

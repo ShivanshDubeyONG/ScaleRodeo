@@ -9,6 +9,7 @@ import org.springframework.core.io.ClassPathResource;
 import game.engine.Balance;
 import game.engine.Components;
 import game.engine.Engine;
+import game.search.Reviewer;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Reads the balance files and hands them to the engine, which knows nothing about files or Spring. */
@@ -28,5 +29,10 @@ class GameConfig {
 	@Bean
 	Engine engine(Components components, Balance balance) {
 		return new Engine(components, balance);
+	}
+
+	@Bean
+	Reviewer reviewer(Engine engine, Components components, Balance balance) {
+		return new Reviewer(engine, components, balance);
 	}
 }

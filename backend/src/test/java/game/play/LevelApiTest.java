@@ -87,6 +87,7 @@ class LevelApiTest {
 		for (String body : new String[] { view, test }) {
 			assertThat(body).doesNotContainIgnoringCase("hidden")
 				.doesNotContain("failures", "KILL", "reference", "seed", "simplified", "lesson", "nickcraver", "DOWN",
+						"review", "bottleneck", "marks", "stronger",
 						"\"failure\":true");
 		}
 		assertThat(json.readTree(view).get("flows")).hasSize(level.flows().size());
@@ -103,6 +104,34 @@ class LevelApiTest {
 						"\"lesson\"", each.source().url());
 			assertThat(json.readTree(view).get("flows")).hasSize(each.flows().size());
 		}
+	}
+
+	@Test
+	void onlyTheFinalTestIsReviewed() throws Exception {
+		Level three = levels.find("solo-3").orElseThrow();
+		String body = json.writeValueAsString(three.startingDesign());
+		JsonNode test = json.readTree(web.perform(post("/api/levels/solo-3/test").contentType(MediaType.APPLICATION_JSON).content(body))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getContentAsString());
+		assertThat(test.propertyNames()).containsExactlyInAnyOrder("overall", "timeline");
+
+		JsonNode last = json.readTree(web.perform(post("/api/levels/solo-3/submit").contentType(MediaType.APPLICATION_JSON).content(body))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getContentAsString());
+		JsonNode review = last.get("review");
+		assertThat(review.get("bottleneck").get("components").get(0).asString()).isEqualTo("database-1");
+		assertThat(review.get("marks")).hasSize(2);
+		JsonNode best = review.get("best");
+		assertThat(best.get("before").asInt()).isEqualTo(last.get("score").get("total").asInt());
+
+		String suggested = json.writeValueAsString(best.get("change").get("design"));
+		web.perform(post("/api/levels/solo-3/submit").contentType(MediaType.APPLICATION_JSON).content(suggested))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.score.total").value(best.get("after").asInt()));
 	}
 
 	@Test

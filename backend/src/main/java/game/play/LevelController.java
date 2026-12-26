@@ -29,6 +29,8 @@ import game.engine.Result.Second;
 import game.play.Attempts.Best;
 import game.problem.Level;
 import game.problem.Levels;
+import game.search.Review;
+import game.search.Reviewer;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -49,7 +51,8 @@ class LevelController {
 	record TestResult(Overall overall, List<Second> timeline) {
 	}
 
-	record FinalResult(Score score, Overall overall, List<Second> timeline, String lesson, Level.Source source) {
+	record FinalResult(Score score, Overall overall, List<Second> timeline, Review review, String lesson,
+			Level.Source source) {
 	}
 
 	private final Levels levels;
@@ -58,14 +61,18 @@ class LevelController {
 
 	private final Engine engine;
 
+	private final Reviewer reviewer;
+
 	private final Attempts attempts;
 
 	private final Guests guests;
 
-	LevelController(Levels levels, Components components, Engine engine, Attempts attempts, Guests guests) {
+	LevelController(Levels levels, Components components, Engine engine, Reviewer reviewer, Attempts attempts,
+			Guests guests) {
 		this.levels = levels;
 		this.components = components;
 		this.engine = engine;
+		this.reviewer = reviewer;
 		this.attempts = attempts;
 		this.guests = guests;
 	}
@@ -107,7 +114,8 @@ class LevelController {
 		Result result = run(design, level.complete(), level.seed());
 		UUID guest = guests.findOrCreate(request, response);
 		attempts.save(guest, id, design, result.score());
-		return new FinalResult(result.score(), result.overall(), result.timeline(), level.lesson(), level.source());
+		Review review = reviewer.review(design, level.complete(), level.seed(), result);
+		return new FinalResult(result.score(), result.overall(), result.timeline(), review, level.lesson(), level.source());
 	}
 
 	private Result run(Design design, Problem problem, long seed) {

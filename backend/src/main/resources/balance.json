@@ -9,5 +9,6 @@
   "slowestAt": 0.95,
   "timeoutMs": 2000,
   "retryShare": 0.5,
-  "upShare": 0.95
+  "upShare": 0.95,
+  "review": { "bigChange": 10, "steps": 5, "heldUpBelow": 0.9, "slowAnswerMs": 100 }
 }

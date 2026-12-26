@@ -14,7 +14,8 @@ import game.engine.Problem.Popular;
 /** Small round numbers, separate from the real balance files, so expected values can be worked out by hand. */
 final class Fixtures {
 
-	static final Balance BALANCE = new Balance(60, 20, 20, 0.5, List.of(50, 70, 85), 0.7, 0.95, 0.95, 2000, 0.5, 0.95);
+	static final Balance BALANCE = new Balance(60, 20, 20, 0.5, List.of(50, 70, 85), 0.7, 0.95, 0.95, 2000, 0.5, 0.95,
+			new Balance.Review(10, 5, 0.9, 100));
 
 	static final Component BALANCER = new Component("load-balancer", Role.BALANCER, 30, 10_000, 1, 0, 3, 0, 0, Map.of(),
 			List.of("app-server"));
