@@ -1,6 +1,6 @@
 # Scale Rodeo PLAN: Phase 1, "is it fun?"
 
-Status: **approved on 2026-12-27, including the defaults in section 10.** Steps finished: 1 to 6. Step 7 has not started.
+Status: **approved on 2026-12-27, including the defaults in section 10.** Build steps finished: 1 to 7. Phase 1 stays open until the 30-student playtest has happened and passed.
 
 Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. This plan covers Phase 1 only. Later phases are planned when they arrive.
 
@@ -53,7 +53,7 @@ backend/src/main/resources/
   problems/solo/     01.json to 05.json
   problems/sandbox.json  traffic, caps and events of Simulation mode
 frontend/src/
-  board/      SVG board, tap to place, tap to connect, automatic layout
+  board/      SVG board and characters, tap to place, tap to connect, automatic layout
   replay/     plays the timeline the server returns
   screens/    level list, level, result and review, Simulation
   names.ts    app, chapter and level names shown to players
@@ -180,11 +180,13 @@ Step 5 was checked on 2026-12-27 in an emulated phone at 320 px and on desktop, 
 
 Step 6 was checked on 2026-12-27 in an emulated phone at 320 px and on desktop, not yet on a real phone.
 
-Step 7 has two visual references: `design/visual-samples.html` and `design/visual-samples.pdf`. The owner wants the app to look exactly like them. Open both before starting, and match them on the real screens: bright blue framing, a sandy playfield, yellow main buttons, characters whose state shows their load, and the compact phone board and action bar. Keep the Scale Rodeo name and the real component names.
+Step 7 follows two visual references: `design/visual-samples.html` and `design/visual-samples.pdf`. The owner wants the app to look exactly like them, with the Scale Rodeo name, the real component names, and Phase 1 controls and data only.
+
+Step 7 was checked on 2026-12-27 in emulated phones at 320, 360 and 390 px, and on desktop: all five levels, their known scores, Simulation with all four states, and a board with all 17 components. Not yet on a real phone.
 
 In step 6, triggering a failure during a replay reruns the engine with that failure added at that second. The browser still calculates nothing.
 
-After step 7: host it, run the 30-student test, check "Done when", then stop.
+**Still open:** check Steps 4 to 7 on a real phone, host it, run the 30-student test, check "Done when", then stop.
 
 ## 9. Kept open for later phases
 

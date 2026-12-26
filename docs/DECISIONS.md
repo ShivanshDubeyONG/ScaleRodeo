@@ -60,7 +60,20 @@
 
 ## Board
 
-- **The board lays itself out**, one row per step that traffic can take. Connecting never moves anything, and there is nothing to drag.
+- **The board lays itself out**, one step for each move that traffic can make: down on a phone, to the right on a wide screen. Connecting never moves anything, and there is nothing to drag.
 - **Users has one connection.** Connecting it somewhere else replaces the old one.
 - **Unfinished boards are allowed.** The browser helps while editing, but only the server decides whether a design can run.
 - **A replay keeps the design it was run with**, so later edits never change an old result.
+- **The board is drawn at real size** and scrolls in its frame when it does not fit. It never shrinks below 12 px names and 72 px characters. Before this, a full board at 320 px had names about 7 px high.
+- **Two ways to pick a connection:** tap its line, or tap both ends. Lines can be close together on a full board, but the ends never are.
+- **Remove and Cancel take the place of Test and Submit**, so the board does not move between two taps.
+- **A replay scrolls to trouble** when it starts out of sight.
+
+## Look
+
+- **Colours, sizes, scenery and five of the characters** come straight from the samples in `design/`. CDN, worker, read replica and object storage are new drawings in the same style.
+- **Not taken from the samples:** the match timer, rival, arena, limited tests, rate limiter and cache variants. They belong to later phases. The clock in the bar shows the second of the replay instead.
+- **On a phone the white bar opens the story, traffic or results** over the board. On a wide screen they are always beside it.
+- **Simulation has nine parts**, too many for one row on a phone, so there the tray folds away.
+- **Fonts** are Bungee and Rubik, as in the samples, served by the app itself. Their licence is next to them.
+- **With reduced motion on**, nothing moves by itself. Colours, faces and load bars still show the state.
