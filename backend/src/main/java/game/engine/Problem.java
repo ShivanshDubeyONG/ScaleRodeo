@@ -20,7 +20,18 @@ public record Problem(int seconds, List<Flow> flows, double trafficVariation, Ma
 
 	/** STATIC is files such as videos and images. TASK is slow work nobody has to wait for, such as making a report. */
 	public enum Kind {
-		READ, WRITE, STATIC, TASK
+
+		READ("reads"), WRITE("writes"), STATIC("files"), TASK("slow tasks");
+
+		private final String plural;
+
+		Kind(String plural) {
+			this.plural = plural;
+		}
+
+		public String plural() {
+			return plural;
+		}
 	}
 
 	/** Steady traffic from second {@code from} up to, not including, second {@code to}. */
@@ -39,10 +50,15 @@ public record Problem(int seconds, List<Flow> flows, double trafficVariation, Ma
 	}
 
 	/**
-	 * Hits one component of the given type. The seed picks which one.
+	 * Hits one component of the given type.
 	 *
+	 * @param node id of the component to hit, or null to let the seed pick one
 	 * @param slowBy for SLOW: multiplies delay and divides capacity
 	 */
-	public record Failure(Effect effect, String type, int from, int to, double slowBy) {
+	public record Failure(Effect effect, String type, int from, int to, double slowBy, String node) {
+
+		public Failure(Effect effect, String type, int from, int to, double slowBy) {
+			this(effect, type, from, to, slowBy, null);
+		}
 	}
 }

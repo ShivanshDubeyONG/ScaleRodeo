@@ -73,6 +73,7 @@ public final class Engine {
 				double pick = random.nextDouble();
 				List<Station> possible = stations.stream()
 					.filter(station -> station.spec.type().equals(failure.type()))
+					.filter(station -> failure.node() == null || station.id.equals(failure.node()))
 					.toList();
 				if (!possible.isEmpty()) {
 					targets.put(failure, possible.get((int) (pick * possible.size())));

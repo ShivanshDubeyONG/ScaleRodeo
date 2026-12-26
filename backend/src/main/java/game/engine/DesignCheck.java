@@ -30,12 +30,12 @@ public final class DesignCheck {
 		for (Node node : design.nodes()) {
 			cost += components.find(node.type()).cost();
 			if (!problem.offered().contains(node.type())) {
-				issues.add(new Issue("not_available", node.type() + " is not available in this level."));
+				issues.add(new Issue("not_available", node.type() + " is not available here."));
 			}
 		}
 		problem.limits().forEach((type, most) -> {
 			if (design.nodes().stream().filter(node -> node.type().equals(type)).count() > most) {
-				issues.add(new Issue("too_many", "This level allows at most " + most + " " + type + ". Remove one."));
+				issues.add(new Issue("too_many", "At most " + most + " " + type + " allowed here. Remove one."));
 			}
 		});
 		if (cost > problem.budget()) {
@@ -145,20 +145,11 @@ public final class DesignCheck {
 						.filter(c -> role.asks(kind).contains(c.role()) && problem.offered().contains(c.type()))
 						.map(Component::type)
 						.collect(Collectors.toCollection(TreeSet::new));
-					issues.add(new Issue("no_route", id + " has nowhere to send " + plural(kind) + ". Connect it to "
+					issues.add(new Issue("no_route", id + " has nowhere to send " + kind.plural() + ". Connect it to "
 							+ String.join(" or ", could) + "."));
 				}
 			}
 		}
-	}
-
-	private static String plural(Kind kind) {
-		return switch (kind) {
-			case READ -> "reads";
-			case WRITE -> "writes";
-			case STATIC -> "files";
-			case TASK -> "slow tasks";
-		};
 	}
 
 	private static List<String> next(Design design, String id) {
