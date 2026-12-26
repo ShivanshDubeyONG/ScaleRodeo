@@ -6,6 +6,7 @@
   --ink: #10264a;
   --good: #38c94f;
   --late: #ffb000;
+  --old: #8a6a3f;
   --failed: #ff5a4a;
   --bad-text: #b3261e;
   color: var(--ink);
@@ -49,6 +50,7 @@ summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
 .board { display: block; width: 100%; background: var(--sand); border: 3px solid var(--ink); border-radius: 18px; }
 .board text { text-anchor: middle; fill: var(--ink); }
 .board .name { font-size: 15px; font-weight: 700; }
+.board .tight { font-size: 13px; }
 .board .small { font-size: 13px; }
 .board .on-blue { fill: #fff; }
 .board .bad { fill: var(--bad-text); font-weight: 700; }
@@ -62,7 +64,7 @@ summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
 .pipe-edge.selected { stroke: var(--failed); stroke-width: 20; }
 .pipe { stroke: #fff; stroke-width: 10; }
 .reach { stroke: transparent; stroke-width: 28; }
-.reach-middle { fill: transparent; }
+.reach-middle { fill: transparent; cursor: pointer; }
 .editing [role='button'] { cursor: pointer; outline: none; }
 .editing [role='button']:focus-visible .node, .editing [role='button']:focus-visible .users { stroke-width: 6; }
 .editing [role='button']:focus-visible .pipe-edge { stroke-width: 20; }
@@ -79,6 +81,7 @@ summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
 
 rect.good, i.good { fill: var(--good); background: var(--good); }
 rect.late, i.late { fill: var(--late); background: var(--late); }
+rect.old, i.old { fill: var(--old); background: var(--old); }
 rect.failed, i.failed { fill: var(--failed); background: var(--failed); }
 rect.fill.down { fill: #7d8799; }
 .node.good, .node.late { fill: #fff; }
@@ -117,6 +120,9 @@ button.remove { color: var(--bad-text); }
 .buttons + .buttons { margin-top: 8px; }
 .buttons button { flex: 1; padding: 0 6px; }
 .tray button { min-height: 52px; padding: 4px 6px; font-size: 0.88rem; line-height: 1.2; }
+/* Three to a row, so names stay readable on a phone. */
+.tray.two-rows { flex-wrap: wrap; }
+.tray.two-rows button { flex: 1 0 30%; }
 .tray span, .tray small { display: block; }
 .tray small { font-weight: 400; }
 .stars { color: #8a5a00; letter-spacing: 1px; }

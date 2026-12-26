@@ -7,6 +7,12 @@ const COMPONENTS: Record<string, string> = {
   'app-server': 'App server',
   database: 'Database',
   'load-balancer': 'Load balancer',
+  cache: 'Cache',
+  cdn: 'CDN',
+  'object-storage': 'Object storage',
+  'read-replica': 'Read replica',
+  queue: 'Queue',
+  worker: 'Worker',
 }
 
 export const STATES: Record<State, string> = {

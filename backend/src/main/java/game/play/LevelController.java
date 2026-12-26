@@ -41,8 +41,8 @@ class LevelController {
 
 	/** What a player may know before the final test. Hidden parts are left out by not being listed here. */
 	record LevelView(String id, int number, String title, String story, String goal, int seconds, List<Flow> flows,
-			double delayLimitMs, double target, int budget, int goodCost, List<Component> offered, Map<String, Integer> limits,
-			List<String> entryPoints, Design startingDesign, Integer bestScore, int bestStars) {
+			double queriesPerRead, double distanceMs, double delayLimitMs, double target, int budget, int goodCost,
+			List<Component> offered, Map<String, Integer> limits, List<String> entryPoints, Design startingDesign, Integer bestScore, int bestStars) {
 	}
 
 	/** No score: it would leave out the hidden parts and mislead. */
@@ -85,7 +85,7 @@ class LevelController {
 		Level level = level(id);
 		Best own = best(request).get(id);
 		return new LevelView(level.id(), level.number(), level.title(), level.story(), level.goal(), level.seconds(),
-				level.flows(), level.delayLimitMs(), level.target(), level.budget(), level.goodCost(),
+				level.flows(), level.queriesPerRead(), level.distanceMs(), level.delayLimitMs(), level.target(), level.budget(), level.goodCost(),
 				level.offered().stream().map(components::find).toList(), level.limits(),
 				components.entryPoints(), level.startingDesign(),
 				own == null ? null : own.score(), own == null ? 0 : own.stars());

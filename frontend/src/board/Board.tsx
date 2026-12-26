@@ -13,6 +13,14 @@ function barClass(component: ComponentSecond) {
   return { IDLE: 'good', BUSY: 'late', STRUGGLING: 'failed', DOWN: 'down' }[component.state]
 }
 
+/** The one thing worth knowing about this component beyond its load. */
+function detail(now: ComponentSecond) {
+  if (now.state === 'DOWN') return ''
+  if (now.hitShare !== null) return `had ${Math.round(now.hitShare * 100)}% of it`
+  if (now.behindSeconds !== null && now.behindSeconds >= 0.1) return `${now.behindSeconds.toFixed(1)} s behind`
+  return now.waiting >= 1 ? `${whole(now.waiting)} waiting` : ''
+}
+
 export type Selection = { node: string } | { from: string; to: string } | null
 
 export interface Editing {
@@ -53,7 +61,7 @@ function button(label: string, press: () => void, pressed: boolean) {
 
 export function Board({ design, offered, moment, editing }: Props) {
   const size = moment ? REPLAYING : EDITING
-  const { width, height, places } = layout(design, offered, size)
+  const { width, height, places, lanes } = layout(design, offered, size)
   const selection = editing?.selection
   const source = selection && 'node' in selection ? selection.node : undefined
 
@@ -61,6 +69,11 @@ export function Board({ design, offered, moment, editing }: Props) {
   const press = (id: string) =>
     editing && button(nodeName(design, id), () => editing.onNode(id), id === source)
 
+  const drawn = design.links.map(({ from, to }) => ({
+    from,
+    to,
+    ...route(places.get(from)!, places.get(to)!, from === USERS ? USERS_BOX : size.box, width, lanes.get(`${from} ${to}`)),
+  }))
   const users = places.get(USERS)!
   return (
     <svg
@@ -70,8 +83,7 @@ export function Board({ design, offered, moment, editing }: Props) {
       aria-label="Your system, from users to database"
       onClick={editing?.onEmpty}
     >
-      {design.links.map(({ from, to }) => {
-        const { path, middle } = route(places.get(from)!, places.get(to)!, from === USERS ? USERS_BOX : size.box)
+      {drawn.map(({ from, to, path }) => {
         const target = moment?.components.find((c) => c.id === to)
         const chosen = !!selection && 'from' in selection && selection.from === from && selection.to === to
         const label = `Connection from ${nodeName(design, from)} to ${nodeName(design, to)}`
@@ -86,15 +98,26 @@ export function Board({ design, offered, moment, editing }: Props) {
             {target && target.received > 0 && (
               <path className={target.errors > 0 ? 'traffic trouble' : 'traffic'} d={path} />
             )}
-            {editing && (
-              <>
-                <path className="reach" d={path} />
-                <circle className="reach-middle" cx={middle.x} cy={middle.y} r={20} />
-              </>
-            )}
+            {editing && <path className="reach" d={path} />}
           </g>
         )
       })}
+
+      {/* On top of every line, so a line next to this one cannot take the tap. */}
+      {editing && drawn.map(({ from, to, middle }) => (
+        <circle
+          key={`${from} ${to}`}
+          data-reach={`${from} ${to}`}
+          className="reach-middle"
+          cx={middle.x}
+          cy={middle.y}
+          r={20}
+          onClick={(event) => {
+            event.stopPropagation()
+            editing.onLink(from, to)
+          }}
+        />
+      ))}
 
       <g data-node={USERS} {...press(USERS)}>
         <rect className={`users${mark(USERS)}`} x={users.x - 95} y={users.y} width={190} height={USERS_BOX} rx={10} />
@@ -121,7 +144,7 @@ export function Board({ design, offered, moment, editing }: Props) {
               height={size.box}
               rx={12}
             />
-            <text className="name" x={x} y={y + 21}>
+            <text className={box < 110 ? 'name tight' : 'name'} x={x} y={y + 21}>
               {nodeName(design, node.id)}
             </text>
             {now ? (
@@ -142,7 +165,7 @@ export function Board({ design, offered, moment, editing }: Props) {
                   {now.state === 'DOWN' ? `${whole(now.received)}/s arriving` : `${whole(now.received)} of ${whole(now.capacity)}/s`}
                 </text>
                 <text className="small" x={x} y={y + 84}>
-                  {now.waiting >= 1 ? `${whole(now.waiting)} waiting` : ''}
+                  {detail(now)}
                 </text>
                 <text className="small bad" x={x} y={y + 99}>
                   {now.errors >= 1 ? `${whole(now.errors)} failed` : ''}

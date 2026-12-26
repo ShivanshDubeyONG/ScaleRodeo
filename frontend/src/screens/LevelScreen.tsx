@@ -65,7 +65,7 @@ export function LevelScreen({ id }: { id: string }) {
             key={run.number}
             title={`${final ? 'Final test' : 'Test run'}${edited ? ', before your latest changes' : ''}`}
             design={run.design}
-            offered={level.offered}
+            level={level}
             timeline={run.result.timeline}
           />
           <Results level={level} result={run.result} />
@@ -106,5 +106,8 @@ function traffic(level: Level): string {
   )
   const low = Math.min(...perSecond).toLocaleString('en')
   const high = Math.max(...perSecond).toLocaleString('en')
-  return low === high ? `Expect about ${low} requests a second.` : `Expect ${low} to ${high} requests a second.`
+  const amount = low === high ? `Expect about ${low} requests a second.` : `Expect ${low} to ${high} requests a second.`
+  const queries = level.queriesPerRead > 1 ? ` Every read takes ${level.queriesPerRead} database queries.` : ''
+  const distance = level.distanceMs > 0 ? ` Files from your servers take ${level.distanceMs} ms longer to arrive than files from a CDN.` : ''
+  return amount + queries + distance
 }

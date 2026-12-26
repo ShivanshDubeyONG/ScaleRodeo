@@ -12,7 +12,8 @@ export interface Edit {
 const typeOf = (design: Design, id: string) => (id === USERS ? USERS : design.nodes.find((n) => n.id === id)?.type ?? '')
 
 function allowed(level: Level, type: string): string[] {
-  return type === USERS ? level.entryPoints : level.offered.find((c) => c.type === type)?.connectsTo ?? []
+  const all = type === USERS ? level.entryPoints : level.offered.find((c) => c.type === type)?.connectsTo ?? []
+  return all.filter((to) => level.offered.some((c) => c.type === to))
 }
 
 const names = (types: string[]) => types.map(componentName).join(' or ')

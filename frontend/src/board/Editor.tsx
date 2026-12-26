@@ -91,7 +91,7 @@ export function Editor({ level, design, busy, problem, onChange, onTouch, onTest
             <button type="button" onClick={cancel}>Cancel</button>
           </div>
         ) : (
-          <div className="buttons tray">
+          <div className={`buttons tray${level.offered.length > 4 ? ' two-rows' : ''}`}>
             {level.offered.map((part) => {
               const full = atLimit(level, design, part.type)
               return (

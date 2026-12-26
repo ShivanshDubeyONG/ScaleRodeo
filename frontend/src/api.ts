@@ -14,6 +14,10 @@ export interface ComponentSecond {
   delayMs: number
   errors: number
   waiting: number
+  /** Share of what a cache or CDN was asked for that it had. */
+  hitShare: number | null
+  /** How far a replica is behind its database. */
+  behindSeconds: number | null
   state: State
 }
 
@@ -23,6 +27,8 @@ export interface Second {
   retries: number
   good: number
   late: number
+  /** Answered by a replica that was too far behind. */
+  old: number
   failed: number
   delayMs: number
   failure: boolean
@@ -51,6 +57,9 @@ export interface Level extends LevelSummary {
   goal: string
   seconds: number
   flows: { kind: string; perSecond: number; from: number; to: number }[]
+  queriesPerRead: number
+  /** Extra delay for files that do not come from a CDN. */
+  distanceMs: number
   delayLimitMs: number
   target: number
   budget: number
