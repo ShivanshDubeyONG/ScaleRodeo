@@ -1,0 +1,35 @@
+{
+  "seconds": 60,
+  "trafficVariation": 0.04,
+  "seed": 1,
+  "traffic": {
+    "READ": { "start": 400, "most": 5000 },
+    "WRITE": { "start": 50, "most": 1000 },
+    "STATIC": { "start": 0, "most": 5000 },
+    "TASK": { "start": 0, "most": 500 }
+  },
+  "popular": {
+    "READ": { "share": 0.8, "items": 2000 },
+    "STATIC": { "share": 0.85, "items": 400 }
+  },
+  "queriesPerRead": 5,
+  "distanceMs": 400,
+  "maxLagSeconds": 2,
+  "delayLimitMs": 300,
+  "target": 0.9,
+  "offered": ["cdn", "load-balancer", "app-server", "cache", "database", "read-replica", "object-storage", "queue", "worker"],
+  "limits": {
+    "cdn": 1,
+    "load-balancer": 1,
+    "app-server": 4,
+    "cache": 2,
+    "database": 1,
+    "read-replica": 2,
+    "object-storage": 1,
+    "queue": 1,
+    "worker": 4
+  },
+  "spikeTimes": 3,
+  "slowBy": 5,
+  "lastsSeconds": 15
+}

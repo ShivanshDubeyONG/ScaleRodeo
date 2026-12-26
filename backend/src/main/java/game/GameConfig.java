@@ -9,6 +9,7 @@ import org.springframework.core.io.ClassPathResource;
 import game.engine.Balance;
 import game.engine.Components;
 import game.engine.Engine;
+import game.problem.Sandbox;
 import game.search.Reviewer;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -29,6 +30,11 @@ class GameConfig {
 	@Bean
 	Engine engine(Components components, Balance balance) {
 		return new Engine(components, balance);
+	}
+
+	@Bean
+	Sandbox sandbox(JsonMapper json) throws IOException {
+		return json.readValue(new ClassPathResource("problems/sandbox.json").getContentAsByteArray(), Sandbox.class);
 	}
 
 	@Bean

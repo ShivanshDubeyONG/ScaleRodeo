@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import game.engine.InvalidDesignException;
 import game.engine.InvalidDesignException.Issue;
 
-/** Every rejected design comes back in one shape: a list of issues the browser can show. */
+/** Every rejected request comes back in one shape: a list of issues the browser can show. */
 @RestControllerAdvice
 class Errors {
 
@@ -27,6 +27,6 @@ class Errors {
 	@ExceptionHandler
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	Rejection unreadable(HttpMessageNotReadableException unreadable) {
-		return new Rejection(List.of(new Issue("malformed", "Send only a design: nodes and links, and nothing else.")));
+		return new Rejection(List.of(new Issue("malformed", "That request could not be read. Reload the page and try again.")));
 	}
 }
