@@ -1,4 +1,4 @@
-import type { Change, Design, Grade, Level, Review } from '../api.ts'
+import type { Change, Design, Grade, Review, Rules } from '../api.ts'
 import { Board } from '../board/Board.tsx'
 import { componentName, nodeName } from '../names.ts'
 
@@ -78,7 +78,7 @@ export function ReviewSummary({ review, design }: { review: Review; design: Desi
   )
 }
 
-export function ReviewDetails({ review, design, level }: { review: Review; design: Design; level: Level }) {
+export function ReviewDetails({ review, design, offered }: { review: Review; design: Design; offered: Rules['offered'] }) {
   const { marks, stronger } = review
   return (
     <>
@@ -106,7 +106,7 @@ export function ReviewDetails({ review, design, level }: { review: Review; desig
               return <li key={i}><strong>{action}: {step.before} → {step.after}</strong> <span className="how">{how}</span></li>
             })}
           </ol>
-          <Board design={stronger.design} offered={level.offered} />
+          <Board design={stronger.design} offered={offered} />
         </details>
       )}
     </>

@@ -24,6 +24,8 @@ header {
 header a { color: #fff; font-weight: 700; text-decoration: none; padding: 8px 0; min-height: 44px; display: flex; align-items: center; }
 main { max-width: 520px; margin: 0 auto; padding: 12px 12px 96px; }
 main.building { padding-bottom: 210px; }
+main.building.sandbox { padding-bottom: 270px; }
+main.breaking { padding-bottom: 150px; }
 h1 { font-size: 1.35rem; margin: 4px 0; }
 h2 { font-size: 1.1rem; margin: 0; }
 p { margin: 6px 0; }
@@ -52,10 +54,18 @@ summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
 .marks li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 6px 0; border-top: 1px solid #d5dce8; }
 .marks small { grid-column: 1 / -1; }
 
+.loads { padding: 2px 12px; }
+.loads div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.loads label { font-weight: 600; }
+.loads input { display: block; width: 100%; height: 44px; padding: 0 8px; font: inherit; color: var(--ink); border: 2px solid var(--ink); border-radius: 10px; }
+.loads small { font-weight: 400; }
+.events { margin: 0; padding-left: 1.2em; }
+
 .explain h2 { font-size: 0.85rem; font-weight: 700; }
 .explain { background: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 8px 12px; min-height: 6em; margin: 0 0 8px; font-weight: 600; }
 .replay { padding-top: 8px; }
 
+.board-frame { overflow-x: auto; }
 .board { display: block; width: 100%; background: var(--sand); border: 3px solid var(--ink); border-radius: 18px; }
 .board text { text-anchor: middle; fill: var(--ink); }
 .board .name { font-size: 15px; font-weight: 700; }
@@ -132,6 +142,8 @@ button.remove { color: var(--bad-text); }
 /* Three to a row, so names stay readable on a phone. */
 .tray.two-rows { flex-wrap: wrap; }
 .tray.two-rows button { flex: 1 0 30%; }
+.tray.many { flex-wrap: wrap; gap: 5px; }
+.tray.many button { flex: 1 0 18%; min-width: 0; min-height: 56px; padding: 2px 1px; border-width: 2px; font-size: 0.68rem; }
 .tray span, .tray small { display: block; }
 .tray small { font-weight: 400; }
 .stars { color: #8a5a00; letter-spacing: 1px; }

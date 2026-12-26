@@ -1,4 +1,4 @@
-import type { Design, Level } from '../api.ts'
+import type { Design, Rules } from '../api.ts'
 import { componentName, nodeName } from '../names.ts'
 import { nodeNumber, USERS } from './layout.ts'
 
@@ -11,22 +11,22 @@ export interface Edit {
 
 const typeOf = (design: Design, id: string) => (id === USERS ? USERS : design.nodes.find((n) => n.id === id)?.type ?? '')
 
-function allowed(level: Level, type: string): string[] {
-  const all = type === USERS ? level.entryPoints : level.offered.find((c) => c.type === type)?.connectsTo ?? []
-  return all.filter((to) => level.offered.some((c) => c.type === to))
+function allowed(rules: Rules, type: string): string[] {
+  const all = type === USERS ? rules.entryPoints : rules.offered.find((c) => c.type === type)?.connectsTo ?? []
+  return all.filter((to) => rules.offered.some((c) => c.type === to))
 }
 
 const names = (types: string[]) => types.map(componentName).join(' or ')
 
-export const cost = (level: Level, design: Design) =>
-  design.nodes.reduce((sum, node) => sum + (level.offered.find((c) => c.type === node.type)?.cost ?? 0), 0)
+export const cost = (rules: Rules, design: Design) =>
+  design.nodes.reduce((sum, node) => sum + (rules.offered.find((c) => c.type === node.type)?.cost ?? 0), 0)
 
-export const atLimit = (level: Level, design: Design, type: string) =>
-  design.nodes.filter((n) => n.type === type).length >= (level.limits[type] ?? Infinity)
+export const atLimit = (rules: Rules, design: Design, type: string) =>
+  design.nodes.filter((n) => n.type === type).length >= (rules.limits[type] ?? Infinity)
 
 /** Everything that can be tapped next to finish a connection from this component. */
-export function targets(level: Level, design: Design, from: string): string[] {
-  const types = allowed(level, typeOf(design, from))
+export function targets(rules: Rules, design: Design, from: string): string[] {
+  const types = allowed(rules, typeOf(design, from))
   return design.nodes
     .filter((n) => types.includes(n.type) && !design.links.some((l) => l.from === from && l.to === n.id))
     .map((n) => n.id)
@@ -41,15 +41,15 @@ export function add(design: Design, type: string): Edit {
   return { design: next, message: `${nodeName(next, id)} added. To connect: tap where traffic comes from, then where it goes.` }
 }
 
-export function connect(level: Level, design: Design, from: string, to: string): Edit {
+export function connect(rules: Rules, design: Design, from: string, to: string): Edit {
   const [fromName, toName] = [nodeName(design, from), nodeName(design, to)]
   const [fromType, toType] = [typeOf(design, from), typeOf(design, to)]
   if (design.links.some((l) => l.from === from && l.to === to)) {
     return { design, failed: true, message: `${fromName} already connects to ${toName}. To remove that, tap the line.` }
   }
-  if (!allowed(level, fromType).includes(toType)) {
-    const options = allowed(level, fromType)
-    const reverse = allowed(level, toType).includes(fromType)
+  if (!allowed(rules, fromType).includes(toType)) {
+    const options = allowed(rules, fromType)
+    const reverse = allowed(rules, toType).includes(fromType)
     const help = reverse
       ? `Traffic flows the other way: tap ${toName} first.`
       : options.length

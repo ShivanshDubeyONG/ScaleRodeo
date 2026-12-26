@@ -1,4 +1,4 @@
-import type { Design, Level } from '../api.ts'
+import type { Design, Rules } from '../api.ts'
 
 export interface Place {
   x: number
@@ -20,7 +20,7 @@ export const nodeNumber = (id: string) => Number(id.match(/\d+$/)?.[0] ?? 1)
  * One row per step that traffic can take, so types that are asked by the same one share a row. Rows depend on what is on the board and not on how
  * it is connected, so connecting things never moves them.
  */
-export function layout(design: Design, offered: Level['offered'], size: { top: number; box: number; gap: number }) {
+export function layout(design: Design, offered: Rules['offered'], size: { top: number; box: number; gap: number }) {
   const depth = new Map(offered.map((c) => [c.type, 0]))
   for (let pass = 0; pass < offered.length; pass++) {
     for (const from of offered) {

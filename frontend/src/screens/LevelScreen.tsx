@@ -5,6 +5,7 @@ import { inPlainNames } from '../names.ts'
 import { Replay } from '../replay/Replay.tsx'
 import { percent, Results } from './Results.tsx'
 import { Stars } from './Stars.tsx'
+import { workload } from './workload.ts'
 
 /** A result, kept together with the exact board it belongs to. */
 type Run = { number: number; design: Design; result: TestResult | FinalResult }
@@ -65,10 +66,10 @@ export function LevelScreen({ id }: { id: string }) {
             key={run.number}
             title={`${final ? 'Final test' : 'Test run'}${edited ? ', before your latest changes' : ''}`}
             design={run.design}
-            level={level}
+            rules={level}
             timeline={run.result.timeline}
           />
-          <Results level={level} design={run.design} result={run.result} />
+          <Results rules={level} design={run.design} result={run.result} />
           <div className="panel buttons">
             <button type="button" className={final || edited ? 'main' : ''} onClick={() => setWatching(false)}>Fix design</button>
             {!final && !edited && (
@@ -85,15 +86,17 @@ export function LevelScreen({ id }: { id: string }) {
             </button>
           )}
           <Editor
-            level={level}
+            rules={level}
             design={design}
+            start={level.startingDesign}
             busy={busy}
             problem={error}
             onChange={setDesign}
             onTouch={() => setError('')}
-            onTest={() => start(testDesign)}
-            onSubmit={() => start(submitDesign)}
-          />
+          >
+            <button type="button" disabled={busy} onClick={() => start(testDesign)}>Test</button>
+            <button type="button" className="main" disabled={busy} onClick={() => start(submitDesign)}>Submit</button>
+          </Editor>
         </>
       )}
     </main>
@@ -107,7 +110,5 @@ function traffic(level: Level): string {
   const low = Math.min(...perSecond).toLocaleString('en')
   const high = Math.max(...perSecond).toLocaleString('en')
   const amount = low === high ? `Expect about ${low} requests a second.` : `Expect ${low} to ${high} requests a second.`
-  const queries = level.queriesPerRead > 1 ? ` Every read takes ${level.queriesPerRead} database queries.` : ''
-  const distance = level.distanceMs > 0 ? ` Files from your servers take ${level.distanceMs} ms longer to arrive than files from a CDN.` : ''
-  return amount + queries + distance
+  return `${amount} ${workload(level)}`.trim()
 }

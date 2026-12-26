@@ -52,24 +52,51 @@ export interface LevelSummary {
   bestStars: number
 }
 
-export interface Level extends LevelSummary {
-  story: string
-  goal: string
+/** What the board, the replay and the results need to know, in Solo and in Simulation. */
+export interface Rules {
   seconds: number
-  flows: { kind: string; perSecond: number; from: number; to: number }[]
   queriesPerRead: number
   /** Extra delay for files that do not come from a CDN. */
   distanceMs: number
   delayLimitMs: number
   target: number
-  budget: number
-  goodCost: number
+  /** Missing where money is no object. */
+  budget?: number
   offered: { type: string; cost: number; capacity: number; delayMs: number; connectsTo: string[] }[]
   /** Most of a component type this level allows, for types it limits. */
   limits: Record<string, number>
   /** Component types that Users may connect to. */
   entryPoints: string[]
+}
+
+export interface Level extends LevelSummary, Rules {
+  story: string
+  goal: string
+  flows: { kind: string; perSecond: number; from: number; to: number }[]
+  budget: number
+  goodCost: number
   startingDesign: Design
+}
+
+export type Kind = 'READ' | 'WRITE' | 'STATIC' | 'TASK'
+
+/** Requests per second of each kind. */
+export type Traffic = Record<Kind, number>
+
+export interface Sandbox extends Rules {
+  traffic: Record<Kind, { start: number; most: number }>
+  popular: Partial<Record<Kind, { share: number; items: number }>>
+  spikeTimes: number
+  slowBy: number
+  /** How long a spike or a slow database lasts. */
+  lastsSeconds: number
+}
+
+/** Something the player did during a replay. The second counts from 0. */
+export interface GameEvent {
+  action: 'KILL' | 'SLOW' | 'SPIKE'
+  second: number
+  node?: string
 }
 
 export interface TestResult {
@@ -120,14 +147,14 @@ export interface FinalResult extends TestResult {
 /** More than this would cover the board on a phone. */
 const SHOWN_ISSUES = 2
 
-async function call<T>(path: string, design?: Design): Promise<T> {
+async function call<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(
-    `/api/levels${path}`,
-    design && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(design) },
+    `/api${path}`,
+    body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined,
   )
   if (!response.ok) {
-    const body = await response.json().catch(() => null)
-    const issues: { message: string }[] = body?.issues ?? []
+    const refusal = await response.json().catch(() => null)
+    const issues: { message: string }[] = refusal?.issues ?? []
     if (!issues.length) throw new Error('The server did not answer. Try again.')
     const more = issues.length - SHOWN_ISSUES
     throw new Error(issues.slice(0, SHOWN_ISSUES).map((issue) => issue.message).join(' ') + (more > 0 ? ` Then ${more} more to fix.` : ''))
@@ -135,7 +162,9 @@ async function call<T>(path: string, design?: Design): Promise<T> {
   return response.json()
 }
 
-export const getLevels = () => call<LevelSummary[]>('')
-export const getLevel = (id: string) => call<Level>(`/${encodeURIComponent(id)}`)
-export const testDesign = (id: string, design: Design) => call<TestResult>(`/${encodeURIComponent(id)}/test`, design)
-export const submitDesign = (id: string, design: Design) => call<FinalResult>(`/${encodeURIComponent(id)}/submit`, design)
+export const getLevels = () => call<LevelSummary[]>('/levels')
+export const getLevel = (id: string) => call<Level>(`/levels/${encodeURIComponent(id)}`)
+export const testDesign = (id: string, design: Design) => call<TestResult>(`/levels/${encodeURIComponent(id)}/test`, design)
+export const submitDesign = (id: string, design: Design) => call<FinalResult>(`/levels/${encodeURIComponent(id)}/submit`, design)
+export const getSandbox = () => call<Sandbox>('/simulate')
+export const simulate = (design: Design, traffic: Traffic, events: GameEvent[]) => call<TestResult>('/simulate', { design, traffic, events })

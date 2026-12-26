@@ -20,6 +20,11 @@ export function LevelList() {
           {level.bestScore === null ? <span>Not played yet</span> : <span><Stars count={level.bestStars} /> Best {level.bestScore}</span>}
         </a>
       ))}
+      <h1>Simulation</h1>
+      <a className="card level" href="#/simulate">
+        <strong>Build anything, then break it</strong>
+        <span>No budget</span>
+      </a>
     </main>
   )
 }

@@ -1,17 +1,17 @@
-import type { Design, FinalResult, Level, TestResult } from '../api.ts'
+import type { Design, FinalResult, Rules, TestResult } from '../api.ts'
 import { ReviewDetails, ReviewSummary } from './Review.tsx'
 import { Stars } from './Stars.tsx'
 
 export const percent = (share: number) => `${(Math.floor(share * 1000) / 10).toFixed(1)}%`
 
 interface Props {
-  level: Level
+  rules: Rules
   /** The board this result belongs to. */
   design: Design
   result: TestResult | FinalResult
 }
 
-export function Results({ level, design, result }: Props) {
+export function Results({ rules, design, result }: Props) {
   const { overall } = result
   const final = 'score' in result ? result : undefined
   return (
@@ -21,7 +21,7 @@ export function Results({ level, design, result }: Props) {
           <h2>Final score {final.score.total} <Stars count={final.score.stars} /></h2>
           <p className={overall.goalMet ? '' : 'bad'}>
             <strong>{overall.goalMet ? 'Goal met' : 'Goal missed'}</strong>: {percent(overall.goodShare)} good in normal
-            time, needs {percent(level.target)}
+            time, needs {percent(rules.target)}
           </p>
           <p>
             Goal {Math.round(final.score.goalPoints)} of 60, cost {Math.round(final.score.costPoints)} of 20, surviving
@@ -30,13 +30,13 @@ export function Results({ level, design, result }: Props) {
           <ReviewSummary review={final.review} design={design} />
         </>
       ) : (
-        <h2>Test run, not saved</h2>
+        <h2>{rules.budget ? 'Test run, not saved' : 'This run, not saved'}</h2>
       )}
       <dl>
         <div>
-          <dt>{final ? 'Good, normal time' : 'Good requests'}</dt>
+          <dt>{overall.failureGoodShare === null && !final ? 'Good requests' : 'Good, normal time'}</dt>
           <dd className={overall.goalMet ? '' : 'bad'}>{percent(overall.goodShare)}</dd>
-          <dd className="note">goal {percent(level.target)}</dd>
+          <dd className="note">goal {percent(rules.target)}</dd>
         </div>
         {overall.failureGoodShare !== null && (
           <div>
@@ -46,10 +46,10 @@ export function Results({ level, design, result }: Props) {
         )}
         <div>
           <dt>p99 delay</dt>
-          <dd className={(overall.p99DelayMs ?? 0) > level.delayLimitMs ? 'bad' : ''}>
+          <dd className={(overall.p99DelayMs ?? 0) > rules.delayLimitMs ? 'bad' : ''}>
             {overall.p99DelayMs === null ? 'None' : `${Math.round(overall.p99DelayMs).toLocaleString('en')} ms`}
           </dd>
-          <dd className="note">limit {level.delayLimitMs} ms</dd>
+          <dd className="note">limit {rules.delayLimitMs} ms</dd>
         </div>
         <div>
           <dt>Uptime</dt>
@@ -58,12 +58,12 @@ export function Results({ level, design, result }: Props) {
         <div>
           <dt>Cost</dt>
           <dd>${overall.cost}</dd>
-          <dd className="note">budget ${level.budget}</dd>
+          {rules.budget && <dd className="note">budget ${rules.budget}</dd>}
         </div>
       </dl>
       {final && (
         <>
-          <ReviewDetails review={final.review} design={design} level={level} />
+          <ReviewDetails review={final.review} design={design} offered={rules.offered} />
           <details>
             <summary>What this level teaches</summary>
             <p>{final.lesson}</p>

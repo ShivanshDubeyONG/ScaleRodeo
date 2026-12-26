@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import type { Design, Level, Second } from '../api.ts'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import type { Design, Rules, Second } from '../api.ts'
 import { Board } from '../board/Board.tsx'
 import { explain } from './explain.ts'
 
@@ -13,14 +13,19 @@ const whole = (n: number) => Math.round(n).toLocaleString('en')
 interface Props {
   title: string
   design: Design
-  level: Level
+  rules: Rules
   timeline: Second[]
+  /** Start here and wait, instead of playing from the beginning. */
+  from?: number
+  /** Lets the player pick a component and do something to it at the second on screen. */
+  act?: { onPick: () => void; controls: (second: number, picked?: string) => ReactNode }
 }
 
 /** Plays back what the server worked out. Nothing here is calculated beyond layout. */
-export function Replay({ title, design, level, timeline }: Props) {
-  const [at, setAt] = useState(0)
-  const [playing, setPlaying] = useState(true)
+export function Replay({ title, design, rules, timeline, from, act }: Props) {
+  const [at, setAt] = useState(from ?? 0)
+  const [playing, setPlaying] = useState(from === undefined)
+  const [picked, setPicked] = useState<string>()
   const last = timeline.length - 1
   const section = useRef<HTMLElement>(null)
 
@@ -47,8 +52,22 @@ export function Replay({ title, design, level, timeline }: Props) {
 
   return (
     <section className="replay" ref={section}>
-      <div className="explain"><h2>{title}</h2>{explain(design, moment, level)}</div>
-      <Board design={design} offered={level.offered} moment={moment} />
+      <div className="explain"><h2>{title}</h2>{explain(design, moment, rules)}</div>
+      <Board
+        design={design}
+        offered={rules.offered}
+        moment={moment}
+        editing={act && {
+          selection: picked ? { node: picked } : null,
+          targets: [],
+          onNode: (id) => {
+            setPlaying(false) // so the second stays put while the player decides
+            setPicked(id === picked ? undefined : id)
+            act.onPick()
+          },
+          onEmpty: () => setPicked(undefined),
+        }}
+      />
 
       <div className="card">
         <div className="legend">
@@ -72,11 +91,12 @@ export function Replay({ title, design, level, timeline }: Props) {
             max={last}
             value={at}
             aria-label="Second"
-            aria-valuetext={`Second ${at + 1}. ${explain(design, moment, level)}`}
+            aria-valuetext={`Second ${at + 1}. ${explain(design, moment, rules)}`}
             onChange={(event) => jump(Number(event.target.value))}
           />
         </div>
       </div>
+      {act?.controls(at, picked)}
     </section>
   )
 }

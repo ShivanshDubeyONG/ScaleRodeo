@@ -1,4 +1,4 @@
-import type { Design, State } from './api.ts'
+import type { Design, Kind, State } from './api.ts'
 
 export const APP_NAME = 'Scale Rodeo'
 
@@ -20,6 +20,13 @@ export const STATES: Record<State, string> = {
   BUSY: 'Busy',
   STRUGGLING: 'Struggling',
   DOWN: 'Down',
+}
+
+export const KINDS: Record<Kind, string> = {
+  READ: 'Reads',
+  WRITE: 'Writes',
+  STATIC: 'Files',
+  TASK: 'Slow tasks',
 }
 
 export function componentName(type: string): string {
