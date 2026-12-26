@@ -1,0 +1,114 @@
+import type { Change, Design, Grade, Level, Review } from '../api.ts'
+import { Board } from '../board/Board.tsx'
+import { componentName, nodeName } from '../names.ts'
+
+const GRADES: Record<Grade, string> = { GREAT: 'Great', GOOD: 'Good', MISTAKE: 'Mistake', BLUNDER: 'Blunder' }
+
+const whole = (n: number) => Math.round(n).toLocaleString('en')
+
+/** "read replica", but still "CDN". */
+function inSentence(type: string): string {
+  const name = componentName(type)
+  return name === name.toUpperCase() ? name : name.toLowerCase()
+}
+
+function list(names: string[]): string {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+}
+
+/** What to do, and which connections that means. Names come from the board that has the component on it. */
+function describe(change: Change, before: Design): { action: string; how: string } {
+  const board = change.kind === 'ADD' ? change.design : before
+  const name = (id: string) => nodeName(board, id)
+  const links = (some: Change['connected']) => some.map((link) => `${name(link.from)} → ${name(link.to)}`).join(', ')
+  const connect = change.connected.length ? `Connect ${links(change.connected)}.` : ''
+  const remove = change.disconnected.length ? `Remove the connection ${links(change.disconnected)}.` : ''
+  if (change.kind === 'ADD') {
+    const type = change.design.nodes.find((node) => node.id === change.node)!.type
+    return { action: `Add one ${inSentence(type)}`, how: `${connect} ${remove}`.trim() }
+  }
+  if (change.kind === 'REMOVE') return { action: `Remove ${name(change.node!)}`, how: connect }
+  const action = { CONNECT: 'Add one connection', DISCONNECT: 'Remove one connection', MOVE: 'Move one connection' }[change.kind]
+  return { action, how: `${connect} ${remove}`.trim() }
+}
+
+function Bottleneck({ review, design }: { review: Review; design: Design }) {
+  const found = review.bottleneck
+  if (!found) return <p><strong>None.</strong> Requests were answered well from start to end.</p>
+  const names = list(found.components.map((id) => nodeName(design, id)))
+  const [caused, all] = [whole(found.requests), whole(found.allRequests)]
+  const share = caused === all ? `all ${all}` : `${caused} of the ${all}`
+  const what = {
+    DOWN: 'went down.',
+    OVERLOADED: 'got more work than there was room for.',
+    SLOW: 'took too long to answer.',
+    BEHIND: 'fell behind copying writes, so answers were out of date.',
+    FAR: 'Files that were not on a CDN had to travel far.',
+  }[found.reason]
+  return (
+    <>
+      <p>
+        <strong>{names || 'Distance to the users.'}</strong> {what}
+        {found.startedBy && ` It started when ${nodeName(design, found.startedBy)} went down.`}
+      </p>
+      <p className="how">
+        Caused {share} requests that failed, came late or were out of date. Worst at second {found.worstSecond + 1}.
+      </p>
+    </>
+  )
+}
+
+/** The two things to learn first. */
+export function ReviewSummary({ review, design }: { review: Review; design: Design }) {
+  const best = review.best && describe(review.best.change, design)
+  return (
+    <div className="review">
+      <h3>Biggest bottleneck</h3>
+      <Bottleneck review={review} design={design} />
+      <h3>Best single change</h3>
+      {best ? (
+        <>
+          <p><strong>{best.action}: {review.best!.before} → {review.best!.after}</strong></p>
+          <p className="how">{best.how}</p>
+        </>
+      ) : (
+        <p>No single change that is allowed here gives a higher score.</p>
+      )}
+    </div>
+  )
+}
+
+export function ReviewDetails({ review, design, level }: { review: Review; design: Design; level: Level }) {
+  const { marks, stronger } = review
+  return (
+    <>
+      <details>
+        <summary>Marks for each component</summary>
+        <ul className="marks">
+          {marks.map((mark) => (
+            <li key={mark.component}>
+              <strong>{nodeName(design, mark.component)}</strong>
+              <span className={mark.grade === 'MISTAKE' || mark.grade === 'BLUNDER' ? 'bad' : ''}>
+                {mark.grade ? GRADES[mark.grade] : 'Not graded'}
+              </span>
+              <small>{mark.grade ? `Score without it: ${mark.without}` : 'The design cannot run without it'}</small>
+            </li>
+          ))}
+        </ul>
+      </details>
+      {stronger && (
+        <details>
+          <summary>A stronger design</summary>
+          <p>Score {stronger.score} for ${stronger.cost}, made by repeating the best single change.</p>
+          <ol>
+            {stronger.steps.map((step, i) => {
+              const { action, how } = describe(step.change, i ? stronger.steps[i - 1].change.design : design)
+              return <li key={i}><strong>{action}: {step.before} → {step.after}</strong> <span className="how">{how}</span></li>
+            })}
+          </ol>
+          <Board design={stronger.design} offered={level.offered} />
+        </details>
+      )}
+    </>
+  )
+}

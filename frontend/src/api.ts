@@ -77,8 +77,42 @@ export interface TestResult {
   timeline: Second[]
 }
 
+export interface Change {
+  kind: 'REMOVE' | 'ADD' | 'DISCONNECT' | 'CONNECT' | 'MOVE'
+  /** The component that was added or removed. */
+  node: string | null
+  connected: Design['links']
+  disconnected: Design['links']
+  /** The board after this change. */
+  design: Design
+}
+
+export interface Step {
+  change: Change
+  before: number
+  after: number
+}
+
+export type Grade = 'GREAT' | 'GOOD' | 'MISTAKE' | 'BLUNDER'
+
+export interface Review {
+  bottleneck: {
+    /** Empty if only the distance is to blame. */
+    components: string[]
+    reason: 'DOWN' | 'OVERLOADED' | 'SLOW' | 'BEHIND' | 'FAR'
+    requests: number
+    allRequests: number
+    worstSecond: number
+    startedBy: string | null
+  } | null
+  marks: { component: string; without: number | null; grade: Grade | null }[]
+  best: Step | null
+  stronger: { steps: Step[]; design: Design; score: number; cost: number } | null
+}
+
 export interface FinalResult extends TestResult {
   score: { total: number; stars: number; goalPoints: number; costPoints: number; failurePoints: number }
+  review: Review
   lesson: string
   source: { title: string; url: string }
 }

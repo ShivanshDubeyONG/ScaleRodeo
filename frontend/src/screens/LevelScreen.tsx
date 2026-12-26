@@ -68,7 +68,7 @@ export function LevelScreen({ id }: { id: string }) {
             level={level}
             timeline={run.result.timeline}
           />
-          <Results level={level} result={run.result} />
+          <Results level={level} design={run.design} result={run.result} />
           <div className="panel buttons">
             <button type="button" className={final || edited ? 'main' : ''} onClick={() => setWatching(false)}>Fix design</button>
             {!final && !edited && (
