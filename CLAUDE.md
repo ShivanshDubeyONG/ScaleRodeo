@@ -6,7 +6,7 @@ Read before working, all in `docs/`: `MVP.md` (what to build), `HANDOFF.md` (how
 
 ## Current state
 
-Phase 1, approved on 2026-12-27. Steps 1 and 2 of `PLAN.md` are finished. Step 3 is built and passes its tests, but still needs a check on a real phone. Step 4 has not started. Update this line as steps finish.
+Phase 1, approved on 2026-12-27. Steps 1 to 4 of `PLAN.md` are finished. Step 5 has not started. Update this line as steps finish.
 
 ## Stack: locked
 

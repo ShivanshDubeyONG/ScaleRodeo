@@ -1,6 +1,6 @@
 # Scale Rodeo PLAN: Phase 1, "is it fun?"
 
-Status: **approved on 2026-12-27, including the defaults in section 10.** Steps finished: 1 and 2. Step 3 is built and tested, but still needs a check on a real phone. Step 4 has not started.
+Status: **approved on 2026-12-27, including the defaults in section 10.** Steps finished: 1 to 4. Step 5 has not started.
 
 Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. This plan covers Phase 1 only. Later phases are planned when they arrive.
 
@@ -171,6 +171,10 @@ Each step runs and can be tried before the next one starts.
 | 5 | Match review | JUnit: the suggested change really gives the promised score, results fit the budget, a known bad component is marked down. A review takes under 1 second |
 | 6 | Basic Simulation mode: set traffic, build anything, then kill a node, spike traffic or slow the database | JUnit: a failure added at second N leaves seconds before N unchanged. Try it on a phone |
 | 7 | SVG characters in 4 states, colour and motion, following `design/visual-samples.pdf` | Every screen checked on a small phone first. Real component names always visible |
+
+Step 3's real-phone check passed on 2026-12-27: Level 2 was built, tested and submitted on an Android phone.
+
+Step 7 has two visual references: `design/visual-samples.pdf`, and "Stackfall visual samples html.html", which the owner keeps outside the repository. Open both before starting, and use them to guide the real screens: bright blue framing, a sandy playfield, yellow main buttons, characters whose state shows their load, and the compact phone board and action bar. Keep the Scale Rodeo name and the real component names.
 
 In step 6, triggering a failure during a replay reruns the engine with that failure added at that second. The browser still calculates nothing.
 

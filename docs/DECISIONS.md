@@ -11,13 +11,27 @@
 - **No failure in a run:** the 20 failure points follow the overall share of good requests, so they are never free.
 - **Build order:** components are sorted by their place in the design, not by id, so the same system built differently scores the same.
 - **Component limits belong to a problem** (`limits`), never to the engine. Level 2 allows one database, because two would hold different data and the engine does not model that. A level that allows more must wait until it does.
-- **Traffic kinds:** only `READ` and `WRITE` exist until step 4 needs `static` and `slow task`.
+- **Roles:** each component has a `role` in `components.json`, and the engine sends traffic by role. A new component with an old role needs no code.
+- **Work, not only requests:** a read can take several database queries (`queriesPerRead`), and files and slow tasks cost an app server more (`work`). Handing them to object storage or a queue costs it one request's worth.
+- **Popular items:** a level says what share of its reads or files ask for a popular item, and how many such items there are. A cache or CDN starts empty and keeps the popular items it had to fetch, up to what it `holds`. The rest is always a miss.
+- **A cache never fails a read.** When it is down or full of work, reads go on to the replicas or the database. Old cache entries are not modelled.
+- **Distance slows files only**, not pages, because big files need many trips. Files from a CDN skip it.
+- **Replicas** take all reads once connected, need a connection from the database, and spend capacity copying its writes. When they are further behind than the level allows, their answers count as out of date, not good. If one is down, reads go to the others, then to the database.
+- **Queues:** a slow task counts as answered once the queue has it. Workers fetch at their own pace, and a full queue drops tasks.
+- **A design needs somewhere to send every kind of traffic the level mentions.** Hidden traffic can only be of a kind the player knows about.
 - **Load bar limits** (70% and 95%) come from the design samples. Capacities do not: the samples show an app server handling more than a database, which would hide the Level 2 lesson.
 
 ## Level 2
 
 - **The hidden surge lasts 6 seconds, not 8.** At 8, the cheaper reference design scored 80, under the 85 a reference design needs. At 6 it scores 87 and still misses the 98% goal, so spare capacity is still worth paying for.
 - **Goal met and stars are separate.** Stars follow the total score, so a cheap design can earn 3 stars and miss the goal. The result says both.
+
+## Levels 1, 3, 4 and 5
+
+- **Level 1** starts empty, which cannot be tested or submitted, so the under-50 check does not apply. Its one design earns full marks.
+- **Level 3:** one cache is cheapest but suffers when it restarts. Two cost more and carry on.
+- **Level 4:** a CDN alone is cheapest. Object storage or a spare server each protect against a slow app server, at different prices. The target is 80%, because rarely watched films always come the long way.
+- **Level 5:** two replicas with a cache, or three replicas. Two replicas alone score 83, because one cannot carry all the reads when the other dies.
 
 ## Backend
 
@@ -28,7 +42,7 @@
 
 ## Board
 
-- **The board lays itself out**, one row per component type. Connecting never moves anything, and there is nothing to drag.
+- **The board lays itself out**, one row per step that traffic can take. Connecting never moves anything, and there is nothing to drag.
 - **Users has one connection.** Connecting it somewhere else replaces the old one.
 - **Unfinished boards are allowed.** The browser helps while editing, but only the server decides whether a design can run.
 - **A replay keeps the design it was run with**, so later edits never change an old result.
