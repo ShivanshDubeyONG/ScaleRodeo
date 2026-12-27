@@ -52,6 +52,8 @@ cd backend
 
 ## Put it online
 
+**Live:** https://scale-rodeo-production.up.railway.app
+
 The `Dockerfile` builds the frontend and the app, for any host that builds from Git. These steps are for [Railway](https://railway.com), which needs no card for its 30-day trial.
 
 1. Sign in with GitHub. In the account settings, set the region to Southeast Asia (Singapore).
@@ -66,16 +68,16 @@ The `Dockerfile` builds the frontend and the app, for any host that builds from 
 
 4. Leave Serverless off, so it never sleeps. Under Networking, generate a domain. That is the public link.
 
-Every push to `main` deploys again and keeps the data. The Deployments page shows which commit is live, and can redeploy an older one. Do not push during the playtest unless something is broken.
+A push to `main` deploys again, and keeps the data, only if Railway's GitHub app has access to this repo. It does not yet, so new versions are deployed by hand. The Deployments page shows which commit is live, and can redeploy an older one. Do not push during the playtest unless something is broken.
 
 ## Playtest
 
 **Before:** open the public link on every browser of your own and press Test once. Wait a minute, note the time, then send the invitation. Any browser that played before the start is never counted.
 
-**Count,** as often as you like. It only reads. In Railway, open the database, add the Read-only user under Config, turn on Public Access under Settings and Networking, and copy `READONLY_DATABASE_PUBLIC_URL`:
+**Count,** as often as you like. It only reads. Sign in once with `railway login`. The first line reads the address of the read-only database user, without showing it:
 
 ```powershell
-$env:PLAYTEST_DB = "<the copied address>"
+$env:PLAYTEST_DB = (railway variable list -p 2cea7818-ae97-4208-9f29-9bd6a676945d -e production -s Postgres --json | ConvertFrom-Json).READONLY_DATABASE_PUBLIC_URL
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -X -q $env:PLAYTEST_DB -v start="2027-01-10 18:00+05:30" -f playtest\counts.sql
 ```
 

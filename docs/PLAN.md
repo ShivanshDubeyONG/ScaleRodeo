@@ -192,7 +192,9 @@ In step 6, triggering a failure during a replay reruns the engine with that fail
 
 **Release check, 2026-12-27:** the production build was played from a clean clone and from its container image, each with an empty database: Level 2 as a new guest through to the review, a reload, and Simulation. 30 submissions at once all succeeded, and progress survived a new container.
 
-**Still open:** host it (question 7), run the 30-student test, count it with `playtest/counts.sql`, check "Done when", then stop.
+**Hosted on 2026-12-27** at commit `5604e6e`. On the public address, Level 2, its review, progress after a reload and a database restart, and Simulation all work.
+
+**Still open:** run the 30-student test, count it with `playtest/counts.sql`, check "Done when", then stop.
 
 ## 9. Kept open for later phases
 
@@ -210,4 +212,4 @@ Each has a default that applies if you approve the plan as it is.
 4. **Level 5 source.** The current link is a third-party summary mostly about splitting databases. *Default: use [Figma's own post](https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/), which covers adding read replicas and their limits.*
 5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.*
 6. **Design samples.** *Resolved: they are in `design/`, as a page and a PDF.*
-7. **Hosting.** *Default: choose after step 6. It must be free or very cheap, and must not sleep when idle. Anything paid is asked about first.* Chosen on 2026-12-27: Railway's 30-day trial, waiting for the owner to create the account. See `DECISIONS.md`.
+7. **Hosting.** *Default: choose after step 6. It must be free or very cheap, and must not sleep when idle. Anything paid is asked about first.* Chosen on 2026-12-27: Railway's 30-day trial, online since 2026-12-27. See `DECISIONS.md`.

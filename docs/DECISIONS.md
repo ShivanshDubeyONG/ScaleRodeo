@@ -80,7 +80,7 @@
 
 ## Release
 
-- **Host: Railway's trial**, from its own docs on 2026-12-27. It needs no card, does not sleep, keeps PostgreSQL on a volume, and gives 30 days or $5 of use, whichever ends first. App and database used about 230 MB here, which is about $2.30 a month.
+- **Host: Railway's trial**, from its own docs on 2026-12-27. It needs no card, does not sleep, keeps PostgreSQL on a volume, and gives 30 days or $5 of use, whichever ends first. App and database used about 230 MB here, which is about $2.30 a month. Once online they used about 370 MB, so expect $4 to $5 a month: the credit may only just last the 30 days.
 - **After the trial** its Free plan may sleep, and Hobby is $5 a month. Nothing is upgraded without asking.
 - **Not chosen:** Render sleeps and deletes a free database after 30 days. Northflank, Koyeb, Oracle and Google Cloud ask for a card. Azure for Students needs no card and lasts 12 months, but only for verified students, and we would run the server ourselves. It is the second choice.
 - **The page is never kept by a browser**, while files with a hash in their name are kept for a year. Every file in the jar has the same date, so before this a returning player would never have seen an update.
