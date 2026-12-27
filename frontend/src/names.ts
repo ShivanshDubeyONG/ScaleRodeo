@@ -28,6 +28,13 @@ const ROLES: Record<string, string> = {
   worker: 'Does the slow jobs from the queue',
 }
 
+/** What each badge is called, what it is for, and who is on it. */
+export const BADGES: Record<string, { name: string; meaning: string; character: string }> = {
+  'first-clear': { name: 'First clear', meaning: 'Clear any Solo level. One star is enough.', character: 'app-server' },
+  'three-stars': { name: 'Three stars', meaning: 'Get all 3 stars on any Solo level.', character: 'cache' },
+  'chapter-1': { name: 'Chapter 1 clear', meaning: 'Clear Solo levels 1 to 5.', character: 'database' },
+}
+
 export const STATES: Record<State, string> = {
   IDLE: 'Idle',
   BUSY: 'Busy',

@@ -167,6 +167,25 @@ export interface Account {
   name: string | null
 }
 
+export interface Profile {
+  name: string
+  progress: {
+    xp: number
+    /** Player level, starting at 1. */
+    level: number
+    /** XP earned since that level began. */
+    levelXp: number
+    xpPerLevel: number
+    xpPerStar: number
+    cleared: number
+    levels: number
+    stars: number
+    mostStars: number
+    badges: { id: string; earned: boolean }[]
+  }
+}
+
+export const getProfile = () => call<Profile>('/profile')
 export const getAccount = () => call<Account>('/account')
 export const signUp = (name: string, password: string) => call<Account>('/account/sign-up', { name, password })
 export const signIn = (name: string, password: string) => call<Account>('/account/sign-in', { name, password })

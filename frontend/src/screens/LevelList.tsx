@@ -36,7 +36,7 @@ export function LevelList() {
       </header>
       <nav className="account" aria-label="Account">
         {account && (account.name
-          ? <><span>Playing as <b>{account.name}</b></span><button type="button" onClick={leave}>Sign out</button></>
+          ? <><a className="button who" href="#/profile"><span>{account.name}</span><b>Profile</b></a><button type="button" onClick={leave}>Sign out</button></>
           : <><a className="button" href="#/sign-in">Sign in</a><a className="button main" href="#/sign-up">Sign up</a></>)}
       </nav>
       <div className="lists">
