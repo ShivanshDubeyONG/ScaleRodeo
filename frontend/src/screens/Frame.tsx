@@ -5,7 +5,7 @@ interface HudProps {
   /** The title in full, when what is shown is short. */
   label?: string
   right?: ReactNode
-  goal: string
+  goal: ReactNode
   detail: ReactNode
   /** On a phone the bar under the title opens and closes the side. */
   open: boolean

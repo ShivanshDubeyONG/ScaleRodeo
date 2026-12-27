@@ -36,6 +36,7 @@ export function NodeCard({ design, rules, id, second }: { design: Design; rules:
           : holdsTasks(type) ? <Row name="Room for" value={`${whole(part.holds)} tasks`} />
           : type === 'rate-limiter' ? <Row name="Each caller may send" value={`${whole(part.admits)}/s`} />
           : <Row name="Can handle" value={`${whole(second?.capacity ?? part.capacity)}/s`} />}
+        {answers(second) && <Row name="Delay" value={`${whole(second!.delayMs)} ms`} />}
         {second && second.waiting >= 1 && <Row name="Waiting" value={whole(second.waiting)} />}
         {second?.line && second.line.longestSeconds >= 1 && <Row name="Longest wait" value={`${second.line.longestSeconds} s`} />}
         {second?.line && second.line.outOfTurn >= 1 && <Row name="Out of turn" value={`${whole(second.line.outOfTurn)}/s`} bad />}
@@ -46,6 +47,9 @@ export function NodeCard({ design, rules, id, second }: { design: Design; rules:
     </section>
   )
 }
+
+/** Whether its own delay says something. In a line with a limit, how long people wait does. */
+export const answers = (second?: ComponentSecond) => !!second && !second.line && second.received > 0 && second.state !== 'DOWN'
 
 export function Row({ name, value, note, bad = false }: { name: string; value: string; note?: string; bad?: boolean }) {
   return (

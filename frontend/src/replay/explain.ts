@@ -1,4 +1,5 @@
 import type { ComponentSecond, Design, Rules, Second } from '../api.ts'
+import { answers } from '../board/PartCard.tsx'
 import { holdsPeople, holdsTasks, nodeName, STATES, unitOf, whole } from '../names.ts'
 
 const unit = (c: ComponentSecond) => unitOf(c.type)
@@ -21,6 +22,7 @@ export function describe(design: Design, c: ComponentSecond): string {
   const { line } = c
   return [
     line ? `${start}, ${whole(line.letIn)} ${holdsPeople(c.type) ? 'get in' : 'are started'}.` : `${start}, it can handle ${whole(c.capacity)}.`,
+    answers(c) && `Its delay is ${whole(c.delayMs)} ms.`,
     c.waiting >= 1 && (line && line.longestSeconds >= 1 ? `${whole(c.waiting)} wait, the first for ${seconds(line.longestSeconds)}.` : `${whole(c.waiting)} wait.`),
     line && line.outOfTurn >= 1 && `${whole(line.outOfTurn)} got in out of turn.`,
     c.errors >= 1 && `${whole(c.errors)} ${line ? 'were lost' : 'failed'}.`,

@@ -26,6 +26,8 @@ export function LevelList() {
     }).catch(failed)
   }
 
+  const next = levels?.find((level) => !level.locked && level.bestStars === 0)
+
   return (
     <main className="home">
       <header className="scene">
@@ -38,7 +40,7 @@ export function LevelList() {
       <nav className="account" aria-label="Account">
         {account && (account.name
           ? <><a className="button who" href="#/profile"><span>{account.name}</span><b>Profile</b></a><button type="button" onClick={leave}>Sign out</button></>
-          : <><a className="button" href="#/sign-in">Sign in</a><a className="button main" href="#/sign-up">Sign up</a></>)}
+          : <>{next && <a className="button main play-solo" href={`#/${next.id}`}>Play Level {next.number}</a>}<a className="sign-in" href="#/sign-in">Sign in</a></>)}
       </nav>
       <div className="lists">
         <section>
@@ -49,7 +51,6 @@ export function LevelList() {
             return (
               <div key={chapter} className="chapter">
                 <h3 className="on-sky">Chapter {chapter}: {CHAPTERS[chapter]}</h3>
-                {own.some((level) => level.locked) && <p className="on-sky">Sign up or sign in to play these.</p>}
                 {own.map((level) => (
                   <a key={level.id} className={level.locked ? 'card level locked' : 'card level'} href={`#/${level.id}`}>
                     <b className="number">{level.number}</b>
@@ -69,7 +70,7 @@ export function LevelList() {
           <h2 className="on-sky">Simulation</h2>
           <a className={account && !account.name ? 'card level locked' : 'card level'} href="#/simulate">
             <i className="number"><Character type="database" state="STRUGGLING" size={48} /></i>
-            <strong>Build anything, then break it</strong>
+            <strong>Build your own system, then break it</strong>
             <span>{account && !account.name ? <><Lock /> Locked</> : 'No budget'}</span>
           </a>
         </section>

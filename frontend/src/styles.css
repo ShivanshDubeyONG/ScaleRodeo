@@ -78,7 +78,6 @@ button.remove { color: var(--bad-text); }
 i.number { background: #ffe1d8; }
 .chapter + .chapter { margin-top: 22px; }
 .chapter h3 { font-size: 17px; margin: 0 0 8px; }
-.chapter > p { margin: -4px 0 10px; font: 500 15px/1.3 Rubik, sans-serif; }
 .level.locked { background: #e6eefb; }
 .level.locked .number { background: #c3d2ea; }
 .lock { vertical-align: -4px; }
@@ -96,6 +95,8 @@ i.number { background: #ffe1d8; }
 .who span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who b { color: var(--link); }
 .account button { flex: none; }
+.play-solo { flex: 1; max-width: 420px; min-height: 60px; margin-right: auto; font: 400 20px/1 Bungee, sans-serif; }
+.sign-in { display: grid; place-items: center; min-height: 48px; padding: 0 8px; color: var(--ink); font-weight: 700; }
 .button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .sign { max-width: 480px; margin: 20px auto; padding: 0 14px; }
 .sign form { display: grid; gap: 14px; }
@@ -141,7 +142,8 @@ i.number { background: #ffe1d8; }
   font-size: 15px; text-align: left; border: 0; border-radius: 12px; box-shadow: none;
 }
 .goal span { white-space: nowrap; }
-.goal > span { overflow: hidden; text-overflow: ellipsis; }
+.goal > span { overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.goal small { display: block; font-size: 12px; font-weight: 500; line-height: 1.2; }
 .goal b { flex: none; color: var(--link); white-space: nowrap; }
 .goal b::after { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 1px 3px 8px; border: solid var(--link); border-width: 0 3px 3px 0; transform: rotate(45deg); }
 .open .goal b::after { margin-bottom: -2px; transform: rotate(225deg); }

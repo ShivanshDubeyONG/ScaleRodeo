@@ -70,7 +70,7 @@ export function LevelScreen({ id }: { id: string }) {
         title={title}
         label={label}
         right={right}
-        goal={`${Math.round(level.target * 100)}% good in ${level.delayLimitMs} ms`}
+        goal={goal(level)}
         detail={<span className={spent > level.budget ? 'bad' : ''}>${spent} / ${level.budget}</span>}
         open={open}
         onToggle={() => setOpen(!open)}
@@ -152,6 +152,14 @@ export function Waiting({ error }: { error: string }) {
       <a className="on-sky" href="#/">‹ Levels</a>
     </main>
   )
+}
+
+/** What counts as good, short enough to stay on screen while building. */
+function goal(level: Level): ReactNode {
+  const answers = `${Math.round(level.target * 100)}% good in ${level.delayLimitMs} ms`
+  if (!level.maxWaitSeconds) return answers
+  const who = level.flows.some((flow) => flow.kind === 'TASK') ? 'Tasks' : 'Orders'
+  return <>{answers}<small>{who} within {level.maxWaitSeconds} s{level.fairWithinSeconds > 0 && ', in turn'}</small></>
 }
 
 function traffic(level: Level): string {
