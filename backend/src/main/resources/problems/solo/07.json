@@ -1,0 +1,98 @@
+{
+  "id": "solo-7",
+  "number": 7,
+  "chapter": 2,
+  "needsAccount": true,
+  "title": "One very loud customer",
+  "story": "Puddlecast sells weather forecasts to other apps. 250 customers ask for about 2 forecasts a second each. Then one of them ships a broken script that asks for 2,500 a second on its own, and nobody gets a forecast any more. That customer may use the service like everyone else, but not take all of it.",
+  "goal": "Answer at least 95% of requests within 300 ms. What a rate limiter turns away does not count, because no customer may send that much.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 1207,
+  "flows": [
+    { "kind": "READ", "perSecond": 500, "from": 0, "to": 90, "callers": 250 },
+    { "kind": "WRITE", "perSecond": 40, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 2500, "from": 15, "to": 75, "callers": 1 }
+  ],
+  "hiddenFlows": [
+    { "kind": "READ", "perSecond": 250, "from": 30, "to": 42 },
+    { "kind": "READ", "perSecond": 1500, "from": 50, "to": 65, "callers": 1 }
+  ],
+  "popular": {},
+  "queriesPerRead": 2,
+  "queriesPerWrite": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "app-server", "from": 68, "to": 74, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 330,
+  "goodCost": 180,
+  "offered": ["rate-limiter", "load-balancer", "app-server", "database"],
+  "limits": { "database": 1 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-2", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Scaling your API with rate limiters, by Paul Tarjan, Stripe",
+    "url": "https://stripe.com/blog/rate-limiters"
+  },
+  "lesson": "A rate limiter counts requests per caller and turns away what one caller sends beyond its share. Everyone else never notices. Saying no quickly is cheap. Trying to answer everything makes the whole service slow for everyone.",
+  "simplified": "Stripe runs four limiters: one on requests per second for each user, one on requests in progress, and two that drop less important traffic when the whole system is short of room. This level has only the first, which they call the most important. Theirs lets short bursts through. Ours cuts off at a fixed number each second. We know only how many callers share some traffic, and every caller sends the same. A caller does not try again after being turned away. The company, the customers, the traffic, the lost server, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Limiter and load balancer",
+      "design": {
+        "nodes": [
+          { "id": "rate-limiter-1", "type": "rate-limiter" },
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "rate-limiter-1" },
+          { "from": "rate-limiter-1", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "database-1" }
+        ]
+      }
+    },
+    {
+      "name": "Limiter straight to two servers",
+      "design": {
+        "nodes": [
+          { "id": "rate-limiter-1", "type": "rate-limiter" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "rate-limiter-1" },
+          { "from": "rate-limiter-1", "to": "app-server-1" },
+          { "from": "rate-limiter-1", "to": "app-server-2" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "database-1" }
+        ]
+      }
+    }
+  ]
+}

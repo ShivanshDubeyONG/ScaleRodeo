@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
+import game.engine.Problem.Kind;
 import game.engine.Result.ComponentSecond;
 import game.engine.Result.Overall;
 import game.engine.Result.Second;
@@ -29,6 +30,8 @@ final class Score {
 
 	private int secondsUp;
 
+	private Double longestWait;
+
 	Score(Problem problem, Balance balance) {
 		this.problem = problem;
 		this.balance = balance;
@@ -37,12 +40,14 @@ final class Score {
 	Second record(int second, double newRequests, double retries, List<Parcel> answered,
 			List<Parcel> outdated, double failed, List<ComponentSecond> components) {
 		double onTime = 0;
+		double onTimeWrites = 0;
 		double late = 0;
 		double old = 0;
 		double delay = 0;
 		for (Parcel parcel : answered) {
 			if (parcel.delayMs() <= problem.delayLimitMs()) {
 				onTime += parcel.amount();
+				onTimeWrites += parcel.kind() == Kind.WRITE ? parcel.amount() : 0;
 			}
 			else {
 				late += parcel.amount();
@@ -56,6 +61,21 @@ final class Score {
 			answeredByDelay.merge(parcel.delayMs(), parcel.amount(), Double::sum);
 		}
 		double answers = onTime + late + old;
+		double limited = 0;
+		double outOfTurn = 0;
+		for (ComponentSecond component : components) {
+			if (component.limited() != null) {
+				limited += component.limited();
+			}
+			if (component.line() != null) {
+				outOfTurn += component.line().outOfTurn();
+				longestWait = longestWait == null ? component.line().longestSeconds()
+						: (Double) StrictMath.max(longestWait, component.line().longestSeconds());
+			}
+		}
+		// Whoever is let in is answered in the same second, unless something further on is overloaded.
+		double unfair = StrictMath.min(outOfTurn, onTimeWrites);
+		onTime -= unfair;
 		double total = answers + failed;
 		boolean failure = problem.failures().stream().anyMatch(built -> Engine.active(built, second));
 		if (failure) {
@@ -69,7 +89,7 @@ final class Score {
 		if (total == 0 || answers / total >= balance.upShare()) {
 			secondsUp++;
 		}
-		return new Second(second, newRequests, retries, onTime, late, old, failed,
+		return new Second(second, newRequests, retries, onTime, late, old, failed, unfair, limited,
 				answers == 0 ? 0 : delay / answers, failure, components);
 	}
 
@@ -89,7 +109,7 @@ final class Score {
 
 		return new Result(new Result.Score(total, stars, goalPoints, costPoints, failurePoints),
 				new Overall(goodShare >= problem.target(), goodShare, finishedInFailures == 0 ? null : failureShare, p99(),
-						(double) secondsUp / timeline.size(), cost),
+						(double) secondsUp / timeline.size(), longestWait, cost),
 				List.copyOf(timeline));
 	}
 

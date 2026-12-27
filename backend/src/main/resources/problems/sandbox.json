@@ -13,8 +13,11 @@
     "STATIC": { "share": 0.85, "items": 400 }
   },
   "queriesPerRead": 5,
+  "queriesPerWrite": 1,
   "distanceMs": 400,
   "maxLagSeconds": 2,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
   "delayLimitMs": 300,
   "target": 0.9,
   "offered": ["cdn", "load-balancer", "app-server", "cache", "database", "read-replica", "object-storage", "queue", "worker"],

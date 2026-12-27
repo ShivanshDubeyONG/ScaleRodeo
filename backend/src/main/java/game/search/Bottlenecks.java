@@ -65,7 +65,7 @@ final class Bottlenecks {
 		double all = 0;
 		for (Second second : result.timeline()) {
 			search.look(second);
-			all += second.failed() + second.late() + second.old();
+			all += second.failed() + second.late() + second.old() + second.unfair();
 		}
 		return search.worst(result.timeline(), all);
 	}
@@ -74,8 +74,12 @@ final class Bottlenecks {
 		double errors = now.components().stream().mapToDouble(ComponentSecond::errors).sum();
 		if (now.failed() > 0 && errors > 0) {
 			for (ComponentSecond component : now.components()) {
-				if (component.errors() > 0) {
-					blame(culprit(component, now), now, now.failed() * component.errors() / errors);
+				double waited = component.line() == null ? 0 : component.line().gaveUp();
+				if (waited > 0) {
+					add(component.type(), Reason.WAITED, List.of(component), now, now.failed() * waited / errors);
+				}
+				if (component.errors() > waited) {
+					blame(culprit(component, now), now, now.failed() * (component.errors() - waited) / errors);
 				}
 			}
 		}
@@ -87,6 +91,13 @@ final class Bottlenecks {
 			else {
 				blame(culprit(slowest, now), now, now.late());
 			}
+		}
+		if (now.unfair() > 0) {
+			List<ComponentSecond> unfair = now.components()
+				.stream()
+				.filter(c -> c.line() != null && c.line().outOfTurn() > 0)
+				.toList();
+			add(unfair.getFirst().type(), Reason.UNFAIR, unfair, now, now.unfair());
 		}
 		if (now.old() > 0) {
 			List<ComponentSecond> behind = now.components()

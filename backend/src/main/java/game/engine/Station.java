@@ -7,13 +7,18 @@ import java.util.List;
 import game.engine.Problem.Kind;
 import game.engine.Problem.Popular;
 import game.engine.Result.ComponentSecond;
+import game.engine.Result.Line;
 import game.engine.Result.State;
 
 /** One component while a run is in progress. Holds what carries over from one second to the next. */
 final class Station {
 
 	/** Requests of one kind moving together. {@code delayMs} is what they have spent so far. */
-	record Parcel(Kind kind, double amount, double delayMs) {
+	record Parcel(Kind kind, double amount, double delayMs, Integer callers) {
+
+		Parcel(Kind kind, double amount, double delayMs) {
+			this(kind, amount, delayMs, null);
+		}
 	}
 
 	/** Reads that a server tries a cache for. What the cache misses goes back to that server. */
@@ -66,6 +71,20 @@ final class Station {
 
 	private double copying = 0;
 
+	/** Seconds something may wait in {@link #waiting}, 0 for no limit. */
+	private final int maxWait;
+
+	/** How far ahead of its turn something may be let in, 0 if order does not matter. */
+	private final int fairWithin;
+
+	/** Who waits in a room, or in a queue where waiting has a limit. */
+	private final WaitingLine waiting = new WaitingLine();
+
+	private double gaveUp = 0;
+
+	/** Turned away on purpose this second. */
+	private double limited = 0;
+
 	private final double[] failed = new double[Kind.values().length];
 
 	private ComponentSecond report;
@@ -74,11 +93,14 @@ final class Station {
 		this.id = id;
 		this.spec = spec;
 		this.popular = problem.popular().get(spec.role() == Role.CDN ? Kind.STATIC : Kind.READ);
+		this.maxWait = problem.maxWaitSeconds();
+		this.fairWithin = problem.fairWithinSeconds();
 		for (Kind kind : Kind.values()) {
 			work[kind.ordinal()] = spec.work().getOrDefault(kind, 1.0);
 		}
 		if (spec.role() == Role.DATABASE || spec.role() == Role.REPLICA) {
 			work[Kind.READ.ordinal()] *= problem.queriesPerRead();
+			work[Kind.WRITE.ordinal()] *= problem.queriesPerWrite();
 		}
 	}
 
@@ -183,8 +205,11 @@ final class Station {
 		return StrictMath.min(1, 1 / load);
 	}
 
-	/** Takes tasks while it has room and drops the rest. A task counts as answered once it is in the queue. */
-	List<Parcel> accept(boolean up, double slowBy, Balance balance) {
+	/**
+	 * Takes tasks while it has room and drops the rest. A task counts as answered once it is in the queue, unless waiting
+	 * has a limit: then it counts when a worker starts it.
+	 */
+	List<Parcel> accept(boolean up, double slowBy, int second, Balance balance) {
 		double received = total(inbox);
 		double capacity = up ? spec.capacity() / slowBy : 0;
 		double taken = StrictMath.min(StrictMath.min(received, capacity), spec.holds() - held);
@@ -201,18 +226,28 @@ final class Station {
 		held += taken;
 		report(received, capacity, held / spec.holds(), answerMs, received - taken, held,
 				up ? balance.state(held / spec.holds()) : State.DOWN);
+		if (maxWait > 0) {
+			waiting.join(second, taken);
+			held = waiting.total();
+			noteLine(List.of(), second);
+			return List.of();
+		}
 		return through;
 	}
 
-	/** Workers fetch tasks at their own pace, so only a queue with nothing in it leaves them idle. */
-	void handOut(List<Station> workers, List<Double> perSecond, Balance balance) {
+	/**
+	 * Workers fetch tasks at their own pace, so only a queue with nothing in it leaves them idle.
+	 *
+	 * @return the tasks this answers, where waiting has a limit
+	 */
+	List<Parcel> handOut(List<Station> workers, List<Double> perSecond, int second, Balance balance) {
 		double wanted = 0;
 		for (double rate : perSecond) {
 			wanted += rate;
 		}
 		double given = StrictMath.min(held, wanted);
 		if (given == 0) {
-			return;
+			return List.of();
 		}
 		for (int i = 0; i < workers.size(); i++) {
 			workers.get(i).inbox.add(new Parcel(Kind.TASK, given * perSecond.get(i) / wanted, 0));
@@ -220,6 +255,90 @@ final class Station {
 		held -= given;
 		report(report.received(), report.capacity(), held / spec.holds(), report.delayMs(), report.errors(), held,
 				balance.state(held / spec.holds()));
+		if (maxWait == 0) {
+			return List.of();
+		}
+		noteLine(waiting.take(given, true), second);
+		held = waiting.total();
+		return List.of(new Parcel(Kind.TASK, given, answerMs));
+	}
+
+	/** Turns away what single callers send beyond what each of them may. */
+	void limit() {
+		limited = 0;
+		List<Parcel> kept = new ArrayList<>();
+		for (Parcel parcel : inbox) {
+			double most = parcel.callers() == null ? parcel.amount() : parcel.callers() * spec.admits();
+			double through = StrictMath.min(parcel.amount(), most);
+			limited += parcel.amount() - through;
+			kept.add(new Parcel(parcel.kind(), through, parcel.delayMs()));
+		}
+		inbox = kept;
+	}
+
+	/** Shows what was limited, apart from what failed. */
+	void noteLimited() {
+		report = new ComponentSecond(id, spec.type(), report.received() + limited, report.capacity(), report.load(),
+				report.delayMs(), report.errors(), report.waiting(), null, null, limited, null, report.state());
+	}
+
+	/** Joins the line of a waiting room. Whoever does not fit is refused. */
+	void join(Parcel parcel, int second) {
+		double fits = StrictMath.min(parcel.amount(), spec.holds() - waiting.total());
+		waiting.join(second, fits);
+		if (fits < parcel.amount()) {
+			failAll(List.of(new Parcel(parcel.kind(), parcel.amount() - fits, 0)));
+		}
+	}
+
+	/** Lets in this second's share of the line. How long they waited is not part of their delay: it has its own limit. */
+	List<Parcel> letIn(boolean up, double slowBy, int second, Balance balance) {
+		List<WaitingLine.Group> taken = waiting.take(up ? spec.admits() / slowBy : 0, spec.inOrder());
+		noteLine(taken, second);
+		double amount = report.line().letIn();
+		// Full means that whoever joins now would wait too long.
+		double load = maxWait == 0 ? 0 : waiting.total() / (spec.admits() * maxWait);
+		report = new ComponentSecond(id, spec.type(), report.received(), report.capacity(),
+				StrictMath.max(report.load(), load), report.delayMs(), report.errors(), waiting.total(), null, null, null,
+				report.line(), !up ? State.DOWN : report.errors() > 0 ? State.STRUGGLING
+						: balance.state(StrictMath.max(report.load(), load)));
+		return amount == 0 ? List.of() : List.of(new Parcel(Kind.WRITE, amount, report.delayMs()));
+	}
+
+	/** Whoever has waited as long as they may leaves. When the test ends, so does everyone who is still in line. */
+	void giveUp(int second, boolean last, Balance balance) {
+		gaveUp = maxWait == 0 && !last ? 0 : waiting.leave(last ? second : second - maxWait);
+		if (gaveUp == 0) {
+			return;
+		}
+		if (spec.role() == Role.QUEUE) {
+			held = waiting.total();
+		}
+		Line line = report.line();
+		report = new ComponentSecond(id, spec.type(), report.received(), report.capacity(), report.load(),
+				report.delayMs(), report.errors() + gaveUp, waiting.total(), null, null, null,
+				line == null ? new Line(0, 0, gaveUp, maxWait)
+						: new Line(line.letIn(), line.outOfTurn(), gaveUp, line.longestSeconds()),
+				report.state() == State.DOWN ? State.DOWN : State.STRUGGLING);
+	}
+
+	double gaveUp() {
+		return gaveUp;
+	}
+
+	private void noteLine(List<WaitingLine.Group> taken, int second) {
+		int oldest = waiting.oldest(second);
+		double letIn = 0;
+		double outOfTurn = 0;
+		int since = oldest;
+		for (WaitingLine.Group group : taken) {
+			letIn += group.amount();
+			outOfTurn += fairWithin > 0 && group.since() - oldest > fairWithin ? group.amount() : 0;
+			since = StrictMath.min(since, group.since());
+		}
+		report = new ComponentSecond(id, spec.type(), report.received(), report.capacity(), report.load(),
+				report.delayMs(), report.errors(), report.waiting(), null, null, null,
+				new Line(letIn, outOfTurn, 0, second - since), report.state());
 	}
 
 	/** Copies what it can of the writes it has not caught up with, before it answers any reads. */
@@ -248,7 +367,7 @@ final class Station {
 
 	void noteHits(double hitShare) {
 		report = new ComponentSecond(id, spec.type(), report.received(), report.capacity(), report.load(),
-				report.delayMs(), report.errors(), report.waiting(), report.received() == 0 ? null : hitShare, null,
+				report.delayMs(), report.errors(), report.waiting(), report.received() == 0 ? null : hitShare, null, null, null,
 				report.state());
 	}
 
@@ -274,7 +393,7 @@ final class Station {
 		parcels.forEach(this::fail);
 		report = new ComponentSecond(id, spec.type(), report.received(), report.capacity(), report.load(),
 				report.delayMs(), report.errors() + work(parcels), report.waiting(), report.hitShare(),
-				report.behindSeconds(), State.STRUGGLING);
+				report.behindSeconds(), report.limited(), report.line(), State.STRUGGLING);
 	}
 
 	void noteAsked(Station station, double amount) {
@@ -310,7 +429,7 @@ final class Station {
 	private void report(double received, double capacity, double load, double delayMs, double errors, double waiting,
 			State state) {
 		report = new ComponentSecond(id, spec.type(), received, capacity, load, delayMs, errors, waiting, null,
-				spec.role() == Role.REPLICA ? behindSeconds() : null, state);
+				spec.role() == Role.REPLICA ? behindSeconds() : null, null, null, state);
 	}
 
 	private void fail(Parcel parcel) {

@@ -1,6 +1,8 @@
 {
   "id": "solo-5",
   "number": 5,
+  "chapter": 1,
+  "needsAccount": false,
   "title": "Drowning in reads",
   "story": "Doodlewall is an online whiteboard for teams. Every team opens its own boards, so the reads are all different: only three in ten are for something popular. Opening one board takes 10 database queries, and more teams join every week. The one database is swamped, and it also has to save every change people make. Answers more than 2 seconds out of date count as wrong.",
   "goal": "Answer at least 95% of requests within 300 ms, and never more than 2 seconds out of date.",
@@ -19,8 +21,11 @@
   ],
   "popular": { "READ": { "share": 0.3, "items": 4000 } },
   "queriesPerRead": 10,
+  "queriesPerWrite": 1,
   "distanceMs": 0,
   "maxLagSeconds": 2,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
   "failures": [
     { "effect": "KILL", "type": "read-replica", "from": 68, "to": 76, "slowBy": 1 }
   ],

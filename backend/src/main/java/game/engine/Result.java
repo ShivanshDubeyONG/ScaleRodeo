@@ -12,9 +12,10 @@ public record Result(Score score, Overall overall, List<Second> timeline) {
 	 * @param failureGoodShare share of good requests during failures, null if the run had none
 	 * @param p99DelayMs 99% of answered requests were at least this fast, null if none were answered
 	 * @param uptime share of seconds in which nearly all requests were answered
+	 * @param longestWaitSeconds longest anyone waited in a line that has a time limit, null if there was no such line
 	 */
 	public record Overall(boolean goalMet, double goodShare, Double failureGoodShare, Double p99DelayMs, double uptime,
-			int cost) {
+			Double longestWaitSeconds, int cost) {
 	}
 
 	/**
@@ -23,10 +24,12 @@ public record Result(Score score, Overall overall, List<Second> timeline) {
 	 * @param good answered within the delay limit
 	 * @param late answered, but over the delay limit
 	 * @param old answered by a replica that was too far behind
+	 * @param unfair answered in time, but let in out of turn
+	 * @param limited turned away on purpose, because one caller sent more than its share. Not part of the score
 	 * @param failure whether a built-in failure is active
 	 */
 	public record Second(int second, double newRequests, double retries, double good, double late, double old,
-			double failed, double delayMs, boolean failure, List<ComponentSecond> components) {
+			double failed, double unfair, double limited, double delayMs, boolean failure, List<ComponentSecond> components) {
 	}
 
 	/**
@@ -37,9 +40,21 @@ public record Result(Score score, Overall overall, List<Second> timeline) {
 	 * @param waiting work still in line when the second ended
 	 * @param hitShare share of what a cache or CDN was asked for that it had, null for other components and when not asked
 	 * @param behindSeconds how long a replica needs to catch up with its database, null for other components
+	 * @param limited requests a rate limiter turned away on purpose, null for other components. Never part of errors
+	 * @param line what happened in a line with a time limit, null for other components
 	 */
 	public record ComponentSecond(String id, String type, double received, double capacity, double load, double delayMs,
-			double errors, double waiting, Double hitShare, Double behindSeconds, State state) {
+			double errors, double waiting, Double hitShare, Double behindSeconds,
+			Double limited, Line line, State state) {
+	}
+
+	/**
+	 * @param letIn how much got its turn this second
+	 * @param outOfTurn part of that which came too long after something still waiting. 0 where order does not matter
+	 * @param gaveUp lost because it waited too long, or was still waiting when the test ended. Part of errors
+	 * @param longestSeconds how long the oldest had been waiting
+	 */
+	public record Line(double letIn, double outOfTurn, double gaveUp, double longestSeconds) {
 	}
 
 	public enum State {

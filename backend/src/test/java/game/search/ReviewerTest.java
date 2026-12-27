@@ -85,6 +85,60 @@ class ReviewerTest {
 		assertThat(review.stronger().steps()).extracting(step -> step.change().node()).containsExactly("cache-1", "cache-2");
 	}
 
+	/** Every level of the second chapter is first of all about one component, and the review of the start should say so. */
+	@Test
+	void theComponentAChapterTwoLevelTeachesIsOnTheWayToAStrongerDesign() {
+		for (String[] taught : new String[][] { { "solo-6", "queue" }, { "solo-7", "rate-limiter" },
+				{ "solo-8", "event-stream" }, { "solo-9", "waiting-room" }, { "solo-10", "fair-queue" } }) {
+			Level level = level(taught[0]);
+			Review review = review(level, level.startingDesign());
+			assertThat(review.stronger()).as(taught[0]).isNotNull();
+			assertThat(review.stronger().design().nodes()).as(taught[0]).anyMatch(node -> node.type().equals(taught[1]));
+		}
+	}
+
+	@Test
+	void aFirstQueueIsSuggestedTogetherWithItsWorker() {
+		Level level = level("solo-6");
+		Step best = review(level, level.startingDesign()).best();
+		assertThat(best.change().node()).isEqualTo("queue-1");
+		assertThat(best.change().other()).isEqualTo("worker-1");
+		assertThat(best.change().connected()).containsExactly(new Link("app-server-1", "queue-1"), new Link("queue-1", "worker-1"));
+	}
+
+	@Test
+	void aFullQueueIsSwappedForAStreamInOneChange() {
+		Level level = level("solo-8");
+		Step best = review(level, level.startingDesign()).best();
+		assertThat(best.change().kind()).isEqualTo(Kind.SWAP);
+		assertThat(best.change().node()).isEqualTo("event-stream-1");
+		assertThat(best.change().other()).isEqualTo("queue-1");
+		assertThat(best.after()).isEqualTo(100);
+		assertThat(best.change().design().links()).contains(new Link("app-server-1", "event-stream-1"),
+				new Link("event-stream-1", "worker-3"));
+	}
+
+	@Test
+	void anUnfairLineIsNamedAndALimiterIsNotBlamedForLimiting() {
+		Level ten = level("solo-10");
+		Review.Bottleneck lottery = review(ten, ten.startingDesign()).bottleneck();
+		assertThat(lottery.reason()).isEqualTo(Reason.UNFAIR);
+		assertThat(lottery.components()).containsExactly("waiting-room-1", "waiting-room-2");
+
+		Level six = level("solo-6");
+		Design oneWorker = design("users>app-server-1", "app-server-1>database-1", "app-server-1>queue-1", "queue-1>worker-1");
+		Review.Bottleneck slow = review(six, oneWorker).bottleneck();
+		assertThat(slow.components()).containsExactly("queue-1");
+
+		Level seven = level("solo-7");
+		for (Level.Reference reference : seven.referenceDesigns()) {
+			Review review = review(seven, reference.design());
+			assertThat(review.bottleneck().components()).noneMatch(id -> id.startsWith("rate-limiter"));
+		}
+		Design balanced = seven.referenceDesigns().getFirst().design();
+		assertThat(mark(review(seven, balanced), "rate-limiter-1").grade()).isEqualTo(Grade.GREAT);
+	}
+
 	@Test
 	void aMissingReplicaIsSuggested() {
 		Level level = level("solo-5");

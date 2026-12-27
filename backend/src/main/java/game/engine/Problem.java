@@ -9,13 +9,19 @@ import java.util.Map;
  * @param trafficVariation how much traffic moves around its average each second, 0.05 for 5% either way
  * @param popular which part of a kind of traffic asks for the same things again, for kinds where any does
  * @param queriesPerRead database queries behind one read
+ * @param queriesPerWrite database queries behind one write
  * @param distanceMs extra delay for a file fetched from the servers instead of from a CDN near the user
  * @param maxLagSeconds how far behind a replica may be before its answers are out of date
+ * @param maxWaitSeconds how long a task may wait in a queue, or a write in a waiting room, before it is lost. A task then
+ * counts when a worker starts it. 0 for no limit: a task counts as soon as the queue has it
+ * @param fairWithinSeconds how much later than someone still waiting a write may have come and still be let in first. More
+ * is out of turn, and does not count as good. 0 if the order does not matter
  * @param limits most of a component type this problem allows, for types it limits
  * @param target share of good requests that earns full goal points
  */
 public record Problem(int seconds, List<Flow> flows, double trafficVariation, Map<Kind, Popular> popular,
-		double queriesPerRead, double distanceMs, double maxLagSeconds, List<Failure> failures, double delayLimitMs,
+		double queriesPerRead, double queriesPerWrite, double distanceMs, double maxLagSeconds, int maxWaitSeconds,
+		int fairWithinSeconds, List<Failure> failures, double delayLimitMs,
 		double target, int budget, int goodCost, List<String> offered, Map<String, Integer> limits) {
 
 	/** STATIC is files such as videos and images. TASK is slow work nobody has to wait for, such as making a report. */
@@ -34,8 +40,17 @@ public record Problem(int seconds, List<Flow> flows, double trafficVariation, Ma
 		}
 	}
 
-	/** Steady traffic from second {@code from} up to, not including, second {@code to}. */
-	public record Flow(Kind kind, double perSecond, int from, int to) {
+	/**
+	 * Steady traffic from second {@code from} up to, not including, second {@code to}.
+	 *
+	 * @param callers how many callers share it equally, which is all a rate limiter knows about them. Null for many
+	 * ordinary users who each send very little
+	 */
+	public record Flow(Kind kind, double perSecond, int from, int to, Integer callers) {
+
+		public Flow(Kind kind, double perSecond, int from, int to) {
+			this(kind, perSecond, from, to, null);
+		}
 	}
 
 	/**

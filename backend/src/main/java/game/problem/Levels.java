@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import game.engine.Components;
 import game.engine.DesignCheck;
 import game.engine.Problem.Flow;
+import game.engine.Role;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Loads every problem file at startup, and refuses to start with a broken one. */
@@ -68,12 +69,15 @@ public class Levels {
 		if (!problems.isEmpty()) {
 			return problems;
 		}
-		if (level.seconds() <= 0 || level.delayLimitMs() <= 0 || level.target() <= 0.5 || level.target() > 1
+		if (level.chapter() < 1 || level.seconds() <= 0 || level.delayLimitMs() <= 0 || level.target() <= 0.5 || level.target() > 1
 				|| level.goodCost() >= level.budget()) {
-			problems.add("seconds, delayLimitMs, target or goodCost is out of range");
+			problems.add("chapter, seconds, delayLimitMs, target or goodCost is out of range");
 		}
-		if (level.queriesPerRead() <= 0 || level.distanceMs() < 0 || level.maxLagSeconds() < 0) {
-			problems.add("queriesPerRead, distanceMs or maxLagSeconds is out of range");
+		if (level.queriesPerRead() <= 0 || level.queriesPerWrite() <= 0 || level.distanceMs() < 0
+				|| level.maxLagSeconds() < 0 || level.maxWaitSeconds() < 0
+				|| level.fairWithinSeconds() < 0) {
+			problems.add("queriesPerRead, queriesPerWrite, distanceMs, maxLagSeconds, maxWaitSeconds or fairWithinSeconds"
+					+ " is out of range");
 		}
 		level.popular().forEach((kind, popular) -> {
 			if (popular.share() < 0 || popular.share() > 1 || popular.items() <= 0) {
@@ -81,7 +85,8 @@ public class Levels {
 			}
 		});
 		for (Flow flow : level.complete().flows()) {
-			if (flow.perSecond() <= 0 || flow.from() >= flow.to()) {
+			if (flow.perSecond() <= 0 || flow.from() >= flow.to()
+					|| flow.callers() != null && flow.callers() <= 0) {
 				problems.add("bad flow " + flow);
 			}
 			// A design is checked against the known traffic, so a hidden kind could have nowhere to go.
@@ -92,6 +97,9 @@ public class Levels {
 		for (String type : level.offered()) {
 			if (components.find(type) == null) {
 				problems.add("offers an unknown component, " + type);
+			}
+			else if (components.find(type).role() == Role.ROOM && level.maxWaitSeconds() == 0) {
+				problems.add("offers " + type + " but does not say how long people wait");
 			}
 		}
 		if (!level.startingDesign().nodes().isEmpty()) {

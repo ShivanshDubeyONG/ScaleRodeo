@@ -1,5 +1,5 @@
 {
-  "entryPoints": ["cdn", "load-balancer", "app-server"],
+  "entryPoints": ["cdn", "load-balancer", "app-server", "rate-limiter", "waiting-room", "fair-queue"],
   "components": [
     {
       "type": "cdn",
@@ -12,6 +12,8 @@
       "holds": 5000,
       "copyPerSecond": 0,
       "work": {},
+      "admits": 0,
+      "inOrder": false,
       "connectsTo": ["load-balancer", "app-server", "object-storage"]
     },
     {
@@ -25,7 +27,9 @@
       "holds": 0,
       "copyPerSecond": 0,
       "work": {},
-      "connectsTo": ["app-server"]
+      "admits": 0,
+      "inOrder": false,
+      "connectsTo": ["app-server", "waiting-room", "fair-queue"]
     },
     {
       "type": "app-server",
@@ -38,7 +42,9 @@
       "holds": 0,
       "copyPerSecond": 0,
       "work": {"STATIC": 2, "TASK": 20},
-      "connectsTo": ["cache", "database", "read-replica", "object-storage", "queue"]
+      "admits": 0,
+      "inOrder": false,
+      "connectsTo": ["cache", "database", "read-replica", "object-storage", "queue", "event-stream"]
     },
     {
       "type": "cache",
@@ -51,6 +57,8 @@
       "holds": 10000,
       "copyPerSecond": 0,
       "work": {},
+      "admits": 0,
+      "inOrder": false,
       "connectsTo": []
     },
     {
@@ -64,6 +72,8 @@
       "holds": 0,
       "copyPerSecond": 0,
       "work": {},
+      "admits": 0,
+      "inOrder": false,
       "connectsTo": ["read-replica"]
     },
     {
@@ -77,6 +87,8 @@
       "holds": 0,
       "copyPerSecond": 300,
       "work": {},
+      "admits": 0,
+      "inOrder": false,
       "connectsTo": []
     },
     {
@@ -90,6 +102,8 @@
       "holds": 0,
       "copyPerSecond": 0,
       "work": {},
+      "admits": 0,
+      "inOrder": false,
       "connectsTo": []
     },
     {
@@ -103,6 +117,8 @@
       "holds": 2000,
       "copyPerSecond": 0,
       "work": {},
+      "admits": 0,
+      "inOrder": false,
       "connectsTo": ["worker"]
     },
     {
@@ -116,7 +132,69 @@
       "holds": 0,
       "copyPerSecond": 0,
       "work": {},
+      "admits": 0,
+      "inOrder": false,
       "connectsTo": []
+    },
+    {
+      "type": "event-stream",
+      "role": "QUEUE",
+      "cost": 70,
+      "capacity": 5000,
+      "delayMs": 15,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "holds": 20000,
+      "copyPerSecond": 0,
+      "work": {},
+      "admits": 0,
+      "inOrder": false,
+      "connectsTo": ["worker"]
+    },
+    {
+      "type": "rate-limiter",
+      "role": "LIMITER",
+      "cost": 15,
+      "capacity": 20000,
+      "delayMs": 1,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "holds": 0,
+      "copyPerSecond": 0,
+      "work": {},
+      "admits": 100,
+      "inOrder": false,
+      "connectsTo": ["load-balancer", "app-server", "waiting-room", "fair-queue"]
+    },
+    {
+      "type": "waiting-room",
+      "role": "ROOM",
+      "cost": 15,
+      "capacity": 20000,
+      "delayMs": 1,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "holds": 20000,
+      "copyPerSecond": 0,
+      "work": {},
+      "admits": 50,
+      "inOrder": false,
+      "connectsTo": ["app-server"]
+    },
+    {
+      "type": "fair-queue",
+      "role": "ROOM",
+      "cost": 25,
+      "capacity": 20000,
+      "delayMs": 2,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "holds": 20000,
+      "copyPerSecond": 0,
+      "work": {},
+      "admits": 50,
+      "inOrder": true,
+      "connectsTo": ["app-server"]
     }
   ]
 }

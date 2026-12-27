@@ -1,0 +1,99 @@
+{
+  "id": "solo-6",
+  "number": 6,
+  "chapter": 2,
+  "needsAccount": true,
+  "title": "Slow tasks, slow clicks",
+  "story": "Cluckboard is a noticeboard for school clubs. Every post starts slow tasks: a small picture to draw, and a message to every member's phone. The app server does them while people wait, so even opening a page takes ages. Nobody needs these tasks done at once, but a message that is 15 seconds late is no use. After school twice as many come in.",
+  "goal": "Answer at least 95% of requests within 300 ms, and start every slow task within 15 seconds.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 1206,
+  "flows": [
+    { "kind": "READ", "perSecond": 240, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 40, "from": 0, "to": 90 },
+    { "kind": "TASK", "perSecond": 80, "from": 0, "to": 90 },
+    { "kind": "TASK", "perSecond": 90, "from": 15, "to": 60 }
+  ],
+  "hiddenFlows": [
+    { "kind": "TASK", "perSecond": 90, "from": 34, "to": 46 }
+  ],
+  "popular": {},
+  "queriesPerRead": 1,
+  "queriesPerWrite": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 15,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "worker", "from": 50, "to": 56, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 420,
+  "goodCost": 270,
+  "offered": ["load-balancer", "app-server", "database", "queue", "worker"],
+  "limits": { "database": 1 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "app-server-1" },
+      { "from": "app-server-1", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Scaling Slack's Job Queue, by Saroj Yadav, Matthew Smillie, Mike Demmer and Tyler Johnson, Slack",
+    "url": "https://slack.engineering/scaling-slacks-job-queue/"
+  },
+  "lesson": "Slow work does not have to happen while someone waits. The app server puts it in a queue and answers at once, and workers do it later. But a queue only holds work. The workers decide how fast it gets done, so too few of them means a line that keeps growing.",
+  "simplified": "Slack moves work that is too slow for a web request, such as notifications, link previews and billing, to a job queue that many workers read from. That is all this level keeps. The real article is mostly about how that queue failed and was rebuilt, which is Level 8. Here all slow tasks are the same size, a task counts as done when a worker starts it, and what is still waiting when the test ends is lost. The company, the traffic, the 15 second limit, the lost worker, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Three workers",
+      "design": {
+        "nodes": [
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "database-1", "type": "database" },
+          { "id": "queue-1", "type": "queue" },
+          { "id": "worker-1", "type": "worker" },
+          { "id": "worker-2", "type": "worker" },
+          { "id": "worker-3", "type": "worker" }
+        ],
+        "links": [
+          { "from": "users", "to": "app-server-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "queue-1" },
+          { "from": "queue-1", "to": "worker-1" },
+          { "from": "queue-1", "to": "worker-2" },
+          { "from": "queue-1", "to": "worker-3" }
+        ]
+      }
+    },
+    {
+      "name": "Four workers, hardly any wait",
+      "design": {
+        "nodes": [
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "database-1", "type": "database" },
+          { "id": "queue-1", "type": "queue" },
+          { "id": "worker-1", "type": "worker" },
+          { "id": "worker-2", "type": "worker" },
+          { "id": "worker-3", "type": "worker" },
+          { "id": "worker-4", "type": "worker" }
+        ],
+        "links": [
+          { "from": "users", "to": "app-server-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "queue-1" },
+          { "from": "queue-1", "to": "worker-1" },
+          { "from": "queue-1", "to": "worker-2" },
+          { "from": "queue-1", "to": "worker-3" },
+          { "from": "queue-1", "to": "worker-4" }
+        ]
+      }
+    }
+  ]
+}

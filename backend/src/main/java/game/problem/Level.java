@@ -15,14 +15,15 @@ import game.engine.Problem.Popular;
  * One problem file. Hidden flows, failures and reference designs must never reach the browser, so this record is never
  * sent as it is.
  *
+ * @param needsAccount whether a guest is asked to sign in first
  * @param flows traffic the player is told about
  * @param hiddenFlows extra traffic that only the final test adds
  * @param limits most of a component type this level allows, for types it limits
  * @param simplified how the level differs from its source
  */
-public record Level(String id, int number, String title, String story, String goal, int seconds, double trafficVariation,
+public record Level(String id, int number, int chapter, boolean needsAccount, String title, String story, String goal, int seconds, double trafficVariation,
 		long seed, List<Flow> flows, List<Flow> hiddenFlows, Map<Kind, Popular> popular, double queriesPerRead,
-		double distanceMs, double maxLagSeconds, List<Failure> failures, double delayLimitMs, double target, int budget,
+		double queriesPerWrite, double distanceMs, double maxLagSeconds, int maxWaitSeconds, int fairWithinSeconds, List<Failure> failures, double delayLimitMs, double target, int budget,
 		int goodCost, List<String> offered, Map<String, Integer> limits, Design startingDesign, Source source,
 		String lesson, String simplified, List<Reference> referenceDesigns) {
 
@@ -43,7 +44,7 @@ public record Level(String id, int number, String title, String story, String go
 	}
 
 	private Problem problem(List<Flow> traffic, List<Failure> built) {
-		return new Problem(seconds, traffic, trafficVariation, popular, queriesPerRead, distanceMs, maxLagSeconds, built,
-				delayLimitMs, target, budget, goodCost, offered, limits);
+		return new Problem(seconds, traffic, trafficVariation, popular, queriesPerRead, queriesPerWrite, distanceMs,
+				maxLagSeconds, maxWaitSeconds, fairWithinSeconds, built, delayLimitMs, target, budget, goodCost, offered, limits);
 	}
 }

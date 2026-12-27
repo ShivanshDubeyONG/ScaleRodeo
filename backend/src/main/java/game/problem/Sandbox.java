@@ -29,8 +29,8 @@ import game.engine.Role;
  * @param lastsSeconds how long a spike or a slow database lasts. A killed component stays down
  */
 public record Sandbox(int seconds, double trafficVariation, long seed, Map<Kind, Amount> traffic,
-		Map<Kind, Popular> popular, double queriesPerRead, double distanceMs, double maxLagSeconds, double delayLimitMs,
-		double target, List<String> offered, Map<String, Integer> limits, double spikeTimes, double slowBy,
+		Map<Kind, Popular> popular, double queriesPerRead, double queriesPerWrite, double distanceMs, double maxLagSeconds,
+		int maxWaitSeconds, int fairWithinSeconds, double delayLimitMs, double target, List<String> offered, Map<String, Integer> limits, double spikeTimes, double slowBy,
 		int lastsSeconds) {
 
 	/** Requests per second, to begin with and at most. */
@@ -89,8 +89,8 @@ public record Sandbox(int seconds, double trafficVariation, long seed, Map<Kind,
 					failures.add(new Failure(Effect.SLOW, type(design, event.node()), from, end(event), slowBy, event.node()));
 			}
 		}
-		return new Problem(seconds, flows, trafficVariation, popular, queriesPerRead, distanceMs, maxLagSeconds, failures,
-				delayLimitMs, target, Integer.MAX_VALUE, 0, offered, limits);
+		return new Problem(seconds, flows, trafficVariation, popular, queriesPerRead, queriesPerWrite, distanceMs,
+				maxLagSeconds, maxWaitSeconds, fairWithinSeconds, failures, delayLimitMs, target, Integer.MAX_VALUE, 0, offered, limits);
 	}
 
 	private List<Issue> checkTraffic(Map<Kind, Double> perSecond) {

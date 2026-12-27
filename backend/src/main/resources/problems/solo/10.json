@@ -1,0 +1,109 @@
+{
+  "id": "solo-10",
+  "number": 10,
+  "chapter": 2,
+  "needsAccount": true,
+  "title": "I was here first",
+  "story": "Biscuitfest sells festival tickets. Two waiting rooms keep checkout alive, but the complaints pour in: people who came first are still waiting while others walk straight in. The rooms pick at random, so it is a lottery. A sale that jumps more than 5 seconds ahead of someone who came earlier counts as unfair. Buyers leave after 40 seconds.",
+  "goal": "Let at least 95% of requests through in good order: orders in turn and within 40 seconds, answers within 300 ms.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 1210,
+  "flows": [
+    { "kind": "READ", "perSecond": 30, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 30, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 30, "from": 15, "to": 50 },
+    { "kind": "WRITE", "perSecond": 300, "from": 15, "to": 27 },
+    { "kind": "WRITE", "perSecond": 55, "from": 27, "to": 50 }
+  ],
+  "hiddenFlows": [
+    { "kind": "READ", "perSecond": 60, "from": 20, "to": 34 },
+    { "kind": "WRITE", "perSecond": 60, "from": 27, "to": 35 }
+  ],
+  "popular": { "READ": { "share": 0.8, "items": 500 } },
+  "queriesPerRead": 8,
+  "queriesPerWrite": 15,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 40,
+  "fairWithinSeconds": 5,
+  "failures": [
+    { "effect": "SLOW", "type": "database", "from": 72, "to": 78, "slowBy": 1.5 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 380,
+  "goodCost": 210,
+  "offered": ["load-balancer", "waiting-room", "fair-queue", "app-server", "cache", "database"],
+  "limits": { "database": 1 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "waiting-room-1", "type": "waiting-room" },
+      { "id": "waiting-room-2", "type": "waiting-room" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "waiting-room-1" },
+      { "from": "load-balancer-1", "to": "waiting-room-2" },
+      { "from": "waiting-room-1", "to": "app-server-1" },
+      { "from": "waiting-room-2", "to": "app-server-1" },
+      { "from": "app-server-1", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Surviving Flashes of High-Write Traffic Using Scriptable Load Balancers (Part II), by Emil Stolarsky, Shopify",
+    "url": "https://shopify.engineering/surviving-flashes-of-high-write-traffic-using-scriptable-load-balancers-part-ii"
+  },
+  "lesson": "A line that keeps the shop alive can still be unfair. When everyone waiting has the same chance, new arrivals get in ahead of people who came long before them, and the unlucky ones give up. A fair queue remembers when each person came and lets the earliest in first. It serves no more people than the lottery. It only changes who.",
+  "simplified": "Shopify gave every buyer a signed cookie with the time they arrived. The load balancers share no list. Each one keeps moving a cut-off time, steered by feedback so that about as many people pass as the limit allows, and whoever arrived before it goes first. That is close to a fair order, but not exact. The game is exact: buyers are grouped by the second they arrived, and a fair queue always takes the oldest group first. The waiting room takes the same share of every group, like a lottery. Shopify compared how far waiting times were spread. We count orders let in more than 5 seconds ahead of someone still in the same line. Orders still waiting when the test ends are lost. The company, the festival, the traffic, the slow database, both time limits, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Two fair queues",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "fair-queue-1", "type": "fair-queue" },
+          { "id": "fair-queue-2", "type": "fair-queue" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "fair-queue-1" },
+          { "from": "load-balancer-1", "to": "fair-queue-2" },
+          { "from": "fair-queue-1", "to": "app-server-1" },
+          { "from": "fair-queue-2", "to": "app-server-1" },
+          { "from": "app-server-1", "to": "database-1" }
+        ]
+      }
+    },
+    {
+      "name": "Three fair queues and a cache, a shorter wait",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "fair-queue-1", "type": "fair-queue" },
+          { "id": "fair-queue-2", "type": "fair-queue" },
+          { "id": "fair-queue-3", "type": "fair-queue" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "fair-queue-1" },
+          { "from": "load-balancer-1", "to": "fair-queue-2" },
+          { "from": "load-balancer-1", "to": "fair-queue-3" },
+          { "from": "fair-queue-1", "to": "app-server-1" },
+          { "from": "fair-queue-2", "to": "app-server-1" },
+          { "from": "fair-queue-3", "to": "app-server-1" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "database-1" }
+        ]
+      }
+    }
+  ]
+}

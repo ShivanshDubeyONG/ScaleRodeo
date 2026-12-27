@@ -1,6 +1,8 @@
 {
   "id": "solo-2",
   "number": 2,
+  "chapter": 1,
+  "needsAccount": false,
   "title": "One server is not enough",
   "story": "Pebblenote is a small site where students ask and answer homework questions. Everything runs on one app server and one database. Most of the day that is plenty. In the evening everyone logs on at once, pages hang, people hit refresh, and it gets worse. Exams start next week, and nobody has ever checked what happens if that one server dies.",
   "goal": "Answer at least 98% of requests within 300 ms, all evening.",
@@ -18,8 +20,11 @@
   ],
   "popular": {},
   "queriesPerRead": 1,
+  "queriesPerWrite": 1,
   "distanceMs": 0,
   "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
   "failures": [
     { "effect": "KILL", "type": "app-server", "from": 62, "to": 80, "slowBy": 1 }
   ],

@@ -34,6 +34,7 @@ final class Moves {
 		List<Change> all = new ArrayList<>();
 		design.nodes().forEach(node -> all.add(remove(design, node)));
 		problem.offered().forEach(type -> add(design, type, all));
+		design.nodes().forEach(node -> swap(design, node, all));
 		reconnect(design, all);
 
 		Map<String, Change> legal = new LinkedHashMap<>();
@@ -72,7 +73,7 @@ final class Moves {
 			}
 		}
 		List<Node> nodes = design.nodes().stream().filter(other -> !other.equals(node)).toList();
-		return change(Kind.REMOVE, node.id(), nodes, design.links(), added, gone);
+		return change(Kind.REMOVE, node.id(), null, nodes, design.links(), added, gone);
 	}
 
 	private void connect(Design design, String from, String to, List<Link> left, List<Link> added) {
@@ -99,7 +100,7 @@ final class Moves {
 						added.add(new Link(node.id(), link.to()));
 					}
 				}
-				all.add(change(Kind.ADD, node.id(), nodes, design.links(), added, List.of()));
+				all.add(change(Kind.ADD, node.id(), null, nodes, design.links(), added, List.of()));
 			}
 		}
 
@@ -118,7 +119,7 @@ final class Moves {
 				added.add(new Link(link.from(), node.id()));
 				added.add(new Link(node.id(), link.to()));
 			}
-			all.add(change(Kind.ADD, node.id(), nodes, design.links(), added, replaced));
+			all.add(change(Kind.ADD, node.id(), null, nodes, design.links(), added, replaced));
 		}
 
 		// Behind everything that could use it, for every choice of which types get to.
@@ -131,8 +132,46 @@ final class Moves {
 					added.add(new Link(from.id(), node.id()));
 				}
 			}
-			all.add(change(Kind.ADD, node.id(), nodes, design.links(), added, List.of()));
+			all.add(change(Kind.ADD, node.id(), null, nodes, design.links(), added, List.of()));
+			for (Node partner : partners(design, type)) {
+				List<Node> both = new ArrayList<>(nodes);
+				both.add(partner);
+				List<Link> links = new ArrayList<>(added);
+				links.add(new Link(node.id(), partner.id()));
+				all.add(change(Kind.ADD, node.id(), partner.id(), both, design.links(), links, List.of()));
+			}
 		}
+	}
+
+	/** Puts another component that does the same job in this one's place, such as a queue with more room. */
+	private void swap(Design design, Node old, List<Change> all) {
+		for (String type : problem.offered()) {
+			if (type.equals(old.type()) || components.find(type).role() != components.find(old.type()).role()) {
+				continue;
+			}
+			Node node = new Node(freeId(design, type), type);
+			List<Node> nodes = design.nodes().stream().map(each -> each.equals(old) ? node : each).toList();
+			List<Link> links = design.links()
+				.stream()
+				.map(link -> new Link(link.from().equals(old.id()) ? node.id() : link.from(),
+						link.to().equals(old.id()) ? node.id() : link.to()))
+				.toList();
+			all.add(new Change(Kind.SWAP, node.id(), old.id(), List.of(), List.of(), new Design(nodes, links)));
+		}
+	}
+
+	/** What has to come along with a component that is no use on its own here, such as a worker with the first queue. */
+	private List<Node> partners(Design design, String type) {
+		Component component = components.find(type);
+		if (!component.role().needsNext()
+				|| design.nodes().stream().anyMatch(node -> component.connectsTo().contains(node.type()))) {
+			return List.of();
+		}
+		return component.connectsTo()
+			.stream()
+			.filter(problem.offered()::contains)
+			.map(partner -> new Node(freeId(design, partner), partner))
+			.toList();
 	}
 
 	private void reconnect(Design design, List<Change> all) {
@@ -148,27 +187,27 @@ final class Moves {
 			}
 		}
 		for (Link link : missing) {
-			all.add(change(Kind.CONNECT, null, design.nodes(), design.links(), List.of(link), List.of()));
+			all.add(change(Kind.CONNECT, null, null, design.nodes(), design.links(), List.of(link), List.of()));
 		}
 		for (Link old : design.links()) {
-			all.add(change(Kind.DISCONNECT, null, design.nodes(), design.links(), List.of(), List.of(old)));
+			all.add(change(Kind.DISCONNECT, null, null, design.nodes(), design.links(), List.of(), List.of(old)));
 			for (Link link : missing) {
 				if (link.from().equals(old.from()) || link.to().equals(old.to())) {
-					all.add(change(Kind.MOVE, null, design.nodes(), design.links(), List.of(link), List.of(old)));
+					all.add(change(Kind.MOVE, null, null, design.nodes(), design.links(), List.of(link), List.of(old)));
 				}
 			}
 		}
 	}
 
 	/** Lists are sorted, so the order something was built in cannot settle a tie. */
-	private static Change change(Kind kind, String node, List<Node> nodes, List<Link> links, Iterable<Link> added,
-			List<Link> removed) {
+	private static Change change(Kind kind, String node, String other, List<Node> nodes, List<Link> links,
+			Iterable<Link> added, List<Link> removed) {
 		TreeSet<Link> connected = new TreeSet<>(LINK_ORDER);
 		added.forEach(connected::add);
 		List<Link> next = new ArrayList<>(links);
 		next.removeAll(removed);
 		next.addAll(connected);
-		return new Change(kind, node, List.copyOf(connected), removed.stream().sorted(LINK_ORDER).toList(),
+		return new Change(kind, node, other, List.copyOf(connected), removed.stream().sorted(LINK_ORDER).toList(),
 				new Design(List.copyOf(nodes), next));
 	}
 

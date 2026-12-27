@@ -132,7 +132,7 @@ public final class DesignCheck {
 			for (int i = 0; i < reached.size(); i++) {
 				String id = reached.get(i);
 				Role role = components.role(design, id);
-				List<String> takers = role.asks(kind)
+				List<String> takers = role.sharesOut() ? next(design, id) : role.asks(kind)
 					.stream()
 					.map(asked -> next(design, id).stream().filter(to -> components.role(design, to) == asked).toList())
 					.filter(found -> !found.isEmpty())

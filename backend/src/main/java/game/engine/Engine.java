@@ -109,18 +109,25 @@ public final class Engine {
 				double newRequests = 0;
 				double retried = 0;
 				for (Kind kind : Kind.values()) {
+					double extraMs = kind == Kind.STATIC && entry.spec.role() != Role.CDN ? problem.distanceMs() : 0;
 					double fresh = 0;
 					for (Flow flow : problem.flows()) {
 						if (flow.kind() == kind && second >= flow.from() && second < flow.to()) {
-							fresh += flow.perSecond() * variation[second];
+							double amount = flow.perSecond() * variation[second];
+							if (flow.callers() == null) {
+								fresh += amount;
+							}
+							else {
+								newRequests += amount;
+								entry.inbox.add(new Parcel(kind, amount, extraMs, flow.callers()));
+							}
 						}
 					}
 					double again = retries[kind.ordinal()];
 					newRequests += fresh;
 					retried += again;
 					if (fresh + again > 0) {
-						boolean farAway = kind == Kind.STATIC && entry.spec.role() != Role.CDN;
-						entry.inbox.add(new Parcel(kind, fresh + again, farAway ? problem.distanceMs() : 0));
+						entry.inbox.add(new Parcel(kind, fresh + again, extraMs));
 					}
 				}
 
@@ -128,6 +135,8 @@ public final class Engine {
 				answered = new ArrayList<>();
 				outdated = new ArrayList<>();
 				stations.forEach(this::step);
+				boolean last = second == problem.seconds() - 1;
+				stations.forEach(station -> station.giveUp(second, last, balance));
 
 				// 4. Slow answers keep the servers waiting on them occupied in the next second.
 				stations.forEach(Station::noteAnswersFromNext);
@@ -142,6 +151,10 @@ public final class Engine {
 					}
 					retries[kind.ordinal()] = failedOfKind * balance.retryShare();
 					failed += failedOfKind;
+				}
+				// Whoever waited too long does not try again.
+				for (Station station : stations) {
+					failed += station.gaveUp();
 				}
 
 				List<ComponentSecond> reports = stations.stream().map(Station::report).toList();
@@ -212,13 +225,33 @@ public final class Engine {
 					(station.behindSeconds() > problem.maxLagSeconds() ? outdated : answered).addAll(through);
 				}
 				case QUEUE -> {
-					answered.addAll(station.accept(up, slowBy, balance));
+					answered.addAll(station.accept(up, slowBy, second, balance));
 					if (up) {
 						List<Station> workers = nextWith(station, Role.WORKER).stream()
 							.filter(worker -> isUp(worker, second))
 							.toList();
-						station.handOut(workers, workers.stream().map(w -> w.spec.capacity() / slowBy(w)).toList(), balance);
+						answered.addAll(station.handOut(workers,
+								workers.stream().map(w -> w.spec.capacity() / slowBy(w)).toList(), second, balance));
 					}
+				}
+				case LIMITER -> {
+					station.limit();
+					// Evenly, because unlike a balancer it does not look who is up.
+					for (Parcel parcel : station.serve(up, slowBy, balance)) {
+						station.next.forEach(next -> next.inbox.add(split(parcel, 1.0 / station.next.size(), 0)));
+					}
+					station.noteLimited();
+				}
+				case ROOM -> {
+					for (Parcel parcel : station.serve(up, slowBy, balance)) {
+						if (parcel.kind() == Kind.WRITE) {
+							station.join(parcel, second);
+						}
+						else {
+							send(station, parcel);
+						}
+					}
+					station.letIn(up, slowBy, second, balance).forEach(parcel -> send(station, parcel));
 				}
 				case FILES -> answered.addAll(station.serve(up, slowBy, balance));
 				// Its tasks were answered when the queue took them.

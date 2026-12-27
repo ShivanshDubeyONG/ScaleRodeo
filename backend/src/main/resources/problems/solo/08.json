@@ -1,0 +1,107 @@
+{
+  "id": "solo-8",
+  "number": 8,
+  "chapter": 2,
+  "needsAccount": true,
+  "title": "The queue is full",
+  "story": "Parcelpip tells people where their parcel is. Messages go through a queue, which works well until the winter sale: 700 extra tasks a second for ten seconds. The queue keeps its work in memory and has room for 2,000. After that it drops messages, the app tries again, and everything gets slower. A message may wait 45 seconds, but it must not get lost.",
+  "goal": "Answer at least 95% of requests within 300 ms, and start every slow task within 45 seconds.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 1208,
+  "flows": [
+    { "kind": "READ", "perSecond": 120, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 20, "from": 0, "to": 90 },
+    { "kind": "TASK", "perSecond": 35, "from": 0, "to": 90 },
+    { "kind": "TASK", "perSecond": 700, "from": 14, "to": 24 }
+  ],
+  "hiddenFlows": [
+    { "kind": "TASK", "perSecond": 200, "from": 24, "to": 32 }
+  ],
+  "popular": {},
+  "queriesPerRead": 1,
+  "queriesPerWrite": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 45,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "worker", "from": 44, "to": 52, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 460,
+  "goodCost": 320,
+  "offered": ["app-server", "database", "queue", "event-stream", "worker"],
+  "limits": { "database": 1, "queue": 1 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "database-1", "type": "database" },
+      { "id": "queue-1", "type": "queue" },
+      { "id": "worker-1", "type": "worker" },
+      { "id": "worker-2", "type": "worker" },
+      { "id": "worker-3", "type": "worker" }
+    ],
+    "links": [
+      { "from": "users", "to": "app-server-1" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-1", "to": "queue-1" },
+      { "from": "queue-1", "to": "worker-1" },
+      { "from": "queue-1", "to": "worker-2" },
+      { "from": "queue-1", "to": "worker-3" }
+    ]
+  },
+  "source": {
+    "title": "Scaling Slack's Job Queue, by Saroj Yadav, Matthew Smillie, Mike Demmer and Tyler Johnson, Slack",
+    "url": "https://slack.engineering/scaling-slacks-job-queue/"
+  },
+  "lesson": "A queue in memory is fast but small. When work comes in faster than it gets done for long enough, it fills up and accepted work has nowhere to go. An event stream writes to disk, so it can hold a much bigger pile until the workers catch up. It does not make them faster: the pile still has to be worked off in time.",
+  "simplified": "Slack kept jobs in Redis, in memory. When a slow database held up the workers, the queues grew until memory ran out. New jobs were refused, and since taking a job out needed memory too, the queue stayed stuck until people stepped in. They put Kafka, which writes to disk, in front of Redis, with a small service that moves jobs across at a safe pace. Here the event stream takes the place of the queue, workers read from it directly, and a full queue drops new work but never gets stuck. Room is counted in tasks. Losing a machine, copies of the data and doing a job twice are left out. The company, the sale, the lost worker, sizes and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Event stream, three workers",
+      "design": {
+        "nodes": [
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "database-1", "type": "database" },
+          { "id": "event-stream-1", "type": "event-stream" },
+          { "id": "worker-1", "type": "worker" },
+          { "id": "worker-2", "type": "worker" },
+          { "id": "worker-3", "type": "worker" }
+        ],
+        "links": [
+          { "from": "users", "to": "app-server-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "event-stream-1" },
+          { "from": "event-stream-1", "to": "worker-1" },
+          { "from": "event-stream-1", "to": "worker-2" },
+          { "from": "event-stream-1", "to": "worker-3" }
+        ]
+      }
+    },
+    {
+      "name": "Event stream, four workers",
+      "design": {
+        "nodes": [
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "database-1", "type": "database" },
+          { "id": "event-stream-1", "type": "event-stream" },
+          { "id": "worker-1", "type": "worker" },
+          { "id": "worker-2", "type": "worker" },
+          { "id": "worker-3", "type": "worker" },
+          { "id": "worker-4", "type": "worker" }
+        ],
+        "links": [
+          { "from": "users", "to": "app-server-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "event-stream-1" },
+          { "from": "event-stream-1", "to": "worker-1" },
+          { "from": "event-stream-1", "to": "worker-2" },
+          { "from": "event-stream-1", "to": "worker-3" },
+          { "from": "event-stream-1", "to": "worker-4" }
+        ]
+      }
+    }
+  ]
+}

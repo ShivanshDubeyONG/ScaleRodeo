@@ -1,6 +1,8 @@
 {
   "id": "solo-3",
   "number": 3,
+  "chapter": 1,
+  "needsAccount": false,
   "title": "The same pages, again and again",
   "story": "Tawa Tales is a recipe site. At dinner time everyone opens the same few recipes, and for every visitor the server asks the database for the same things all over again. Nine out of ten reads are for something popular. The server is fine, but the database cannot keep up, and pages crawl just when people are hungry. Someone also remembers that the machines get restarted now and then.",
   "goal": "Answer at least 95% of requests within 300 ms, through dinner time.",
@@ -17,8 +19,11 @@
   ],
   "popular": { "READ": { "share": 0.9, "items": 2000 } },
   "queriesPerRead": 5,
+  "queriesPerWrite": 1,
   "distanceMs": 0,
   "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
   "failures": [
     { "effect": "KILL", "type": "cache", "from": 48, "to": 52, "slowBy": 1 }
   ],

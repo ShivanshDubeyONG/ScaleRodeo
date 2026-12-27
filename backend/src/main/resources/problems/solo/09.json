@@ -1,0 +1,107 @@
+{
+  "id": "solo-9",
+  "number": 9,
+  "chapter": 2,
+  "needsAccount": true,
+  "title": "Famous shoes",
+  "story": "Moonhop sells trainers. A famous singer has just worn a pair, and at second 16 the new ones go on sale. Orders jump from 30 to 380 a second. Every order is 15 database queries, and there is only one database. Last time they bought more app servers, the database drowned all the same, and hardly anyone got their shoes. Buyers will wait 45 seconds. After that they leave, and the order is lost.",
+  "goal": "Answer at least 95% of requests within 300 ms once they are let in, and let every order in within 45 seconds.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 1209,
+  "flows": [
+    { "kind": "READ", "perSecond": 50, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 30, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 50, "from": 15, "to": 50 },
+    { "kind": "WRITE", "perSecond": 350, "from": 15, "to": 27 },
+    { "kind": "WRITE", "perSecond": 35, "from": 27, "to": 50 }
+  ],
+  "hiddenFlows": [
+    { "kind": "READ", "perSecond": 60, "from": 20, "to": 34 },
+    { "kind": "WRITE", "perSecond": 60, "from": 27, "to": 33 }
+  ],
+  "popular": { "READ": { "share": 0.8, "items": 500 } },
+  "queriesPerRead": 8,
+  "queriesPerWrite": 15,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 45,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "SLOW", "type": "database", "from": 72, "to": 78, "slowBy": 1.5 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 380,
+  "goodCost": 200,
+  "offered": ["load-balancer", "waiting-room", "app-server", "cache", "database"],
+  "limits": { "database": 1 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-2", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Surviving Flashes of High-Write Traffic Using Scriptable Load Balancers (Part I), by Emil Stolarsky, Shopify",
+    "url": "https://shopify.engineering/surviving-flashes-of-high-write-traffic-using-scriptable-load-balancers-part-i"
+  },
+  "lesson": "When writes are the bottleneck, more servers only push harder on the same database. A waiting room lets orders in at a pace the database can keep. Too many rooms and it drowns again. Too few and people wait so long that they leave. Waiting is not losing, as long as their turn comes.",
+  "simplified": "Shopify's load balancers count checkouts with a leaky bucket. Whoever is over the limit sees a queue page that keeps asking to be let in, and a signed cookie lets those already inside pass freely. In the game each waiting room lets in 50 orders a second, an order is one request, and it has to pass again if it fails after getting in. Everyone waiting has the same chance, because on the real page whoever asks at the right moment gets in. Their first live queues lasted up to 40 minutes, ours at most 45 seconds. Orders still waiting when the test ends are lost. The cache in this level is our choice. They write that caching helped, but not enough. The company, the singer, the traffic, the slow database, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Two rooms, gentle on the database",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "waiting-room-1", "type": "waiting-room" },
+          { "id": "waiting-room-2", "type": "waiting-room" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "waiting-room-1" },
+          { "from": "load-balancer-1", "to": "waiting-room-2" },
+          { "from": "waiting-room-1", "to": "app-server-1" },
+          { "from": "waiting-room-2", "to": "app-server-1" },
+          { "from": "app-server-1", "to": "database-1" }
+        ]
+      }
+    },
+    {
+      "name": "Three rooms, with a cache to make space",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "waiting-room-1", "type": "waiting-room" },
+          { "id": "waiting-room-2", "type": "waiting-room" },
+          { "id": "waiting-room-3", "type": "waiting-room" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "waiting-room-1" },
+          { "from": "load-balancer-1", "to": "waiting-room-2" },
+          { "from": "load-balancer-1", "to": "waiting-room-3" },
+          { "from": "waiting-room-1", "to": "app-server-1" },
+          { "from": "waiting-room-2", "to": "app-server-1" },
+          { "from": "waiting-room-3", "to": "app-server-1" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "database-1" }
+        ]
+      }
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 {
   "id": "solo-4",
   "number": 4,
+  "chapter": 1,
+  "needsAccount": false,
   "title": "Far from the servers",
   "story": "Peakreel streams short mountain films. Its servers are in one city, but most viewers are on other continents. Pages open quickly, because they are small. Videos are big, and every piece has to cross the world, so they keep stopping. Most people watch the same few hundred films, and the rest is a long list of old ones that few people open. A big premiere is coming too.",
   "goal": "Answer at least 80% of requests within 300 ms, videos included.",
@@ -18,8 +20,11 @@
   ],
   "popular": { "STATIC": { "share": 0.85, "items": 400 } },
   "queriesPerRead": 1,
+  "queriesPerWrite": 1,
   "distanceMs": 400,
   "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
   "failures": [
     { "effect": "SLOW", "type": "app-server", "from": 68, "to": 80, "slowBy": 4 }
   ],
