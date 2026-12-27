@@ -73,6 +73,14 @@
 - **Score alone earns nothing.** A better score with the same stars is still the best score, but gives no XP.
 - **Badges show a character each**, grey until earned, in the layout of the variant cards in the samples.
 
+## Traffic spikes
+
+- **Waiting room and Fair queue are game components**, not in the list in `MVP.md`. Levels 9 and 10 lend them, with the rate limiter and event stream. Simulation still offers the first nine.
+- **What a rate limiter turns away is not in the score**, only shown. The limit is per caller, so it can never be used to refuse ordinary customers.
+- **With a time limit, a task counts when a worker starts it**, not when it is queued. Otherwise a queue without enough workers would win. Whatever still waits when the test ends is lost, so nobody wins by letting almost no one in.
+- **Out of turn** means let in more than 5 seconds ahead of someone still in the same line. A lottery serves as many people as a fair queue, so without this the two would score the same.
+- **The review can swap a component or add a pair**, such as a queue with its worker. One without the other does nothing.
+
 ## Board
 
 - **The board lays itself out**, one step for each move that traffic can make: down on a phone, to the right on a wide screen. Connecting never moves anything, and there is nothing to drag.
@@ -87,7 +95,7 @@
 ## Look
 
 - **Colours, sizes, scenery and five of the characters** come straight from the samples in `design/`. CDN, worker, read replica and object storage are new drawings in the same style.
-- **Not taken from the samples:** the match timer, rival, arena, limited tests, rate limiter and cache variants. They belong to later phases. The clock in the bar shows the second of the replay instead.
+- **Not taken from the samples:** the match timer, rival, arena, limited tests and cache variants. They belong to later phases. The rate limiter came with Level 7. The clock in the bar shows the second of the replay instead.
 - **On a phone the white bar opens the story, traffic or results** over the board. On a wide screen they are always beside it.
 - **Simulation has nine parts**, too many for one row on a phone, so there the tray folds away.
 - **Fonts** are Bungee and Rubik, as in the samples, served by the app itself. Their licence is next to them.

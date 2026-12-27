@@ -213,7 +213,7 @@ Each has a default that applies if you approve the plan as it is.
 2. **Score details.** `MVP.md` gives the 60/20/20 weights but not how points are earned. *Default: the rules in section 4.*
 3. **Solo limits.** `MVP.md` sets timers and test runs only for matches. *Default: no timer and unlimited test runs in Solo.*
 4. **Level 5 source.** The current link is a third-party summary mostly about splitting databases. *Default: use [Figma's own post](https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/), which covers adding read replicas and their limits.*
-5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.* See question 1 in section 15.
+5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.* See question 1 in section 16.
 6. **Design samples.** *Resolved: they are in `design/`, as a page and a PDF.*
 7. **Hosting.** *Default: choose after step 6. It must be free or very cheap, and must not sleep when idle. Anything paid is asked about first.* Chosen on 2026-12-27: Railway's 30-day trial, online since 2026-12-27. That address is the Phase 1 demo. The full launch is planned on Render, see checkpoint 7.
 
@@ -237,7 +237,7 @@ Each checkpoint runs, passes its tests and is reported before the next one start
 |---|---|---|
 | 1 | **Accounts and guest progress.** Sign up, in and out | A guest's stars, best scores and attempts are the same after signing up, reloading, and signing out and in. No attempt is moved, copied or claimed twice. Nobody sees another account's progress on the same browser. Playing without an account still works |
 | 2 | **Profile, XP and badges.** Name, XP, player level, Solo completion and three Solo badges. Private to its owner. Public profiles and recent plays wait until there are other players to show them to | XP comes from saved attempts, so guest progress counts right after signing up and nothing can be earned twice. The same or fewer stars add nothing, one more star adds exactly its XP. Each badge appears once. Practice and Simulation earn nothing. Nobody can see another profile, checked on the server. Amounts and rules live in `balance.json`, names in `names.ts` |
-| 3 | **Solo levels 6-10**, "Traffic spikes": queue and workers, rate limiter, durable buffering, controlling writes, fair queueing. Login from level 6 | The Phase 1 rules for every level: source read in full, at least 2 different designs at 85 or more, starting design under 50, nothing hidden is sent. New component behaviour has its own engine tests. The scores of levels 1-5 do not change |
+| 3 | **Solo levels 6-10**, "Traffic spikes": queue and workers, rate limiter, durable buffering, controlling writes, fair queueing. Login from level 6 and for Simulation | The Phase 1 rules for every level: source read in full, at least 2 different designs at 85 or more, starting design under 50, nothing hidden is sent. New component behaviour has its own engine tests. The scores of levels 1-5 do not change |
 | 4 | **Solo levels 11-15**, "Growing data": cache stampede, hot partitions, sharding, ID generation, live resharding | As checkpoint 3, and levels 1-10 do not change |
 | 5 | **Casual against bots.** Own problems, never Solo levels. Read, build for 5 minutes with 2 test runs, final test, result and review with the opponent compared. Hidden skill score | A bot is `search/` with a limited number of tries, so there is no second engine. The same seed gives the same bot. Stronger bots score higher on average, and a player who wins gets stronger ones. The server keeps the time and the test runs. A score within 2 points goes to the cheaper design, and the same cost is a draw. The share of bot matches is recorded |
 | 6 | **Daily Bug.** One broken design a day, about 60 seconds, one attempt, streak, shareable result. Needs login | Everyone gets the same puzzle on the same date. A second attempt is refused, also from two tabs at once. The streak is right across a missed day and midnight. The answer is never sent before the attempt. Each puzzle has a real source |
@@ -291,11 +291,33 @@ An account owns one guest, and that guest's attempts are its progress. Signing u
 
 **Verified on 2026-12-27:** 112 backend tests, the 5 new ones through a real server and PostgreSQL. In emulated phones at 320 and 390 px and on desktop: Level 5 as a guest for 82 points and 2 stars, sign up, and the profile shows 20 XP and First clear. After a better design for 91 points and 3 stars it shows 30 XP and Three stars as well, also after a reload. The same result again changes nothing, and a second person on the same browser starts at 0. Not yet tried on a real phone, and not online.
 
-## 15. Phase 2 questions
+## 15. Checkpoint 3: Solo levels 6 to 10
+
+**Chapter 2, "Traffic spikes".** Every level needs an account. All scores are from the final test, costs in brackets.
+
+| Level | Teaches | Source, read in full | Start | References |
+|---|---|---|---|---|
+| 6. Slow tasks, slow clicks | Slow work goes to a queue, and the workers decide how fast it gets done | [Slack](https://slack.engineering/scaling-slacks-job-queue/) | 0 ($130) | 95 ($280), 93 ($320) |
+| 7. One very loud customer | A limit per caller protects everyone else | [Stripe](https://stripe.com/blog/rate-limiters) | 1 ($200) | 90 ($215), 89 ($185) |
+| 8. The queue is full | A buffer on disk survives a burst, but workers still have to empty it in time | [Slack](https://slack.engineering/scaling-slacks-job-queue/) | 46 ($280) | 100 ($320), 94 ($360) |
+| 9. Famous shoes | Writes are let in at a pace the database can keep, and waiting is not losing | [Shopify, part 1](https://shopify.engineering/surviving-flashes-of-high-write-traffic-using-scriptable-load-balancers-part-i) | 26 ($200) | 98 ($190), 94 ($255) |
+| 10. I was here first | Letting people in by arrival changes who gets served, not how many | [Shopify, part 2](https://shopify.engineering/surviving-flashes-of-high-write-traffic-using-scriptable-load-balancers-part-ii) | 33 ($190) | 100 ($210), 91 ($285) |
+
+What each level leaves out of its source is in its JSON file, under `simplified`.
+
+**New in the engine, for every mode:** a limit per caller, lines with a time limit, rooms that let in a fixed number each second, and a count of people let in out of turn. A level switches them on with `callers`, `maxWaitSeconds` and `fairWithinSeconds`. Levels 1 to 5 and Simulation give exactly the results they gave before.
+
+**Access:** a level says `needsAccount`. The server refuses guests on every call for it, and on every call for Simulation, also when a replay is run again. The browser then shows a page with Sign in and Sign up, which lead back to the same level.
+
+**Verified on 2026-12-27:** 142 backend tests against PostgreSQL. In emulated phones at 320 and 390 px and on desktop at 1280 px: all five levels from the start design to both references with an account, Levels 1 to 5 as a guest with the same scores as before, the locks, signing out in the middle of a level and of a Simulation, guest progress after signing up, XP and badges. Not yet tried on a real phone, and not online.
+
+**Still open:** a design being built is lost when the session ends, because it is only kept in the page. Submitted results are safe.
+
+## 16. Phase 2 questions
 
 Each has a default that applies unless the owner says otherwise.
 
-1. **Simulation login.** `MVP.md` asks for it. *Default: add it in checkpoint 3, together with login for level 6 and up. Until then it stays open to guests.*
+1. **Simulation login.** `MVP.md` asks for it. *Resolved in checkpoint 3: it needs an account, like level 6 and up.*
 2. **Signing in to an existing account with guest progress in the browser.** *Default: the two stay apart, because on a shared computer the guest may be someone else. The guest progress is there again after signing out.*
 3. **Casual gives chests** in `MVP.md`, but chests are Phase 3. *Default: Casual gives nothing but badges until then.*
 4. **Which badges, and how much XP.** *Resolved on 2026-12-27: the rules in section 14.* Badges from other modes come with those modes.
