@@ -1,0 +1,121 @@
+{
+  "id": "ranked-3",
+  "number": 3,
+  "chapter": 1,
+  "needsAccount": true,
+  "title": "More players than planned",
+  "story": "Lanternfolk is a phone game about finding glowing creatures in real streets, and it came out this morning. Every player stands somewhere else and needs different pieces of the map, which the servers hand out as files. Hardly anything is asked for twice. The team planned for a quiet first day. From second 20 the whole town is playing, and the game freezes. The database still has room. Something in front of it does not.",
+  "goal": "Answer at least 95% of requests within 300 ms, on the first day.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 4303,
+  "flows": [
+    { "kind": "READ", "perSecond": 600, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 150, "from": 0, "to": 90 },
+    { "kind": "STATIC", "perSecond": 250, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 1100, "from": 20, "to": 90 },
+    { "kind": "WRITE", "perSecond": 150, "from": 20, "to": 90 },
+    { "kind": "STATIC", "perSecond": 450, "from": 20, "to": 90 }
+  ],
+  "hiddenFlows": [
+    { "kind": "READ", "perSecond": 250, "from": 40, "to": 48 }
+  ],
+  "popular": {},
+  "queriesPerRead": 1,
+  "queriesPerWrite": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "app-server", "from": 62, "to": 76, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 340,
+  "goodCost": 310,
+  "offered": ["cdn", "load-balancer", "app-server", "cache", "database", "object-storage"],
+  "limits": { "database": 1 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "app-server-3", "type": "app-server" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "load-balancer-1", "to": "app-server-3" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-2", "to": "database-1" },
+      { "from": "app-server-3", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Bringing Pokémon GO to life on Google Cloud, by Luke Stone, Google Cloud",
+    "url": "https://cloud.google.com/blog/products/containers-kubernetes/bringing-pokemon-go-to-life-on-google-cloud"
+  },
+  "lesson": "When everyone asks for something different, copies do not help, and the work itself needs more hands. More servers behind the load balancer share it, with enough to spare for a rush or for losing one. Handing the map files to object storage takes work off the servers too, so one server fewer is enough. It is cheaper, but losing a server then hurts more.",
+  "simplified": "Pokémon GO was planned for a certain number of players, or five times that at worst, and got fifty times as many. It ran in containers on a very large cluster, with over a dozen cloud services. Its team got extra capacity, moved to a version of the cluster that could take over a thousand more machines, and replaced its load balancer. The article does not name the servers as the one weak spot. Here the traffic does not even triple, a server is one machine you add by hand, and the load balancer is already good enough. The map files, the object storage and the lost server are our additions. The company, traffic, limits, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Files in object storage and one more server",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "app-server-4", "type": "app-server" },
+          { "id": "database-1", "type": "database" },
+          { "id": "object-storage-1", "type": "object-storage" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "load-balancer-1", "to": "app-server-4" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "object-storage-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-2", "to": "object-storage-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "app-server-3", "to": "object-storage-1" },
+          { "from": "app-server-4", "to": "database-1" },
+          { "from": "app-server-4", "to": "object-storage-1" }
+        ]
+      }
+    },
+    {
+      "name": "Two more servers",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "app-server-4", "type": "app-server" },
+          { "id": "app-server-5", "type": "app-server" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "load-balancer-1", "to": "app-server-4" },
+          { "from": "load-balancer-1", "to": "app-server-5" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "app-server-4", "to": "database-1" },
+          { "from": "app-server-5", "to": "database-1" }
+        ]
+      }
+    }
+  ]
+}

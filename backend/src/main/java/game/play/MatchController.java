@@ -1,5 +1,6 @@
 package game.play;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
@@ -215,13 +216,18 @@ class MatchController {
 		if (needed != null) {
 			throw new Refused("not_open", "Get a star at Solo Level " + needed.number() + " first. Then Ranked opens.");
 		}
-		List<Level> all = cases.of(mode);
-		Level level = all.get(matches.played(guest, mode) % all.size());
+		Level level = next(guest, mode);
 		long seed = ThreadLocalRandom.current().nextLong();
 		Integer rating = mode == Mode.RANKED ? matches.rating(guest) : null;
 		Rival rival = (rating == null ? Optional.<Rival>empty() : saved(guest, level, seed, rating))
 			.orElseGet(() -> bot(guest, level, seed, rating));
 		return matches.start(guest, mode, level.id(), seed, buildSeconds(rating), rating, rival);
+	}
+
+	/** The first case this player has not had yet, or else the one from longest ago. So none comes twice in a row. */
+	private Level next(UUID guest, Mode mode) {
+		List<String> played = matches.playedCases(guest, mode);
+		return cases.of(mode).stream().min(Comparator.comparingInt(level -> played.indexOf(level.id()))).orElseThrow();
 	}
 
 	/** What another player submitted for this case, tested again with the traffic of this match. */

@@ -536,7 +536,7 @@ Started on 2026-12-28, before the Phase 2 launch and the Phase 1 playtest, which
 Everything `MVP.md` lists for Phase 3, one checkpoint at a time. Each runs and passes its tests before the next.
 
 1. [x] **One Ranked match in Arena 1,** from start to end, with a rating. Section 23.
-2. [ ] More Ranked cases for Arena 1.
+2. [x] **Two more Ranked cases for Arena 1,** taking turns with the first. Section 24.
 3. [ ] Arenas 2 and 3, with their own cases, component picking from Arena 3, and leaving an arena only 50 points below its line.
 4. [ ] Chests, variants and boosters.
 5. [ ] Friends, challenge links and leaderboards, and the rating in the profile.
@@ -586,6 +586,48 @@ Phones were emulated. A copy of the saved local data kept every attempt, guest a
 
 **Still open:**
 - From 900 points a player still plays Arena 1, until Arena 2 exists.
-- There is one Ranked case, so whoever plays again knows its hidden part, and the rating says little yet.
-- Stronger bots are barely better on this case: 72.5 on average for the first one, 76.2 for the strongest.
+- Stronger bots are barely better on this case. Section 24 has the numbers for all three.
 - The 55% fairness check has not been done.
+
+## 24. Checkpoint 2: three cases in Arena 1
+
+Each case has one weak spot, and each a different one. All offer the same six parts and one database. Costs in brackets.
+
+| Case | Weak spot | Asks for | Source, read in full | Start | References |
+|---|---|---|---|---|---|
+| Everyone looks it up | The servers hand out the same files again and again | 95% within 250 ms, for $420 | Section 23 | 3 ($200) | 99 ($260), 97 ($260) |
+| Adding it all up again | The database answers the same question again and again | 95% within 250 ms, for $340 | [Stack Overflow, app caching](https://nickcraver.com/blog/2019/08/06/stack-overflow-how-we-do-app-caching/) | 4 ($240) | 95 ($300) with two caches and one server less, 92 ($250) with one cache and one server less |
+| More players than planned | Too few servers, and nothing is asked for twice | 95% within 300 ms, for $340 | [Google Cloud, Pokémon GO](https://cloud.google.com/blog/products/containers-kubernetes/bringing-pokemon-go-to-life-on-google-cloud) | 2 ($240) | 94 ($300) with object storage and one more server, 91 ($320) with two more servers |
+
+What each leaves out of its source is in its JSON file, under `simplified`. The references score at least 85 with each of 50 seeds.
+
+**No build wins them all.** `CasesTest` tries 84 builds, every mix of 1 to 7 servers, up to two caches, a CDN and object storage. None fits the budgets and meets the goal of all three cases. In the first draft one did, for $310. The tighter budgets and the heavier traffic of the third case ended that. The answers to the third case still meet the goal of the first, but for more money and a lower score than a CDN.
+
+**Taking turns.** A player gets a case they have not had yet, in the order of the files, and then the one from longest ago. So no case comes twice in a row, also for someone who played when there was only one. Casual uses the same rule. The case is saved with the match, so coming back keeps it. A saved design is only used for the case it was built for, and without one it is a bot.
+
+**Bots,** average score in the final test over 60 fixed seeds, with how many met the goal:
+
+| Player's rating, about | Under 700 | 700 to 899 | 900 to 1099 | 1100 to 1299 | From 1300 |
+|---|---|---|---|---|---|
+| Everyone looks it up | 61 (23) | 73 (30) | 74 (26) | 76 (27) | 76 (34) |
+| Adding it all up again | 55 (36) | 89 (59) | 91 (60) | 91 (60) | 91 (60) |
+| More players than planned | 36 (10) | 44 (12) | 53 (19) | 60 (26) | 91 (54) |
+
+Against the bot a new player meets, the untouched board wins none of the 60 matches on any case. The first reference wins 47, 46 and 52.
+
+**Labels.** On a narrow phone and on a phone on its side, the drawing on a part button is smaller, so the longest word fits. This also fixed the trays with five parts, in Levels 4 and 9 and in Casual.
+
+**Verified on 2026-12-28:** 274 backend tests against PostgreSQL and the production build. In a browser at 480x320 and 390x844:
+- One player got the three cases in turn and then the first again, and met the goal of each with a design built by hand.
+- A match left for the homepage, opened again and reloaded kept its case.
+- The first match, with nothing saved, was against a bot. A second player met saved designs on the first two cases, each from the same case, and the saved player's rating stayed the same.
+- The answer to a submit was cut off, the design was sent three more times and the page was reloaded. The rating changed once.
+- Neither the match nor a test run sent anything hidden before the final test.
+- All names fit on their buttons, in Ranked, Casual, Simulation and eight Solo levels. Also at 320x568 and 568x320.
+
+Phones were emulated.
+
+**Still open:**
+- **The gap between bots is only right on the third case.** On the second, one cache is an obvious fix that nearly every bot from 700 points finds, so from there the average only grows from 88.8 to 91.2. On the first it is as small as before. Bots only see what a player may know, so none of them prepares for a cache that restarts, and that is how a good player beats them there.
+- On the third case a new player's bot is weak, and meets the goal in 12 of 60 matches.
+- After three matches a player knows the hidden parts again. More cases are only new JSON files.

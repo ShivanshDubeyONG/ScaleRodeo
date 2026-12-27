@@ -2,6 +2,7 @@ package game.problem;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -11,6 +12,8 @@ import org.springframework.core.io.ClassPathResource;
 
 import game.engine.Balance;
 import game.engine.Components;
+import game.engine.Design;
+import game.engine.Design.Link;
 import game.engine.Design.Node;
 import game.engine.Engine;
 import game.engine.Result;
@@ -49,11 +52,67 @@ class CasesTest {
 
 	/** Arena 1 has these six parts, by section 7 of MVP.md. */
 	@Test
-	void theRankedCaseIsItsOwnAndUsesOnlyThePartsOfArenaOne() {
-		assertThat(ranked).extracting(Level::id).containsExactly("ranked-1");
-		assertThat(Stream.concat(levels.stream(), cases.stream())).extracting(Level::story).doesNotContain(ranked.getFirst().story());
-		assertThat(ranked.getFirst().offered()).containsExactlyInAnyOrder("app-server", "database", "load-balancer", "cache", "cdn",
-				"object-storage");
+	void theRankedCasesAreTheirOwnAndUseOnlyThePartsOfArenaOne() {
+		assertThat(ranked).extracting(Level::id).containsExactly("ranked-1", "ranked-2", "ranked-3");
+		assertThat(Stream.concat(levels.stream(), cases.stream())).extracting(Level::story)
+			.doesNotContainAnyElementsOf(ranked.stream().map(Level::story).toList());
+		assertThat(ranked).allSatisfy(level -> {
+			assertThat(level.offered()).containsExactlyInAnyOrder("app-server", "database", "load-balancer", "cache", "cdn", "object-storage");
+			assertThat(level.source().url()).startsWith("https://");
+			assertThat(level.simplified()).isNotBlank();
+		});
+		assertThat(ranked).extracting(level -> level.source().url()).doesNotHaveDuplicates();
+	}
+
+	/** Otherwise whoever learned one answer could build it every time, without reading the case. */
+	@Test
+	void noBuildThatFitsTheBudgetsMeetsTheGoalOfEveryRankedCase() {
+		int tried = 0;
+		for (int servers = 1; servers <= 7; servers++) {
+			for (int caches = 0; caches <= 2; caches++) {
+				for (boolean cdn : new boolean[] { false, true }) {
+					for (boolean files : new boolean[] { false, true }) {
+						Design design = build(servers, caches, cdn, files);
+						assertThat(ranked).as("%d servers, %d caches, CDN %s, files %s", servers, caches, cdn, files).anyMatch(level -> {
+							Result result = engine.run(design, level.complete(), level.seed());
+							return result.overall().cost() > level.budget() || !result.overall().goalMet();
+						});
+						tried++;
+					}
+				}
+			}
+		}
+		assertThat(tried).isEqualTo(84);
+	}
+
+	/** Everything connected the way it helps most. */
+	private static Design build(int servers, int caches, boolean cdn, boolean files) {
+		List<Node> nodes = new ArrayList<>(List.of(new Node("load-balancer-1", "load-balancer"), new Node("database-1", "database")));
+		List<Link> links = new ArrayList<>();
+		links.add(new Link("users", cdn ? "cdn-1" : "load-balancer-1"));
+		if (cdn) {
+			nodes.add(new Node("cdn-1", "cdn"));
+			links.add(new Link("cdn-1", "load-balancer-1"));
+		}
+		if (files) {
+			nodes.add(new Node("object-storage-1", "object-storage"));
+		}
+		for (int cache = 1; cache <= caches; cache++) {
+			nodes.add(new Node("cache-" + cache, "cache"));
+		}
+		for (int server = 1; server <= servers; server++) {
+			String id = "app-server-" + server;
+			nodes.add(new Node(id, "app-server"));
+			links.add(new Link("load-balancer-1", id));
+			links.add(new Link(id, "database-1"));
+			if (files) {
+				links.add(new Link(id, "object-storage-1"));
+			}
+			for (int cache = 1; cache <= caches; cache++) {
+				links.add(new Link(id, "cache-" + cache));
+			}
+		}
+		return new Design(nodes, links);
 	}
 
 	@Test
@@ -85,7 +144,8 @@ class CasesTest {
 		assertThat(all().stream()
 			.map(level -> Stream.concat(Stream.of(level.startingDesign()), level.referenceDesigns().stream().map(Level.Reference::design))
 				.map(design -> engine.run(design, level.complete(), level.seed()).score().total())
-				.toList())).containsExactly(List.of(0, 90, 87), List.of(7, 96, 93), List.of(3, 99, 97));
+				.toList())).containsExactly(List.of(0, 90, 87), List.of(7, 96, 93), List.of(3, 99, 97),
+						List.of(4, 95, 92), List.of(2, 94, 91));
 	}
 
 	@Test

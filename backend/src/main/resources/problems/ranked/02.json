@@ -1,0 +1,107 @@
+{
+  "id": "ranked-2",
+  "number": 2,
+  "chapter": 1,
+  "needsAccount": true,
+  "title": "Adding it all up again",
+  "story": "Boundary Book keeps the scores of every school cricket league. A league table is not saved anywhere. For every visitor the servers work it out again from all the matches, which takes three database queries. Nine in ten people want the same few tables. From second 20 the evening matches end, everyone checks where their team stands, and pages hang. Something here is asked the same question far too often.",
+  "goal": "Answer at least 95% of requests within 250 ms, all evening.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 4202,
+  "flows": [
+    { "kind": "READ", "perSecond": 500, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 80, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 525, "from": 20, "to": 90 }
+  ],
+  "hiddenFlows": [
+    { "kind": "READ", "perSecond": 250, "from": 40, "to": 48 }
+  ],
+  "popular": { "READ": {"share": 0.9, "items": 1500} },
+  "queriesPerRead": 3,
+  "queriesPerWrite": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "cache", "from": 62, "to": 67, "slowBy": 1 }
+  ],
+  "delayLimitMs": 250,
+  "target": 0.95,
+  "budget": 340,
+  "goodCost": 285,
+  "offered": ["cdn", "load-balancer", "app-server", "cache", "database", "object-storage"],
+  "limits": { "database": 1 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "app-server-3", "type": "app-server" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "load-balancer-1", "to": "app-server-3" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-2", "to": "database-1" },
+      { "from": "app-server-3", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Stack Overflow: How We Do App Caching, 2019 Edition, by Nick Craver",
+    "url": "https://nickcraver.com/blog/2019/08/06/stack-overflow-how-we-do-app-caching/"
+  },
+  "lesson": "When nearly everyone wants the same answer, work it out once and keep it. A cache holds the popular tables, so the database only has to answer the rest. More servers would not have helped, because they all ask the same database. There was even one too many. A cache that restarts is empty, and for a moment everything lands on the database again. With a second cache only half of it does, and the server you can spare pays for most of it.",
+  "simplified": "Stack Overflow keeps answers in the memory of each web server and in a shared cache behind them. It may show a slightly old answer while it fetches a new one, and only one request at a time fetches what is missing. Its shared cache is far from its limits, with a copy standing by on a second server. Here there is only the shared cache, its answers are never old, everyone who misses asks the database, and two caches share the work. The article also tells how the shared cache once crashed and the sites went down until they ran on an empty one. Here that is a restart of 5 seconds. It warns that a cache does more harm than good when few people ask for the same thing. The evening rush is our addition. The company, traffic, limits, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Two caches and one server less",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "cache-2", "type": "cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "cache-2" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "cache-2" },
+          { "from": "app-server-2", "to": "database-1" }
+        ]
+      }
+    },
+    {
+      "name": "One cache and one server less, lowest cost",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "database-1" }
+        ]
+      }
+    }
+  ]
+}

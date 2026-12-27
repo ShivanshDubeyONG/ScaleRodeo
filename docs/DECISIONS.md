@@ -153,6 +153,9 @@
 - **A saved opponent is within 100 points, and never met twice,** because after one match the player has seen that design.
 - **A loss costs three quarters of what Elo says.** `MVP.md` only says that it costs less than a win gives. The other numbers are first values too, until the fairness check.
 - **Bots follow the Casual table.** At 800 points a bot is as strong as the first Casual bot.
+- **The case from longest ago comes next,** and not the number of matches played, because that gave the same case again whenever cases were added.
+- **The two new cases have a tighter budget, $340,** so a player has to find the weak spot and cannot pay for every fix at once.
+- **"Adding it all up again" has enough visible traffic for two servers.** With less, the strongest bot saved money on a server, failed the hidden rush and was worse than the weakest. It also starts with one server too many, so a stronger bot has something to improve.
 
 ## Release
 

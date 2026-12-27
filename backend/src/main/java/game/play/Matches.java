@@ -211,6 +211,14 @@ class Matches {
 			.single();
 	}
 
+	/** The cases this player has had in this mode, the one from longest ago first. */
+	List<String> playedCases(UUID guest, Mode mode) {
+		return db.sql("select case_id from casual_match where guest_id = ? and mode = ? group by case_id order by max(build_at)")
+			.params(guest, mode.name())
+			.query(String.class)
+			.list();
+	}
+
 	int casualWins(UUID guest) {
 		return db.sql("select count(*) from casual_match where guest_id = ? and mode = 'CASUAL' and outcome = 'WIN'")
 			.param(guest)

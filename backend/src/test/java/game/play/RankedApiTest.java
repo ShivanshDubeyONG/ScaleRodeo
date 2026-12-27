@@ -207,6 +207,63 @@ class RankedApiTest {
 		}
 	}
 
+	/** Starts a match, lets its time run out and says which case it was. */
+	private String nextCase(UUID as) throws Exception {
+		String id = startBuilding(as);
+		runOutOfTime();
+		assertThat(ok(look("/ranked", as)).get("open").isNull()).isTrue();
+		return levelOf(id).id();
+	}
+
+	@Test
+	void theThreeCasesTakeTurns() throws Exception {
+		List<String> had = new ArrayList<>();
+		for (int i = 0; i < 7; i++) {
+			had.add(nextCase(player));
+		}
+		assertThat(had).containsExactly("ranked-1", "ranked-2", "ranked-3", "ranked-1", "ranked-2", "ranked-3", "ranked-1");
+	}
+
+	@Test
+	void whoeverPlayedWhenThereWasOneCaseGetsANewOne() throws Exception {
+		for (int i = 0; i < 3; i++) {
+			nextCase(player);
+		}
+		db.sql("update casual_match set case_id = 'ranked-1'").update();
+		assertThat(List.of(nextCase(player), nextCase(player), nextCase(player), nextCase(player))).containsExactly("ranked-2", "ranked-3", "ranked-1", "ranked-2");
+	}
+
+	@Test
+	void comingBackKeepsTheCase() throws Exception {
+		nextCase(player);
+		String id = startBuilding(player);
+		for (int i = 0; i < 3; i++) {
+			assertThat(ok(send("/ranked", "{}", player)).get("match").asString()).isEqualTo(id);
+			assertThat(ok(look("/ranked", player)).at("/open/match").asString()).isEqualTo(id);
+			assertThat(ok(look("/ranked/" + id, player)).at("/problem/title").asString()).isEqualTo(cases.of(Mode.RANKED).get(1).title());
+		}
+	}
+
+	@Test
+	void aSavedDesignIsFromTheSameCase() throws Exception {
+		UUID other = account("other", true);
+		ok(send("/ranked/" + startBuilding(other) + "/submit", reference(), other));
+		nextCase(player);
+		String second = startBuilding(player);
+		assertThat(db.sql("select bot_tries from casual_match where id = ?::uuid").param(second).query(Integer.class).optional())
+			.as("nobody has played the second case, so it is a bot").isPresent();
+		runOutOfTime();
+
+		String theirs = startBuilding(other);
+		String design = json.writeValueAsString(best(cases.of(Mode.RANKED).get(1)));
+		ok(send("/ranked/" + theirs + "/submit", design, other));
+		UUID third = account("third", true);
+		assertThat(nextCase(third)).isEqualTo("ranked-1");
+		String met = startBuilding(third);
+		assertThat(levelOf(met).id()).isEqualTo("ranked-2");
+		assertThat(db.sql("select saved_from::text from casual_match where id = ?::uuid").param(met).query(String.class).single()).isEqualTo(theirs);
+	}
+
 	@Test
 	void aWinALossAndADrawMoveTheRating() throws Exception {
 		moved(play(-10), "WIN", 800, 832);
@@ -284,6 +341,8 @@ class RankedApiTest {
 		assertThat(result.get("outcome").asString()).isEqualTo("LOSS");
 		assertThat(matches.rating(other)).as("only the active player's rating changes").isEqualTo(theirRating);
 
+		nextCase(player);
+		nextCase(player);
 		String again = startBuilding(player);
 		assertThat(levelOf(again)).isEqualTo(level());
 		assertThat(ok(look("/ranked/" + again, player)).at("/opponent/name").asString()).as("not the same one again").isNotEqualTo("other");
