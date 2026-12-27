@@ -54,7 +54,7 @@ class LevelApiTest {
 
 	@BeforeEach
 	void clean() {
-		db.sql("truncate attempt, guest").update();
+		db.sql("truncate attempt, account, guest").update();
 		level = levels.find("solo-2").orElseThrow();
 		starting = json.writeValueAsString(level.startingDesign());
 		better = json.writeValueAsString(level.referenceDesigns().getLast().design());

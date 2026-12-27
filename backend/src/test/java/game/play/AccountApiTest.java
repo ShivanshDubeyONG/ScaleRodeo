@@ -1,0 +1,412 @@
+package game.play;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.CookieManager;
+import java.net.CookiePolicy;
+import java.net.HttpCookie;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+import game.problem.Level;
+import game.problem.Levels;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Accounts through a real server and real PostgreSQL. Each browser keeps its own cookies, as a real one does. */
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+class AccountApiTest {
+
+	private static final String PASSWORD = "correct horse";
+
+	@Value("${local.server.port}")
+	private int port;
+
+	@Autowired
+	private JdbcClient db;
+
+	@Autowired
+	private JsonMapper json;
+
+	@Autowired
+	private Levels levels;
+
+	private Level level;
+
+	private Object starting;
+
+	private Object better;
+
+	@BeforeEach
+	void clean() {
+		db.sql("truncate attempt, account, guest").update();
+		level = levels.find("solo-2").orElseThrow();
+		starting = level.startingDesign();
+		better = level.referenceDesigns().getLast().design();
+	}
+
+	private class Browser {
+
+		private final CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
+
+		private final HttpClient client = HttpClient.newBuilder().cookieHandler(cookies).build();
+
+		CompletableFuture<HttpResponse<String>> begin(String path, Object body) {
+			HttpRequest.Builder request = HttpRequest.newBuilder(address(path));
+			if (body != null) {
+				request.header("Content-Type", "application/json").POST(BodyPublishers.ofString(json.writeValueAsString(body)));
+			}
+			return client.sendAsync(request.build(), BodyHandlers.ofString());
+		}
+
+		HttpResponse<String> send(String path, Object body) {
+			return begin(path, body).join();
+		}
+
+		JsonNode ok(String path, Object body) {
+			HttpResponse<String> response = send(path, body);
+			assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+			return json.readTree(response.body());
+		}
+
+		void refused(String path, Object body, int status, String code) {
+			HttpResponse<String> response = send(path, body);
+			assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
+			assertThat(json.readTree(response.body()).at("/issues/0/code").asString()).isEqualTo(code);
+		}
+
+		void submit(Object design) {
+			ok("/api/levels/solo-2/submit", design);
+		}
+
+		void signUp(String name) {
+			assertThat(ok("/api/account/sign-up", credentials(name, PASSWORD)).get("name").asString()).isEqualTo(name);
+		}
+
+		void signIn(String name) {
+			ok("/api/account/sign-in", credentials(name, PASSWORD));
+		}
+
+		void signOut() {
+			ok("/api/account/sign-out", Map.of());
+		}
+
+		/** The name of whoever is signed in, or null. */
+		String name() {
+			JsonNode name = ok("/api/account", null).get("name");
+			return name.isNull() ? null : name.asString();
+		}
+
+		/** Best score and stars at Level 2, from both places that show them. */
+		String progress() {
+			JsonNode listed = ok("/api/levels", null).get(1);
+			JsonNode shown = ok("/api/levels/solo-2", null);
+			assertThat(shown.get("bestScore")).isEqualTo(listed.get("bestScore"));
+			assertThat(shown.get("bestStars")).isEqualTo(listed.get("bestStars"));
+			return listed.get("bestScore").isNull() ? "none" : listed.get("bestScore").asInt() + "/" + listed.get("bestStars").asInt();
+		}
+
+		Optional<String> cookie(String name) {
+			return cookies.getCookieStore().getCookies().stream().filter(c -> c.getName().equals(name)).map(HttpCookie::getValue).findFirst();
+		}
+
+		void setCookie(String name, String value) {
+			HttpCookie cookie = new HttpCookie(name, value);
+			cookie.setPath("/");
+			cookie.setDomain("localhost.local"); // what the cookie store calls localhost, so the server's own cookie replaces this one
+			cookie.setVersion(0);
+			cookies.getCookieStore().add(address("/"), cookie);
+		}
+	}
+
+	private URI address(String path) {
+		return URI.create("http://localhost:" + port + path);
+	}
+
+	private static Map<String, String> credentials(String name, String password) {
+		return Map.of("name", name, "password", password);
+	}
+
+	private int count(String table) {
+		return db.sql("select count(*) from " + table).query(Integer.class).single();
+	}
+
+	/** Every attempt with its owner, so a move, a copy or a change would show. */
+	private List<Map<String, Object>> attempts() {
+		return db.sql("select id, guest_id, level_id, design::text, score, stars, created_at from attempt order by id").query().listOfRows();
+	}
+
+	@Test
+	void aGuestKeepsTheirProgressThroughSignUpSignOutAndSignIn() {
+		Browser browser = new Browser();
+		browser.submit(starting);
+		browser.submit(better);
+		browser.submit(starting);
+		String progress = browser.progress();
+		assertThat(progress).endsWith("/3");
+		List<Map<String, Object>> before = attempts();
+
+		browser.signUp("Asha_1");
+		assertThat(browser.name()).isEqualTo("Asha_1");
+		assertThat(browser.progress()).isEqualTo(progress);
+		assertThat(browser.cookie("guest")).isEmpty();
+
+		browser.signOut();
+		assertThat(browser.name()).isNull();
+		assertThat(browser.progress()).isEqualTo("none");
+
+		browser.signIn("asha_1"); // capitals do not matter
+		assertThat(browser.name()).isEqualTo("Asha_1");
+		assertThat(browser.progress()).isEqualTo(progress);
+		assertThat(attempts()).hasSize(3).isEqualTo(before);
+		assertThat(count("guest")).isEqualTo(1);
+
+		Browser phone = new Browser();
+		phone.signIn("Asha_1");
+		assertThat(phone.progress()).isEqualTo(progress);
+	}
+
+	@Test
+	void anAttemptMadeWhileSignedInBelongsToTheAccount() {
+		Browser browser = new Browser();
+		browser.submit(starting);
+		String before = browser.progress();
+		browser.signUp("asha");
+		browser.submit(better);
+		String after = browser.progress();
+		assertThat(after).isNotEqualTo(before).endsWith("/3");
+		assertThat(browser.cookie("guest")).isEmpty();
+		browser.signOut();
+		browser.signIn("asha");
+		assertThat(browser.progress()).isEqualTo(after);
+		assertThat(count("attempt")).isEqualTo(2);
+		assertThat(count("guest")).isEqualTo(1);
+	}
+
+	@Test
+	void signingUpBeforePlayingStartsEmpty() {
+		Browser browser = new Browser();
+		browser.signUp("asha");
+		assertThat(browser.progress()).isEqualTo("none");
+		browser.submit(better);
+		assertThat(browser.progress()).endsWith("/3");
+		browser.signOut();
+		browser.signIn("asha");
+		assertThat(browser.progress()).endsWith("/3");
+	}
+
+	@Test
+	void aFailedSignUpChangesNothingAndCanBeTriedAgain() {
+		Browser other = new Browser();
+		other.signUp("Taken");
+		int guests = count("guest");
+		new Browser().refused("/api/account/sign-up", credentials("tAKEN", PASSWORD), 409, "name_taken");
+		assertThat(count("guest")).as("no guest left over").isEqualTo(guests);
+
+		Browser browser = new Browser();
+		browser.submit(better);
+		String progress = browser.progress();
+		browser.refused("/api/account/sign-up", credentials("taken", PASSWORD), 409, "name_taken");
+		for (String name : new String[] { "", "ab", "a".repeat(21), "has space", "<b>hi</b>", "naïve" }) {
+			browser.refused("/api/account/sign-up", credentials(name, PASSWORD), 422, "bad_name");
+		}
+		browser.refused("/api/account/sign-up", credentials("asha", "1234567"), 422, "bad_password");
+		browser.refused("/api/account/sign-up", credentials("asha", "é".repeat(37)), 422, "bad_password");
+		browser.refused("/api/account/sign-up", Map.of("name", "asha"), 422, "bad_password");
+		browser.refused("/api/account/sign-up", Map.of("name", "asha", "password", PASSWORD, "guestId", "x"), 400, "malformed");
+		assertThat(browser.name()).isNull();
+		assertThat(browser.progress()).isEqualTo(progress);
+		assertThat(count("account")).isEqualTo(1);
+
+		browser.signUp("asha");
+		assertThat(browser.progress()).isEqualTo(progress);
+	}
+
+	@Test
+	void repeatingASignUpClaimsNothingTwice() {
+		Browser browser = new Browser();
+		browser.submit(better);
+		String progress = browser.progress();
+		String guest = browser.cookie("guest").orElseThrow();
+		browser.signUp("asha");
+		browser.refused("/api/account/sign-up", credentials("asha", PASSWORD), 409, "signed_in");
+		browser.refused("/api/account/sign-up", credentials("asha2", PASSWORD), 409, "signed_in");
+
+		// The first answer never arrived, so this browser still has only the old guest cookie.
+		Browser retry = new Browser();
+		retry.setCookie("guest", guest);
+		retry.refused("/api/account/sign-up", credentials("asha", PASSWORD), 409, "name_taken");
+		retry.signIn("asha");
+		assertThat(retry.progress()).isEqualTo(progress);
+
+		Browser thief = new Browser();
+		thief.setCookie("guest", guest);
+		thief.signUp("someone_else");
+		assertThat(thief.progress()).isEqualTo("none");
+		assertThat(count("attempt")).isEqualTo(1);
+		assertThat(browser.progress()).isEqualTo(progress);
+	}
+
+	@Test
+	void onlyOneOfManySignUpsAtOnceGetsTheProgress() {
+		for (int round = 0; round < 3; round++) {
+			clean();
+			Browser browser = new Browser();
+			browser.submit(better);
+			String progress = browser.progress();
+			String guest = browser.cookie("guest").orElseThrow();
+			List<Browser> tabs = new ArrayList<>();
+			List<CompletableFuture<HttpResponse<String>>> answers = new ArrayList<>();
+			for (int i = 0; i < 6; i++) {
+				Browser tab = new Browser();
+				tab.setCookie("guest", guest);
+				tabs.add(tab);
+			}
+			for (int i = 0; i < 6; i++) {
+				answers.add(tabs.get(i).begin("/api/account/sign-up", credentials("tab_" + i, PASSWORD)));
+			}
+			int owners = 0;
+			for (int i = 0; i < 6; i++) {
+				int status = answers.get(i).join().statusCode();
+				// Late ones see that the guest is gone and start empty. Simultaneous ones are refused.
+				assertThat(status).isIn(200, 409);
+				if (status == 200 && tabs.get(i).progress().equals(progress)) {
+					owners++;
+				}
+			}
+			assertThat(owners).isEqualTo(1);
+			assertThat(count("attempt")).isEqualTo(1);
+		}
+	}
+
+	@Test
+	void theDatabaseLetsAGuestBeClaimedOnlyOnce(@Autowired Accounts accounts, @Autowired Attempts store) {
+		Optional<UUID> guest = Optional.of(store.newGuest());
+		List<CompletableFuture<Boolean>> claims = new ArrayList<>();
+		for (int i = 0; i < 8; i++) {
+			String name = "claim_" + i;
+			claims.add(CompletableFuture.supplyAsync(() -> {
+				try {
+					accounts.create(name, "hash", guest);
+					return true;
+				}
+				catch (Accounts.AlreadyClaimed lost) {
+					return false;
+				}
+			}));
+		}
+		assertThat(claims.stream().filter(CompletableFuture::join).count()).isEqualTo(1);
+		assertThat(count("account")).isEqualTo(1);
+		assertThat(count("guest")).isEqualTo(1);
+	}
+
+	@Test
+	void twoPeopleOnOneBrowserNeverSeeEachOthersProgress() {
+		Browser browser = new Browser();
+		browser.submit(better);
+		String first = browser.progress();
+		String firstGuest = browser.cookie("guest").orElseThrow();
+		browser.signUp("first");
+		String firstSession = browser.cookie("session").orElseThrow();
+		browser.signOut();
+
+		// Neither the old session nor the old guest cookie opens the account again.
+		Browser old = new Browser();
+		old.setCookie("session", firstSession);
+		old.setCookie("guest", firstGuest);
+		assertThat(old.name()).isNull();
+		assertThat(old.progress()).isEqualTo("none");
+		old.submit(starting);
+		assertThat(old.cookie("guest").orElseThrow()).isNotEqualTo(firstGuest);
+		assertThat(db.sql("select count(*) from attempt where guest_id = ?::uuid").param(firstGuest).query(Integer.class).single()).isEqualTo(1);
+
+		browser.submit(starting);
+		String second = browser.progress();
+		assertThat(second).isNotEqualTo(first);
+		browser.signUp("second");
+		assertThat(browser.progress()).isEqualTo(second);
+
+		// Switching without signing out first gives a new session too.
+		String secondSession = browser.cookie("session").orElseThrow();
+		browser.signIn("first");
+		assertThat(browser.cookie("session").orElseThrow()).isNotEqualTo(secondSession);
+		assertThat(browser.progress()).isEqualTo(first);
+		browser.signOut();
+		assertThat(browser.progress()).isEqualTo("none");
+		browser.signIn("second");
+		assertThat(browser.progress()).isEqualTo(second);
+	}
+
+	@Test
+	void signingInLeavesGuestProgressWithTheGuest() {
+		Browser browser = new Browser();
+		browser.signUp("asha");
+		browser.signOut();
+		browser.submit(better);
+		String guest = browser.progress();
+		browser.signIn("asha");
+		assertThat(browser.progress()).isEqualTo("none");
+		browser.signOut();
+		assertThat(browser.progress()).isEqualTo(guest);
+	}
+
+	@Test
+	void aWrongNameAndAWrongPasswordGetTheSameAnswer() {
+		Browser browser = new Browser();
+		browser.signUp("asha");
+		browser.signOut();
+		HttpResponse<String> wrongPassword = browser.send("/api/account/sign-in", credentials("asha", "not the one"));
+		HttpResponse<String> wrongName = browser.send("/api/account/sign-in", credentials("nobody", PASSWORD));
+		assertThat(wrongPassword.statusCode()).isEqualTo(401);
+		assertThat(wrongName.statusCode()).isEqualTo(401);
+		assertThat(wrongPassword.body()).isEqualTo(wrongName.body());
+		browser.refused("/api/account/sign-in", Map.of(), 401, "wrong_password");
+		assertThat(browser.name()).isNull();
+	}
+
+	@Test
+	void passwordsAreHashedAndNeverSentBack() {
+		Browser browser = new Browser();
+		HttpResponse<String> answer = browser.send("/api/account/sign-up", credentials("asha", PASSWORD));
+		assertThat(json.readTree(answer.body()).propertyNames()).containsExactly("name");
+		assertThat(db.sql("select password from account").query(String.class).single()).startsWith("{bcrypt}").doesNotContain(PASSWORD);
+	}
+
+	@Test
+	void guestsGetNoSessionAndAFormOnAnotherSiteCannotPost() throws Exception {
+		Browser guest = new Browser();
+		guest.submit(starting);
+		assertThat(guest.name()).isNull();
+		assertThat(guest.cookie("session")).isEmpty();
+		assertThat(guest.cookie("JSESSIONID")).isEmpty();
+
+		for (String path : List.of("/api/account/sign-up", "/api/account/sign-in", "/api/account/sign-out", "/api/levels/solo-2/submit")) {
+			for (String type : List.of("text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x")) {
+				HttpRequest request = HttpRequest.newBuilder(address(path))
+					.header("Content-Type", type)
+					.POST(BodyPublishers.ofString(json.writeValueAsString(credentials("asha", PASSWORD))))
+					.build();
+				assertThat(guest.client.send(request, BodyHandlers.ofString()).statusCode()).as(path + " " + type).isEqualTo(415);
+			}
+		}
+		assertThat(count("account")).isZero();
+	}
+}

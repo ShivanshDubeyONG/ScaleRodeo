@@ -14,3 +14,13 @@ create table if not exists attempt (
 );
 
 create index if not exists attempt_guest_level on attempt (guest_id, level_id);
+
+-- An account owns one guest, so signing up moves no attempts. The primary key lets only one account claim a guest.
+create table if not exists account (
+    guest_id uuid primary key references guest (id),
+    name text not null,
+    password text not null,
+    created_at timestamptz not null default now()
+);
+
+create unique index if not exists account_name on account (lower(name));

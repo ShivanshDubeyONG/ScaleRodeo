@@ -6,14 +6,20 @@ import java.util.UUID;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.WebUtils;
 
+import game.play.Accounts.Account;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-/** A guest is a random id in a cookie that scripts cannot read. It holds no personal data. */
+/**
+ * Whose progress a request is about: the guest owned by the account that is signed in, or else the guest in the cookie.
+ * A guest is a random id in a cookie that scripts cannot read. It holds no personal data.
+ */
 @Component
 class Guests {
 
@@ -25,14 +31,23 @@ class Guests {
 		this.attempts = attempts;
 	}
 
-	/** The guest behind this request, if the cookie is one we issued. */
+	static Optional<Account> signedIn() {
+		Authentication player = SecurityContextHolder.getContext().getAuthentication();
+		return player != null && player.getPrincipal() instanceof Account account ? Optional.of(account) : Optional.empty();
+	}
+
+	/** A cookie counts only if we issued it and no account owns that guest, so an old one never opens an account. */
 	Optional<UUID> find(HttpServletRequest request) {
+		Optional<Account> account = signedIn();
+		if (account.isPresent()) {
+			return account.map(Account::guestId);
+		}
 		Cookie cookie = WebUtils.getCookie(request, COOKIE);
 		if (cookie == null) {
 			return Optional.empty();
 		}
 		try {
-			return Optional.of(UUID.fromString(cookie.getValue())).filter(attempts::guestExists);
+			return Optional.of(UUID.fromString(cookie.getValue())).filter(attempts::guestIsFree);
 		}
 		catch (IllegalArgumentException notAnId) {
 			return Optional.empty();
@@ -43,15 +58,23 @@ class Guests {
 	UUID findOrCreate(HttpServletRequest request, HttpServletResponse response) {
 		return find(request).orElseGet(() -> {
 			UUID guest = attempts.newGuest();
-			ResponseCookie cookie = ResponseCookie.from(COOKIE, guest.toString())
-				.httpOnly(true)
-				.secure(request.isSecure())
-				.sameSite("Lax")
-				.path("/")
-				.maxAge(Duration.ofDays(365))
-				.build();
-			response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+			setCookie(guest.toString(), Duration.ofDays(365), request, response);
 			return guest;
 		});
+	}
+
+	void forget(HttpServletRequest request, HttpServletResponse response) {
+		setCookie("", Duration.ZERO, request, response);
+	}
+
+	private static void setCookie(String value, Duration age, HttpServletRequest request, HttpServletResponse response) {
+		ResponseCookie cookie = ResponseCookie.from(COOKIE, value)
+			.httpOnly(true)
+			.secure(request.isSecure())
+			.sameSite("Lax")
+			.path("/")
+			.maxAge(age)
+			.build();
+		response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
 	}
 }

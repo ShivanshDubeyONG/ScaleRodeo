@@ -27,8 +27,13 @@ class Attempts {
 		this.json = json;
 	}
 
-	boolean guestExists(UUID guest) {
-		return db.sql("select count(*) from guest where id = ?").param(guest).query(Integer.class).single() > 0;
+	/** Whether this guest exists and no account owns it. */
+	boolean guestIsFree(UUID guest) {
+		return db
+			.sql("select count(*) from guest where id = ? and not exists (select 1 from account where guest_id = guest.id)")
+			.param(guest)
+			.query(Integer.class)
+			.single() > 0;
 	}
 
 	UUID newGuest() {
