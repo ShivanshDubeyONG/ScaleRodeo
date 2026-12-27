@@ -377,6 +377,7 @@ i.failed { background: var(--failed); }
 }
 @media (max-height: 700px) {
   .hud { padding-block: 9px 8px; row-gap: 7px; }
+  .back { padding-block: 11px 7px; margin-block: -11px -7px; }
   .panel { padding-top: 8px; padding-bottom: calc(11px + env(safe-area-inset-bottom)); gap: 7px; }
   .tray:not(.folds):not(.n5) button { height: 76px; font-size: 12px; line-height: 1; }
   .tray:not(.folds):not(.n5) svg { width: 32px; height: 32px; }
@@ -388,7 +389,7 @@ i.failed { background: var(--failed); }
 /* A phone on its side: the panel goes next to the board. */
 @media (max-height: 500px) and (max-width: 959px) and (orientation: landscape) {
   .frame { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 312px; }
-  .hud { grid-column: 1 / -1; gap: 5px 6px; padding: 5px 10px; }
+  .hud { grid-column: 1 / -1; gap: 7px 6px; padding: 5px 10px; }
   .hud h1 { font-size: clamp(20px, 3.5vw, 28px); }
   .frame > .panel { grid-column: 2; border-top: 0; border-left: 4px solid var(--ink); align-content: start; overflow-y: auto; }
   .frame.open > .side { grid-column: 1 / -1; grid-row: 2; }
