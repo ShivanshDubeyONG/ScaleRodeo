@@ -1,0 +1,118 @@
+{
+  "id": "casual-1",
+  "number": 1,
+  "chapter": 1,
+  "needsAccount": false,
+  "title": "Everyone is back",
+  "story": "Nookline is a chat app for teams. Before anyone can type, it has to load their teammates and channels, and seven in ten of those requests are for the same busy teams. From second 15 the working day starts and far more people open the app. When loading is slow, they try again, which makes it worse.",
+  "goal": "Answer at least 95% of requests within 200 ms.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 3101,
+  "flows": [
+    { "kind": "READ", "perSecond": 600, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 80, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 450, "from": 15, "to": 90 }
+  ],
+  "hiddenFlows": [
+    { "kind": "READ", "perSecond": 300, "from": 34, "to": 44 }
+  ],
+  "popular": { "READ": { "share": 0.7, "items": 3000 } },
+  "queriesPerRead": 6,
+  "queriesPerWrite": 2,
+  "distanceMs": 0,
+  "maxLagSeconds": 2,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "app-server", "from": 54, "to": 68, "slowBy": 1 },
+    { "effect": "SLOW", "type": "database", "from": 74, "to": 84, "slowBy": 2 }
+  ],
+  "delayLimitMs": 200,
+  "target": 0.95,
+  "budget": 540,
+  "goodCost": 300,
+  "offered": ["load-balancer", "app-server", "cache", "database", "read-replica"],
+  "limits": { "database": 1 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "app-server-1", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Flannel: An Application-Level Edge Cache to Make Slack Scale, by Bing Wei, Slack",
+    "url": "https://slack.engineering/flannel-an-application-level-edge-cache-to-make-slack-scale/"
+  },
+  "lesson": "When many people load the same things at once, a cache can answer most of them, so the crowd never reaches the database. Copies of the database work too, for more money. Neither helps if the servers in front only just fit: lose one, and the others get its share.",
+  "simplified": "Slack's team built a cache of its own, Flannel, and placed it close to its users. It keeps a team's people and channels, gives the app a much smaller package to start with, and answers the rest when the app asks. When many people reconnect at once, they are served from it, and the main servers feel less of it. Here it is one ordinary cache behind the servers, opening the app is a read that takes 6 database queries, and nothing gets smaller. The replicas, the lost server and the slow database are our additions. The company, traffic, limits, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "A cache and a spare server",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "cache-1" },
+          { "from": "app-server-3", "to": "database-1" }
+        ]
+      }
+    },
+    {
+      "name": "Three replicas and no cache",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "database-1", "type": "database" },
+          { "id": "read-replica-1", "type": "read-replica" },
+          { "id": "read-replica-2", "type": "read-replica" },
+          { "id": "read-replica-3", "type": "read-replica" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "read-replica-1" },
+          { "from": "app-server-1", "to": "read-replica-2" },
+          { "from": "app-server-1", "to": "read-replica-3" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-2", "to": "read-replica-1" },
+          { "from": "app-server-2", "to": "read-replica-2" },
+          { "from": "app-server-2", "to": "read-replica-3" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "app-server-3", "to": "read-replica-1" },
+          { "from": "app-server-3", "to": "read-replica-2" },
+          { "from": "app-server-3", "to": "read-replica-3" },
+          { "from": "database-1", "to": "read-replica-1" },
+          { "from": "database-1", "to": "read-replica-2" },
+          { "from": "database-1", "to": "read-replica-3" }
+        ]
+      }
+    }
+  ]
+}

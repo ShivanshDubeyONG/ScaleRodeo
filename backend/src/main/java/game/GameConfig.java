@@ -10,6 +10,7 @@ import game.engine.Balance;
 import game.engine.Components;
 import game.engine.Engine;
 import game.problem.Sandbox;
+import game.search.Bot;
 import game.search.Reviewer;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -40,5 +41,10 @@ class GameConfig {
 	@Bean
 	Reviewer reviewer(Engine engine, Components components, Balance balance) {
 		return new Reviewer(engine, components, balance);
+	}
+
+	@Bean
+	Bot bot(Engine engine, Components components) {
+		return new Bot(engine, components);
 	}
 }

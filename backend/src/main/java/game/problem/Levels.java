@@ -19,14 +19,20 @@ import game.engine.Problem.Move;
 import game.engine.Role;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Loads every problem file at startup, and refuses to start with a broken one. */
+/** The Solo levels. Loads every problem file at startup, and refuses to start with a broken one. */
 @Component
 public class Levels {
 
-	private final List<Level> levels = new ArrayList<>();
+	private final List<Level> levels;
 
 	public Levels(JsonMapper json, Components components) throws IOException {
-		for (Resource file : new PathMatchingResourcePatternResolver().getResources("classpath:problems/solo/*.json")) {
+		levels = load("solo", json, components);
+	}
+
+	/** Every problem in one folder, by number. */
+	static List<Level> load(String folder, JsonMapper json, Components components) throws IOException {
+		List<Level> levels = new ArrayList<>();
+		for (Resource file : new PathMatchingResourcePatternResolver().getResources("classpath:problems/" + folder + "/*.json")) {
 			Level level = json.readValue(file.getContentAsByteArray(), Level.class);
 			List<String> problems = check(level, components);
 			if (!problems.isEmpty()) {
@@ -41,10 +47,11 @@ public class Levels {
 				throw new IllegalStateException("Two problem files share the id " + level.id());
 			}
 		});
+		return List.copyOf(levels);
 	}
 
 	public List<Level> all() {
-		return List.copyOf(levels);
+		return levels;
 	}
 
 	public Optional<Level> find(String id) {

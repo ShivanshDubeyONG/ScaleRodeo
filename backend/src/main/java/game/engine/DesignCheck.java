@@ -19,6 +19,14 @@ public final class DesignCheck {
 	private DesignCheck() {
 	}
 
+	/** Refuses a design that breaks any rule of this problem. */
+	public static void require(Design design, Problem problem, Components components) {
+		List<Issue> issues = all(design, problem, components);
+		if (!issues.isEmpty()) {
+			throw new InvalidDesignException(issues);
+		}
+	}
+
 	/** Everything a player's design must satisfy: the graph, the components on offer, the level's limits and the budget. */
 	public static List<Issue> all(Design design, Problem problem, Components components) {
 		List<Issue> issues = new ArrayList<>(graph(design, components));

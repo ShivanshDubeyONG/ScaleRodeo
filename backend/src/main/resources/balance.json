@@ -17,7 +17,28 @@
     "badges": [
       { "id": "first-clear", "stars": 1, "levels": [] },
       { "id": "three-stars", "stars": 3, "levels": [] },
-      { "id": "chapter-1", "stars": 1, "levels": [1, 2, 3, 4, 5] }
+      { "id": "chapter-1", "stars": 1, "levels": [1, 2, 3, 4, 5] },
+      { "id": "first-casual-win", "stars": 0, "levels": [], "casualWins": 1 }
     ]
+  },
+  "casual": {
+    "readSeconds": 30,
+    "buildSeconds": 300,
+    "tests": 2,
+    "tieWithin": 2,
+    "startSkill": 300,
+    "mostSkill": 1000,
+    "skillStep": 50,
+    "bots": [
+      { "fromSkill": 0, "tries": 1 },
+      { "fromSkill": 200, "tries": 3 },
+      { "fromSkill": 400, "tries": 8 },
+      { "fromSkill": 600, "tries": 20 },
+      { "fromSkill": 800, "tries": 50 }
+    ],
+    "doneFrom": 0.5,
+    "doneTo": 0.9,
+    "testingSeconds": 12,
+    "names": ["Mira", "Theo", "Anouk", "Ravi", "Lena", "Kofi", "Sana", "Jonas", "Ines", "Tariq", "Yuki", "Bram"]
   }
 }
