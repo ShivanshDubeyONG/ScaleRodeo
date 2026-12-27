@@ -1,6 +1,6 @@
 # Scale Rodeo
 
-A 1v1 system design game. Right now: Solo Levels 1 to 5, where you build, test and submit your own designs, then get a review of what to change. In Simulation you set the traffic, build anything and break it while it runs. See [the plan](docs/PLAN.md) for what comes next.
+A 1v1 system design game. Right now: Solo Levels 1 to 5, as a guest or with an account that keeps your progress, where you build, test and submit your own designs, then get a review of what to change. In Simulation you set the traffic, build anything and break it while it runs. See [the plan](docs/PLAN.md) for what comes next.
 
 Needs Java 25, Node 22 and PostgreSQL 18. Commands are for PowerShell, from the project folder.
 
@@ -52,7 +52,7 @@ cd backend
 
 ## Put it online
 
-**Live:** https://scale-rodeo-production.up.railway.app
+**Phase 1 demo:** https://scale-rodeo-production.up.railway.app. It has no accounts yet. The full launch is planned on Render.
 
 The `Dockerfile` builds the frontend and the app, for any host that builds from Git. These steps are for [Railway](https://railway.com), which needs no card for its 30-day trial.
 
@@ -86,5 +86,6 @@ Use your own start time. Add `-v finish="2027-01-20 18:00+05:30"` to end the win
 **Read it:**
 
 - A guest is one browser, not one person. A second device, a private window or an app's built-in browser makes one student count twice, and a shared laptop counts once.
-- Opening the link without pressing Test or Submit leaves no trace.
+- Opening the link without pressing Test or Submit leaves no trace. In a version with accounts, signing up before playing counts on the first line only.
+- In a version with accounts, a player who signs in on a second device still counts once, and a browser that signs out and plays on counts as a new guest.
 - So count the 30 students from their replies, and the 10 finishers from the last line under Players: finished all 5 levels, then replayed a finished level and beat it.

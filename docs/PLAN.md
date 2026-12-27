@@ -1,8 +1,11 @@
-# Scale Rodeo PLAN: Phase 1, "is it fun?"
+# Scale Rodeo PLAN
 
-Status: **approved on 2026-12-27, including the defaults in section 10.** Build steps finished: 1 to 7. Phase 1 stays open until the 30-student playtest has happened and passed.
+Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. Later phases are planned when they arrive.
 
-Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. This plan covers Phase 1 only. Later phases are planned when they arrive.
+- **Phase 2, "a reason to return":** being built. **Checkpoint 1 of 7 is finished.** See sections 11 to 14.
+- **Phase 1, "is it fun?":** built, approved on 2026-12-27 with the defaults in section 10. **Not passed yet:** the owner put off the 30-student playtest on 2026-12-27 and approved building Phase 2 before it. Its "Done when" in section 1 is unchanged and still open.
+
+# Phase 1
 
 ## 1. Scope
 
@@ -194,7 +197,7 @@ In step 6, triggering a failure during a replay reruns the engine with that fail
 
 **Hosted on 2026-12-27** at commit `5604e6e`. On the public address, Level 2, its review, progress after a reload and a database restart, and Simulation all work.
 
-**Still open:** run the 30-student test, count it with `playtest/counts.sql`, check "Done when", then stop.
+**Still open, put off by the owner on 2026-12-27:** run the 30-student test, count it with `playtest/counts.sql`, check "Done when", then stop.
 
 ## 9. Kept open for later phases
 
@@ -210,6 +213,69 @@ Each has a default that applies if you approve the plan as it is.
 2. **Score details.** `MVP.md` gives the 60/20/20 weights but not how points are earned. *Default: the rules in section 4.*
 3. **Solo limits.** `MVP.md` sets timers and test runs only for matches. *Default: no timer and unlimited test runs in Solo.*
 4. **Level 5 source.** The current link is a third-party summary mostly about splitting databases. *Default: use [Figma's own post](https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/), which covers adding read replicas and their limits.*
-5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.*
+5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.* See question 1 in section 14.
 6. **Design samples.** *Resolved: they are in `design/`, as a page and a PDF.*
-7. **Hosting.** *Default: choose after step 6. It must be free or very cheap, and must not sleep when idle. Anything paid is asked about first.* Chosen on 2026-12-27: Railway's 30-day trial, online since 2026-12-27. See `DECISIONS.md`.
+7. **Hosting.** *Default: choose after step 6. It must be free or very cheap, and must not sleep when idle. Anything paid is asked about first.* Chosen on 2026-12-27: Railway's 30-day trial, online since 2026-12-27. That address is the Phase 1 demo. The full launch is planned on Render, see checkpoint 7.
+
+# Phase 2
+
+## 11. Scope
+
+**In:** accounts and saved progress, profile, XP, badges, Solo levels 6-15, Casual against bots, Daily Bug.
+
+**Out:** Ranked, rating, arenas, component picking, saved-design matches, chests, variants, boosters, friends, leaderboards, live matches.
+
+**Done when:** a guest can play, sign up without losing progress, and get a bot at their level.
+
+The engine, board, replay and review stay the only ones. No new library beyond Spring Security.
+
+## 12. Build order
+
+Each checkpoint runs, passes its tests and is reported before the next one starts. Every screen is checked on a small phone first.
+
+| # | Build | Accepted when |
+|---|---|---|
+| 1 | **Accounts and guest progress.** Sign up, in and out | A guest's stars, best scores and attempts are the same after signing up, reloading, and signing out and in. No attempt is moved, copied or claimed twice. Nobody sees another account's progress on the same browser. Playing without an account still works |
+| 2 | **Profile, XP and badges.** XP and level from Solo only, badges from any mode, recent plays, public or private | XP comes from saved attempts, so old progress counts and nothing can be earned twice by repeating a request. A private profile shows nothing to others, checked on the server. XP amounts and badge rules live in `balance.json`, names in `names.ts` |
+| 3 | **Solo levels 6-10**, "Traffic spikes": queue and workers, rate limiter, durable buffering, controlling writes, fair queueing. Login from level 6 | The Phase 1 rules for every level: source read in full, at least 2 different designs at 85 or more, starting design under 50, nothing hidden is sent. New component behaviour has its own engine tests. The scores of levels 1-5 do not change |
+| 4 | **Solo levels 11-15**, "Growing data": cache stampede, hot partitions, sharding, ID generation, live resharding | As checkpoint 3, and levels 1-10 do not change |
+| 5 | **Casual against bots.** Own problems, never Solo levels. Read, build for 5 minutes with 2 test runs, final test, result and review with the opponent compared. Hidden skill score | A bot is `search/` with a limited number of tries, so there is no second engine. The same seed gives the same bot. Stronger bots score higher on average, and a player who wins gets stronger ones. The server keeps the time and the test runs. A score within 2 points goes to the cheaper design, and the same cost is a draw. The share of bot matches is recorded |
+| 6 | **Daily Bug.** One broken design a day, about 60 seconds, one attempt, streak, shareable result. Needs login | Everyone gets the same puzzle on the same date. A second attempt is refused, also from two tabs at once. The streak is right across a missed day and midnight. The answer is never sent before the attempt. Each puzzle has a real source |
+| 7 | **Phase check and launch on Render** | "Done when" is played from start to end on the public address. Accounts and progress survive a new version and a database restart |
+
+**Before checkpoint 7,** Render's current plans are read again and the cost is approved by the owner. On 2026-12-27 its free app slept when idle and its free database ended after 30 days, so the launch probably needs paid plans.
+
+## 13. Checkpoint 1: accounts
+
+**Data:** one new table. The two old ones do not change.
+
+| Table | Columns |
+|---|---|
+| `account` | `guest_id` (primary key, points to `guest`), `name` (unique, ignoring capitals), `password` (BCrypt hash), `created_at` |
+
+An account owns one guest, and that guest's attempts are its progress. Signing up adds this one row, so attempts are never touched. The primary key lets one account claim a guest, even with many requests at once.
+
+**Whose progress a request sees** is decided in one place, `play/Guests`: the account in the session, or else the guest in the cookie. A cookie for a guest that an account owns is ignored.
+
+| Call | Does |
+|---|---|
+| `GET /api/account` | The name of whoever is signed in, or nothing |
+| `POST /api/account/sign-up` | Makes an account and claims this browser's guest, or a new one, all or nothing |
+| `POST /api/account/sign-in` | Starts a new session |
+| `POST /api/account/sign-out` | Ends the session. The browser is a new guest again |
+
+**Verified on 2026-12-27:** 107 backend tests against PostgreSQL, 12 of them for accounts through a real server. In emulated phones at 320, 360 and 390 px and on desktop: Level 2 as a guest, sign up, reload, sign out, sign in, then a second person on the same browser. Also with a copy of the local database from before accounts: a guest with 6 attempts at Level 2 signed up and kept best 91 and 3 stars, and all 159 old attempts were unchanged. Not yet tried on a real phone, and not online.
+
+**Still open:**
+- **A restart signs everyone out,** because sessions are kept in memory. Progress is safe, but whoever plays on without noticing plays as a new guest. To fix before launch: Spring Session with PostgreSQL, a new library that needs approval.
+- **A forgotten password cannot be reset,** because no email address is asked for. The sign-up page says so.
+- **Password guessing is not limited** beyond BCrypt being slow. To fix before launch.
+
+## 14. Phase 2 questions
+
+Each has a default that applies unless the owner says otherwise.
+
+1. **Simulation login.** `MVP.md` asks for it. *Default: add it in checkpoint 3, together with login for level 6 and up. Until then it stays open to guests.*
+2. **Signing in to an existing account with guest progress in the browser.** *Default: the two stay apart, because on a shared computer the guest may be someone else. The guest progress is there again after signing out.*
+3. **Casual gives chests** in `MVP.md`, but chests are Phase 3. *Default: Casual gives nothing but badges until then.*
+4. **Which badges, and how much XP.** `MVP.md` does not say. *Default: a short list is proposed at the start of checkpoint 2.*

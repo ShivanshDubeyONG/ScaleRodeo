@@ -58,6 +58,15 @@
 - **A guest is created on the first test or submit**, not on opening the page.
 - **Lesson and source are sent only after a submission**, since the lesson gives the answer away.
 
+## Accounts
+
+- **An account is a name and a password on top of a guest.** The guest id is its primary key, so signing up moves no attempts and two accounts can never claim the same progress.
+- **A claimed guest id stops working as a cookie.** It is also removed from the browser, but the server does not depend on that.
+- **Signing in does not merge** what was played as a guest in that browser. It may be someone else's.
+- **No email address,** so there is less personal data to look after, and no password reset yet.
+- **No CSRF tokens.** Both cookies are `SameSite=Lax` and every POST must be JSON, which a form on another site cannot send. If either ever changes, tokens are needed.
+- **Sessions last 30 days, in memory.** Guests get none.
+
 ## Board
 
 - **The board lays itself out**, one step for each move that traffic can make: down on a phone, to the right on a wide screen. Connecting never moves anything, and there is nothing to drag.
@@ -85,7 +94,11 @@
 - **Not chosen:** Render sleeps and deletes a free database after 30 days. Northflank, Koyeb, Oracle and Google Cloud ask for a card. Azure for Students needs no card and lasts 12 months, but only for verified students, and we would run the server ourselves. It is the second choice.
 - **The page is never kept by a browser**, while files with a hash in their name are kept for a year. Every file in the jar has the same date, so before this a returning player would never have seen an update.
 
+- **2026-12-27: Railway is the Phase 1 demo, Render is the target for the full launch.** The owner decided this. Its plan and cost are checked and approved before launching.
+
 ## Playtest
+
+- **Put off on 2026-12-27.** The owner approved building Phase 2 first. The success criteria are the same and still open.
 
 - **A player is a guest id**, so one browser. The numbers come from the two tables already there, with nothing added to track people.
 - **Whoever was a guest before the start is not counted.** That leaves out the owner and the release checks without deleting anything.
