@@ -2,7 +2,7 @@
 
 Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. Later phases are planned when they arrive.
 
-- **Phase 2, "a reason to return":** being built. **Checkpoints 1 and 2 of 7 are finished.** See sections 11 to 15.
+- **Phase 2, "a reason to return":** being built. **Checkpoints 1 to 3 of 7 are finished.** Next is checkpoint 4. See sections 11 to 16.
 - **Phase 1, "is it fun?":** built, approved on 2026-12-27 with the defaults in section 10. **Not passed yet:** the owner put off the 30-student playtest on 2026-12-27 and approved building Phase 2 before it. Its "Done when" in section 1 is unchanged and still open.
 
 # Phase 1
@@ -53,7 +53,7 @@ backend/src/main/java/game/
 backend/src/main/resources/
   components.json    capacity, delay, cost, failure and allowed connections per component
   balance.json       score weights, star limits, review limits
-  problems/solo/     01.json to 05.json
+  problems/solo/     one file per level, 01.json to 10.json so far
   problems/sandbox.json  traffic, caps and events of Simulation mode
 frontend/src/
   board/      SVG board and characters, tap to place, tap to connect, automatic layout
@@ -147,8 +147,8 @@ All of it comes from rerunning the engine:
 
 - **Marks:** remove one component, reconnect its neighbours, rerun. Compared with the original, a drop of 10 or more is great and 0-9 is good. A gain of 1-9 is a mistake and 10 or more is a blunder.
 - **Bottleneck:** the component that caused the most failed or late requests.
-- **Best single change:** try every allowed add, removal and reconnection within budget, and show the best: "One read replica would have taken you from 71 to 88."
-- **A stronger design:** repeat the best single change up to 5 times. Never call it "the ideal".
+- **Best single change:** try every allowed change of one component (add, remove or swap) or one connection within budget, and show the best: "One read replica would have taken you from 71 to 88."
+- **A stronger design:** repeat the best single change up to 5 times. If no single change helps, the review says so. Never call it "the ideal".
 - **Read the real story:** the source link.
 
 Opponent comparison waits for Phase 2, when opponents exist.
@@ -305,11 +305,24 @@ An account owns one guest, and that guest's attempts are its progress. Signing u
 
 What each level leaves out of its source is in its JSON file, under `simplified`.
 
-**New in the engine, for every mode:** a limit per caller, lines with a time limit, rooms that let in a fixed number each second, and a count of people let in out of turn. A level switches them on with `callers`, `maxWaitSeconds` and `fairWithinSeconds`. Levels 1 to 5 and Simulation give exactly the results they gave before.
+**New in the engine, for every mode:** a limit per caller, lines with a time limit, checkout queues that let in a fixed number each second, and a count of people let in out of turn. A level switches them on with `callers`, `maxWaitSeconds` and `fairWithinSeconds`. Levels 1 to 5 and Simulation give exactly the results they gave before.
 
 **Access:** a level says `needsAccount`. The server refuses guests on every call for it, and on every call for Simulation, also when a replay is run again. The browser then shows a page with Sign in and Sign up, which lead back to the same level.
 
 **Verified on 2026-12-27:** 142 backend tests against PostgreSQL. In emulated phones at 320 and 390 px and on desktop at 1280 px: all five levels from the start design to both references with an account, Levels 1 to 5 as a guest with the same scores as before, the locks, signing out in the middle of a level and of a Simulation, guest progress after signing up, XP and badges. Not yet tried on a real phone, and not online.
+
+**Corrected on 2026-12-27, after comparing the app with `MVP.md`:**
+
+| Was | Now |
+|---|---|
+| The homepage put a yellow Sign up button above the levels | A guest's yellow button is Play, straight into the next open level. Sign in is a plain link beside it. Sign up is offered on locked levels and on the sign-in page |
+| The review could add a queue and a worker as one change | Every step changes one component or one connection. Level 6's start has no single better change, and the review says so |
+| Waiting room and Fair queue looked like general components | They are two ways to run a checkout queue, Lottery queue and Ordered queue, only in Levels 9 and 10. Their ids are the same, so saved designs still work |
+| No screen showed the delay of a component | Tapping one in a replay does |
+| The goal on screen left out the time limit in Levels 6 and 8 to 10 | It is there, with "in turn" in Level 10 |
+| Simulation said "Build anything" | "Build your own system", because it offers nine parts |
+
+Checked with 144 backend tests and, in a browser at 320, 390 and 1280 px, from the homepage as a new guest to the review of Level 1, all ten levels with the same scores as before, the locks, accounts, profile and Simulation. The 159 saved attempts did not change.
 
 **Still open:** a design being built is lost when the session ends, because it is only kept in the page. Submitted results are safe.
 

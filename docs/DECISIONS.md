@@ -35,10 +35,10 @@
 
 ## Match review
 
-- **One change** is adding a component with its connections, removing one with its neighbours reconnected, or adding, removing or moving one connection. All must pass the same checks as a submitted design.
+- **One change** is adding a component with its connections, removing one with its neighbours reconnected, swapping one for another that does the same job, or adding, removing or moving one connection. All must pass the same checks as a submitted design.
 - **A new component is connected** like one of its own type, between two types already connected, or behind everything that can use it. Trying every mix of connections would be slow and suggest odd boards.
 - **Ties** go to the cheaper design, then the simpler change, then by name, so the same design always gets the same advice.
-- **Some weak designs have no single better change.** Level 2's start needs a load balancer and a second server together. The review says so and does not suggest two changes as one.
+- **Some weak designs have no single better change.** Level 2's start needs a load balancer and a second server together, and Level 6's a queue and a worker. The review says so and does not suggest two changes as one.
 - **The bottleneck is the cause, not where requests fail.** A server held up by a slow database is not blamed for it. When files only came a long way, no component is blamed.
 - **Not graded** means the design cannot run without that component, so there is nothing to compare.
 
@@ -66,6 +66,7 @@
 - **No email address,** so there is less personal data to look after, and no password reset yet.
 - **No CSRF tokens.** Both cookies are `SameSite=Lax` and every POST must be JSON, which a form on another site cannot send. If either ever changes, tokens are needed.
 - **Sessions last 30 days, in memory.** Guests get none. Spring Session JDBC is approved, to keep them in PostgreSQL, and comes in a separate pass before launch together with a limit on password guessing.
+- **Guests are asked to play first.** The homepage never asks for an account. That happens only where one is needed.
 
 ## Progress
 
@@ -75,11 +76,11 @@
 
 ## Traffic spikes
 
-- **Waiting room and Fair queue are game components**, not in the list in `MVP.md`. Levels 9 and 10 lend them, with the rate limiter and event stream. Simulation still offers the first nine.
+- **Lottery queue and Ordered queue are two ways to run a checkout queue**, not general components, so only Levels 9 and 10 offer them. In the code they are still `waiting-room` and `fair-queue`, because saved designs use those ids.
+- **Rate limiter and event stream** are in `MVP.md` and are lent by Levels 7 and 8. Simulation still offers the first nine.
 - **What a rate limiter turns away is not in the score**, only shown. The limit is per caller, so it can never be used to refuse ordinary customers.
 - **With a time limit, a task counts when a worker starts it**, not when it is queued. Otherwise a queue without enough workers would win. Whatever still waits when the test ends is lost, so nobody wins by letting almost no one in.
-- **Out of turn** means let in more than 5 seconds ahead of someone still in the same line. A lottery serves as many people as a fair queue, so without this the two would score the same.
-- **The review can swap a component or add a pair**, such as a queue with its worker. One without the other does nothing.
+- **Out of turn** means let in more than 5 seconds ahead of someone still in the same line. A lottery serves as many people as an ordered queue, so without this the two would score the same.
 
 ## Board
 
