@@ -26,12 +26,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
+import game.engine.Design;
+import game.engine.Design.Link;
+import game.engine.Design.Node;
 import game.problem.Level;
 import game.problem.Levels;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Accounts through a real server and real PostgreSQL. Each browser keeps its own cookies, as a real one does. */
+/** Accounts and profiles through a real server and real PostgreSQL. Each browser keeps its own cookies, as a real one does. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 class AccountApiTest {
 
@@ -95,6 +98,24 @@ class AccountApiTest {
 
 		void submit(Object design) {
 			ok("/api/levels/solo-2/submit", design);
+		}
+
+		/** Plays a level and gives back the stars of this one result. */
+		int play(String level, Object design) {
+			return ok("/api/levels/" + level + "/submit", design).at("/score/stars").asInt();
+		}
+
+		/** "xp, player level, cleared, stars, earned badges" from the profile. */
+		String profile() {
+			JsonNode progress = ok("/api/profile", null).get("progress");
+			List<String> earned = new ArrayList<>();
+			progress.get("badges").forEach(badge -> {
+				if (badge.get("earned").asBoolean()) {
+					earned.add(badge.get("id").asString());
+				}
+			});
+			return progress.get("xp").asInt() + " XP, level " + progress.get("level").asInt() + ", " + progress.get("cleared").asInt()
+					+ " cleared, " + progress.get("stars").asInt() + " stars, " + earned;
 		}
 
 		void signUp(String name) {
@@ -366,6 +387,112 @@ class AccountApiTest {
 		assertThat(browser.progress()).isEqualTo("none");
 		browser.signOut();
 		assertThat(browser.progress()).isEqualTo(guest);
+	}
+
+	/** Level 5 with two replicas and this many caches: 1 earns 3 stars, 2 cost too much and earn 2. */
+	private static Design levelFive(int caches) {
+		List<Node> nodes = new ArrayList<>(List.of(new Node("app-server-1", "app-server"), new Node("database-1", "database"),
+				new Node("read-replica-1", "read-replica"), new Node("read-replica-2", "read-replica")));
+		List<Link> links = new ArrayList<>(List.of(new Link("users", "app-server-1"), new Link("app-server-1", "database-1"),
+				new Link("app-server-1", "read-replica-1"), new Link("app-server-1", "read-replica-2"),
+				new Link("database-1", "read-replica-1"), new Link("database-1", "read-replica-2")));
+		for (int i = 1; i <= caches; i++) {
+			nodes.add(new Node("cache-" + i, "cache"));
+			links.add(new Link("app-server-1", "cache-" + i));
+		}
+		return new Design(nodes, links);
+	}
+
+	@Test
+	void whatAGuestPlayedCountsAsSoonAsTheySignUp() {
+		Browser browser = new Browser();
+		assertThat(browser.play("solo-5", levelFive(2))).isEqualTo(2);
+		assertThat(browser.play("solo-2", starting)).isZero();
+		browser.refused("/api/profile", null, 401, "signed_out");
+
+		browser.signUp("asha");
+		assertThat(browser.ok("/api/profile", null).get("name").asString()).isEqualTo("asha");
+		assertThat(browser.profile()).isEqualTo("20 XP, level 1, 1 cleared, 2 stars, [first-clear]");
+		browser.signOut();
+		browser.refused("/api/profile", null, 401, "signed_out");
+		browser.signIn("asha");
+		assertThat(browser.profile()).isEqualTo("20 XP, level 1, 1 cleared, 2 stars, [first-clear]");
+	}
+
+	@Test
+	void onlyANewStarEarnsMoreXp() {
+		Browser browser = new Browser();
+		browser.signUp("asha");
+		String empty = "0 XP, level 1, 0 cleared, 0 stars, []";
+		assertThat(browser.profile()).isEqualTo(empty);
+		assertThat(browser.play("solo-5", levels.find("solo-5").orElseThrow().startingDesign())).isZero();
+		assertThat(browser.profile()).isEqualTo(empty);
+
+		String two = "20 XP, level 1, 1 cleared, 2 stars, [first-clear]";
+		browser.play("solo-5", levelFive(2));
+		assertThat(browser.profile()).isEqualTo(two);
+		browser.play("solo-5", levelFive(2));
+		browser.play("solo-5", levels.find("solo-5").orElseThrow().startingDesign());
+		assertThat(browser.profile()).as("the same stars, then fewer").isEqualTo(two);
+
+		String three = "30 XP, level 1, 1 cleared, 3 stars, [first-clear, three-stars]";
+		assertThat(browser.play("solo-5", levelFive(1))).isEqualTo(3);
+		assertThat(browser.profile()).as("one star more").isEqualTo(three);
+		browser.play("solo-5", levelFive(1));
+		browser.play("solo-5", levelFive(2));
+		assertThat(browser.profile()).isEqualTo(three);
+		assertThat(count("attempt")).isEqualTo(7);
+	}
+
+	@Test
+	void practiceAndSimulationEarnNothing() {
+		Browser browser = new Browser();
+		browser.signUp("asha");
+		browser.ok("/api/levels/solo-5/test", levelFive(1));
+		browser.ok("/api/simulate", Map.of("design", levelFive(1), "traffic", Map.of("READ", 100), "events", List.of()));
+		assertThat(browser.profile()).isEqualTo("0 XP, level 1, 0 cleared, 0 stars, []");
+	}
+
+	@Test
+	void clearingAllOfChapterOneEarnsItsBadgeOnce() {
+		Browser browser = new Browser();
+		browser.signUp("asha");
+		for (int number = 1; number <= 4; number++) {
+			String id = "solo-" + number;
+			assertThat(browser.play(id, levels.find(id).orElseThrow().referenceDesigns().getFirst().design())).isEqualTo(3);
+		}
+		assertThat(browser.profile()).isEqualTo("120 XP, level 3, 4 cleared, 12 stars, [first-clear, three-stars]");
+		browser.play("solo-5", levelFive(2));
+		String all = "140 XP, level 3, 5 cleared, 14 stars, [first-clear, three-stars, chapter-1]";
+		assertThat(browser.profile()).isEqualTo(all);
+		browser.play("solo-1", levels.find("solo-1").orElseThrow().referenceDesigns().getFirst().design());
+		assertThat(browser.profile()).isEqualTo(all);
+	}
+
+	@Test
+	void aProfileShowsOnlyItsOwnersProgress() {
+		Browser first = new Browser();
+		first.signUp("first");
+		first.play("solo-5", levelFive(1));
+		String own = first.profile();
+
+		Browser second = new Browser();
+		second.signUp("second");
+		assertThat(second.profile()).startsWith("0 XP").endsWith("[]");
+		for (String attempt : List.of("?name=first", "?guestId=" + db.sql("select guest_id::text from account where name = 'first'").query(String.class).single())) {
+			JsonNode answer = second.ok("/api/profile" + attempt, null);
+			assertThat(answer.get("name").asString()).isEqualTo("second");
+			assertThat(answer.at("/progress/xp").asInt()).isZero();
+		}
+		assertThat(second.send("/api/profile/first", null).statusCode()).isEqualTo(404);
+		second.play("solo-5", levelFive(2));
+		assertThat(second.profile()).startsWith("20 XP");
+		assertThat(first.profile()).isEqualTo(own);
+
+		// The same browser, one person after the other.
+		first.signOut();
+		first.signIn("second");
+		assertThat(first.profile()).isEqualTo(second.profile()).isNotEqualTo(own);
 	}
 
 	@Test

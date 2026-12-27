@@ -10,5 +10,14 @@
   "timeoutMs": 2000,
   "retryShare": 0.5,
   "upShare": 0.95,
-  "review": { "bigChange": 10, "steps": 5, "heldUpBelow": 0.9, "slowAnswerMs": 100 }
+  "review": { "bigChange": 10, "steps": 5, "heldUpBelow": 0.9, "slowAnswerMs": 100 },
+  "progress": {
+    "xpPerStar": 10,
+    "xpPerLevel": 50,
+    "badges": [
+      { "id": "first-clear", "stars": 1, "levels": [] },
+      { "id": "three-stars", "stars": 3, "levels": [] },
+      { "id": "chapter-1", "stars": 1, "levels": [1, 2, 3, 4, 5] }
+    ]
+  }
 }
