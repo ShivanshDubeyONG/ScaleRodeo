@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import game.engine.Balance;
 import game.engine.Balance.Badge;
+import game.engine.Balance.BotLevel;
 import game.engine.Components;
 import game.engine.Design;
 import game.engine.DesignCheck;
@@ -32,6 +33,7 @@ import game.play.Errors.Rejection;
 import game.play.LevelController.LevelView;
 import game.play.LevelController.TestResult;
 import game.play.Matches.Match;
+import game.play.Matches.Missed;
 import game.play.Verdict.Outcome;
 import game.play.Verdict.Reason;
 import game.problem.Cases;
@@ -55,8 +57,9 @@ class CasualController {
 	 * What to know before playing.
 	 *
 	 * @param match the one this player is in, null if there is none
+	 * @param missed the last one, if its time ran out. Otherwise null
 	 */
-	record Lobby(UUID match, int readSeconds, int buildSeconds, int tests, int tieWithin) {
+	record Lobby(UUID match, Missed missed, int readSeconds, int buildSeconds, int tests, int tieWithin) {
 	}
 
 	enum Phase {
@@ -142,7 +145,9 @@ class CasualController {
 	@GetMapping
 	Lobby lobby(HttpServletRequest request) {
 		Balance.Casual rules = balance.casual();
-		return new Lobby(guests.find(request).flatMap(matches::open).orElse(null), rules.readSeconds(), rules.buildSeconds(),
+		Optional<UUID> guest = guests.find(request);
+		UUID open = guest.flatMap(matches::open).orElse(null); // first, because this ends a match that is out of time
+		return new Lobby(open, guest.flatMap(matches::missed).orElse(null), rules.readSeconds(), rules.buildSeconds(),
 				rules.tests(), rules.tieWithin());
 	}
 
@@ -157,11 +162,11 @@ class CasualController {
 		Level level = cases.all().get(matches.played(guest) % cases.all().size());
 		long seed = ThreadLocalRandom.current().nextLong();
 		Balance.Casual rules = balance.casual();
-		int tries = rules.botFor(matches.skill(guest)).tries();
-		Design design = bot.build(level.startingDesign(), level.known(), seed, tries);
+		BotLevel strength = rules.botFor(matches.skill(guest));
+		Design design = bot.build(level.startingDesign(), level.known(), seed, strength);
 		Result result = engine.run(design, level.complete(), seed);
 		String name = rules.names().get(new Random(seed).nextInt(rules.names().size()));
-		return new MatchId(matches.start(guest, level.id(), seed, name, design, result.score().total(), result.overall().cost(), tries));
+		return new MatchId(matches.start(guest, level.id(), seed, name, design, result.score().total(), result.overall().cost(), strength.most()));
 	}
 
 	@GetMapping("/{id}")

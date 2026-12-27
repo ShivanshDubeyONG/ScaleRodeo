@@ -100,10 +100,13 @@
 - **Nothing runs in the background.** A match that ran out of time is ended the next time its player opens Casual or the match.
 - **The result comes right after submitting,** even if the opponent still seemed to be building. Its design is ready from the start, so waiting would be for show. When it looks busy or done comes from the seed.
 - **A bot searches only with what players know.** Otherwise it would be ready for failures that nobody could see coming.
+- **A bot first looks for one idea that clearly helps.** With only a few tries it often paid for changes that did nothing, and then lost to an untouched board on cost. If it finds nothing, it hands in the cheapest board that is just as good.
 - **Hidden skill is the sum of what each match did to it,** never a number of its own, so it cannot count a match twice.
 - **A test run is only used up by a board that can run.**
 - **Cases take turns,** so nobody gets the same one twice in a row.
-- **The board being built is kept in the browser tab.** The match, the clock and the tests left are kept by the server.
+- **The board being built is kept in the browser,** under the id of its match, until that match is over. The match, the clock and the tests left are kept by the server.
+- **Once a match is over on the screen, it stays over.** A status answer that comes late is ignored.
+- **A match lost while away is shown in Casual** until the next match starts, instead of a list of old matches.
 - **Saved designs of other players as opponents wait for Phase 3,** as in `MVP.md`.
 
 ## Board

@@ -29,12 +29,13 @@
     "startSkill": 300,
     "mostSkill": 1000,
     "skillStep": 50,
+    "worthwhile": 10,
     "bots": [
-      { "fromSkill": 0, "tries": 1 },
-      { "fromSkill": 200, "tries": 3 },
-      { "fromSkill": 400, "tries": 8 },
-      { "fromSkill": 600, "tries": 20 },
-      { "fromSkill": 800, "tries": 50 }
+      { "fromSkill": 0, "patience": 8, "tries": 0 },
+      { "fromSkill": 200, "patience": 20, "tries": 1 },
+      { "fromSkill": 400, "patience": 30, "tries": 3 },
+      { "fromSkill": 600, "patience": 40, "tries": 8 },
+      { "fromSkill": 800, "patience": 120, "tries": 40 }
     ],
     "doneFrom": 0.5,
     "doneTo": 0.9,

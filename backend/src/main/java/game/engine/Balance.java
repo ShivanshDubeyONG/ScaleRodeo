@@ -52,13 +52,14 @@ public record Balance(int goalPoints, int costPoints, int failurePoints, double 
 	 * @param tieWithin points between two scores up to which the cheaper design wins
 	 * @param startSkill hidden skill of a new player, between 0 and {@code mostSkill}
 	 * @param skillStep how much a win adds and a loss takes away
+	 * @param worthwhile points a bot has to gain in practice before an idea counts as clearly helping
 	 * @param bots weakest first
 	 * @param doneFrom earliest share of the building time after which a bot says it is done
 	 * @param doneTo latest share
 	 * @param testingSeconds how long a bot says it is testing, each time
 	 */
 	public record Casual(int readSeconds, int buildSeconds, int tests, int tieWithin, int startSkill, int mostSkill,
-			int skillStep, List<BotLevel> bots, double doneFrom, double doneTo, int testingSeconds, List<String> names) {
+			int skillStep, int worthwhile, List<BotLevel> bots, double doneFrom, double doneTo, int testingSeconds, List<String> names) {
 
 		/** The strongest bot this skill has reached. */
 		public BotLevel botFor(int skill) {
@@ -66,8 +67,16 @@ public record Balance(int goalPoints, int costPoints, int failurePoints, double 
 		}
 	}
 
-	/** @param tries ideas it looks at while building */
-	public record BotLevel(int fromSkill, int tries) {
+	/**
+	 * @param patience ideas it looks at before it stops waiting for one that clearly helps
+	 * @param tries ideas it looks at after that one
+	 */
+	public record BotLevel(int fromSkill, int patience, int tries) {
+
+		/** The most ideas it can look at. */
+		public int most() {
+			return patience + tries;
+		}
 	}
 
 	State state(double load) {

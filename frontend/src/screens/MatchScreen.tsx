@@ -15,13 +15,10 @@ const ASK_EVERY_MS = 5000
 
 const DOING = { READING: 'reading', BUILDING: 'building', TESTING: 'testing', DONE: 'done' }
 
-/** The board survives a reload, because the clock does not wait for anyone to build it again. */
-const DRAFT = 'casual-draft'
-const saveDraft = (id: string, design: Design) => sessionStorage.setItem(DRAFT, JSON.stringify({ id, design }))
-function savedDraft(id: string): Design | undefined {
-  const saved = JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null')
-  return saved?.id === id ? saved.design : undefined
-}
+/** The board of each match survives closing the tab, because the clock does not wait for anyone to build it again. */
+const draftOf = (id: string) => `casual-draft-${id}`
+const saveDraft = (id: string, design: Design) => localStorage.setItem(draftOf(id), JSON.stringify(design))
+const savedDraft = (id: string): Design | undefined => JSON.parse(localStorage.getItem(draftOf(id)) ?? 'null') ?? undefined
 
 /** One match, from reading the case to who won. The server decides which phase it is in and what is left. */
 export function MatchScreen({ id }: { id: string }) {
@@ -31,7 +28,8 @@ export function MatchScreen({ id }: { id: string }) {
   const [error, setError] = useState('')
 
   const update = useCallback((latest: Match) => {
-    setMatch(latest)
+    // Over is over: an answer that was still on its way must not bring the board back.
+    setMatch((shown) => (shown?.result ? shown : latest))
     setEndsAt(Date.now() + latest.msLeft)
     setNow(Date.now())
   }, [])
@@ -42,6 +40,9 @@ export function MatchScreen({ id }: { id: string }) {
   }, [refresh])
 
   const over = match?.phase === 'OVER'
+  useEffect(() => {
+    if (over) localStorage.removeItem(draftOf(id))
+  }, [over, id])
   const timeIsUp = !!match && !over && now >= endsAt
   useEffect(() => {
     if (!match || over) return

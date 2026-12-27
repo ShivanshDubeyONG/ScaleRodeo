@@ -54,6 +54,17 @@ class Matches {
 		return open.filter(id -> !endIfTooLate(guest, id));
 	}
 
+	/** A match that ended while its player was away. */
+	record Missed(UUID id, String opponent) {
+	}
+
+	/** This player's last match, if the time ran out on it. A newer match takes its place. */
+	Optional<Missed> missed(UUID guest) {
+		return db.sql("""
+				select id, opponent from (select * from casual_match where guest_id = ? order by build_at desc limit 1) as latest
+				where outcome is not null and design is null""").param(guest).query(Missed.class).optional();
+	}
+
 	/** Starts a match, unless this player is in one already. Then that one goes on. */
 	UUID start(UUID guest, String caseId, long seed, String opponent, Design design, int score, int cost, int botTries) {
 		db.sql("""

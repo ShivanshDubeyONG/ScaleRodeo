@@ -127,6 +127,8 @@ i.number { background: #ffe1d8; }
 .earned .tag { background: var(--yellow); }
 
 /* Casual */
+.missed { display: grid; gap: 12px; }
+.missed .button { text-align: center; }
 .lobby { display: grid; gap: 12px; }
 .lobby .cast { margin: 0; }
 .lobby ol { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; }

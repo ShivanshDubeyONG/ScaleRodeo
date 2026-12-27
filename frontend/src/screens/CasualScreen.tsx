@@ -29,6 +29,12 @@ export function CasualScreen() {
       </header>
       <div className="profile">
         {error && <p className="card error" role="alert">{error}</p>}
+        {lobby?.missed && (
+          <section className="card missed" role="status">
+            <p><strong>{lobby.missed.opponent} won your last match.</strong> The time was up before you submitted, so it counts as a loss.</p>
+            <a className="button" href={`#/casual/${lobby.missed.id}`}>See the result</a>
+          </section>
+        )}
         {lobby && (
           <section className="card lobby">
             <div className="cast">{['app-server', 'database', 'cache'].map((type) => <Character key={type} type={type} size={80} />)}</div>

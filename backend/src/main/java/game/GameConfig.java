@@ -44,7 +44,7 @@ class GameConfig {
 	}
 
 	@Bean
-	Bot bot(Engine engine, Components components) {
-		return new Bot(engine, components);
+	Bot bot(Engine engine, Components components, Balance balance) {
+		return new Bot(engine, components, balance);
 	}
 }

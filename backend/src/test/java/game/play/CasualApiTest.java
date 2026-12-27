@@ -282,6 +282,31 @@ class CasualApiTest {
 	}
 
 	@Test
+	void aLossWhileAwayIsShownUntilTheNextMatch() throws Exception {
+		String id = startBuilding();
+		assertThat(lobby().get("missed").isNull()).isTrue();
+		runOutOfTime();
+		for (int visit = 0; visit < 2; visit++) {
+			JsonNode lobby = lobby();
+			assertThat(lobby.get("match").isNull()).isTrue();
+			assertThat(lobby.get("missed").get("id").asString()).isEqualTo(id);
+		}
+		assertThat(matches.skill(guest())).isEqualTo(balance.casual().startSkill() - balance.casual().skillStep());
+		startBuilding();
+		assertThat(lobby().get("missed").isNull()).isTrue();
+	}
+
+	@Test
+	void aLossAfterSubmittingIsNotShownAsMissed() throws Exception {
+		play(50, 0);
+		assertThat(lobby().get("missed").isNull()).isTrue();
+	}
+
+	private JsonNode lobby() throws Exception {
+		return read(web.perform(get("/api/casual").cookie(player)));
+	}
+
+	@Test
 	void winLossAndDraw() throws Exception {
 		isDecided(play(-3, -100), "WIN", "SCORE");
 		db.sql("truncate casual_match").update();
@@ -320,8 +345,8 @@ class CasualApiTest {
 			start();
 			runOutOfTime();
 		}
-		List<Integer> tries = db.sql("select bot_tries from casual_match order by build_at").query(Integer.class).list();
-		assertThat(tries).containsExactly(3, 3, 8, 8, 8, 8, 8, 3, 3, 3);
+		List<Integer> ideas = db.sql("select bot_tries from casual_match order by build_at").query(Integer.class).list();
+		assertThat(ideas).containsExactly(21, 21, 33, 33, 33, 33, 33, 21, 21, 21);
 		assertThat(db.sql("select count(bot_tries)::float / count(*) from casual_match").query(Double.class).single()).isEqualTo(1);
 	}
 

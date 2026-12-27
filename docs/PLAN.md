@@ -370,21 +370,36 @@ One player against one opponent, on the same case with the same budget, parts an
 
 What each case leaves out of its source is in its JSON file, under `simplified`.
 
-**The bot** is the search and the engine that are already there. It starts from the same board, tries one or two changes at a time and keeps what scores better. It only searches with what a player may know, so the hidden part of the final test surprises both. The same seed gives the same design. Average score in the final test over 60 fixed seeds:
+**The bot** is the search and the engine that are already there. It starts from the same board, tries one or two changes at a time and keeps what scores better. It only searches with what a player may know, so the hidden part of the final test surprises both. The same seed gives the same design.
 
-| Tries | 1 | 3 | 8 | 20 | 50 |
-|---|---|---|---|---|---|
+First it looks for one idea that clearly helps, by 10 points or more in its own test. How long it looks is its patience. After that it gets a few more tries for smaller gains. If it finds nothing, it hands in the cheapest board that is just as good. Average score in the final test over 60 fixed seeds:
+
 | Hidden skill from | 0 | 200 | 400 | 600 | 800 |
-| Everyone is back | 1 | 11 | 25 | 33 | 56 |
-| The pile from last night | 36 | 57 | 76 | 88 | 95 |
+|---|---|---|---|---|---|
+| Patience, then more tries | 8, 0 | 20, 1 | 30, 3 | 40, 8 | 120, 40 |
+| Everyone is back | 22 | 29 | 42 | 51 | 63 |
+| The pile from last night | 52 | 65 | 75 | 85 | 94 |
+
+**The first bot was too weak.** It is the one from skill 200, because everyone starts at 300. On the same 60 seeds, before and after the change on 2026-12-27:
+
+| Against the first bot, of 60 matches | Everyone is back | The pile from last night |
+|---|---|---|
+| Untouched starting board wins | 23 → 1 | 2 → 0 |
+| Untouched starting board draws | 12 → 15 | 0 → 2 |
+| Small improvement wins | 50 → 36 | 46 → 43 |
+| Average score of the bot | 11 → 29 | 57 → 65 |
+
+The small improvement is a cache and one more server in the first case, and one more worker in the second. `BeginnerBotTest` checks that the untouched board wins at most 1 of 60 and the small improvement more than half.
 
 **Hidden skill** starts at 300 and moves by 50 with a win or a loss, between 0 and 1000. It decides how many tries the next bot gets, and never leaves the server. All these numbers are in `balance.json`.
 
 **The server keeps the match,** in one table, `casual_match`: case, seed, both designs and scores, when building starts and ends, tests left, outcome, and what it did to the skill. Each change is one statement that checks and writes together, so two tabs cannot get a third test or end a match twice. A guest has one match at a time, and starting again goes back to it. A match belongs to the guest id, so signing up keeps it.
 
+**Coming back.** The browser keeps the board being built, for that match only, so closing the tab does not lose it. The clock runs on. If the time ran out while the player was away, Casual says so, with a link to the result, until the next match.
+
 | Call | Does |
 |---|---|
-| `GET /api/casual` | The rules, and the match this player is in |
+| `GET /api/casual` | The rules, the match this player is in, and the last one if its time ran out |
 | `POST /api/casual` | Starts a match, or goes on with the open one |
 | `GET /api/casual/{id}` | The match. The result only once it is over |
 | `POST /api/casual/{id}/test` | One of the two practice runs |
@@ -402,11 +417,11 @@ select count(bot_tries)::float / nullif(count(*), 0) from casual_match;
 
 It is 1 until there are other opponents.
 
-**Verified on 2026-12-27:** 219 backend tests against PostgreSQL and the production build. They cover a win, a loss and a draw, gaps of exactly 2 and 3 points, a deadline that passes, a third test, eight tests and eight submits at once, someone else's match, and the skill and badge counted once. Every second and every review of 48 runs on the Solo levels and Simulation, the same as before. In a browser, whole matches as a new guest at 320, 390 and 1280 px, with a reload while building, both cases, all three endings, the time running out, the opponent's design, and the badge in the profile after signing up. The guest homepage, Levels 1 and 14, accounts, profile and Simulation still work. Phones were emulated. Not yet tried on a real phone, and not online.
+**Verified on 2026-12-27,** before the changes above: 219 backend tests against PostgreSQL and the production build. They cover a win, a loss and a draw, gaps of exactly 2 and 3 points, a deadline that passes, a third test, eight tests and eight submits at once, someone else's match, and the skill and badge counted once. Every second and every review of 48 runs on the Solo levels and Simulation, the same as before. In a browser, whole matches as a new guest at 320, 390 and 1280 px, with a reload while building, both cases, all three endings, the time running out, the opponent's design, and the badge in the profile after signing up. The guest homepage, Levels 1 and 14, accounts, profile and Simulation still work. Phones were emulated. Not yet tried on a real phone, and not online.
 
 **Still open:**
 - With two cases, a player who comes back knows the hidden part. More cases are only new JSON files.
-- The first opponents are weak in "Everyone is back". Even the starting board can win there, when both score about 0 and it is cheaper.
+- In "Everyone is back" the untouched board still draws 15 of 60 matches, when the first bot finds nothing either.
 
 ## 18. Phase 2 questions
 

@@ -3,6 +3,8 @@ package game.search;
 import java.util.List;
 import java.util.Random;
 
+import game.engine.Balance;
+import game.engine.Balance.BotLevel;
 import game.engine.Components;
 import game.engine.Design;
 import game.engine.Engine;
@@ -19,18 +21,22 @@ public final class Bot {
 
 	private final Components components;
 
-	public Bot(Engine engine, Components components) {
+	private final int worthwhile;
+
+	public Bot(Engine engine, Components components, Balance balance) {
 		this.engine = engine;
 		this.components = components;
+		this.worthwhile = balance.casual().worthwhile();
 	}
 
 	/**
-	 * The same input always gives the same design, and every step on the way is one a player could have submitted.
+	 * The same input always gives the same design, and every step on the way is one a player could have submitted. An idea
+	 * is one or two changes. First it looks for one that clearly helps, and only then for smaller gains. Without one it
+	 * hands in the cheapest board that is just as good, because paying for next to nothing loses a match.
 	 *
 	 * @param known only what a player has been told, so a bot cannot prepare for the hidden parts either
-	 * @param tries ideas it looks at, good or bad. Each is one or two changes
 	 */
-	public Design build(Design start, Problem known, long seed, int tries) {
+	public Design build(Design start, Problem known, long seed, BotLevel strength) {
 		Moves moves = new Moves(components, known);
 		Random random = new Random(seed);
 		Result first = engine.run(start, known, seed);
@@ -38,22 +44,37 @@ public final class Bot {
 		Result bestResult = first;
 		Design current = start;
 		Result reached = first;
-		for (int i = 0; i < tries; i++) {
-			if (i > 0 && i % FRESH_START == 0) {
+		boolean found = false;
+		int left = strength.patience();
+		int sinceStart = 0;
+		while (left > 0) {
+			if (sinceStart == FRESH_START) {
 				current = start;
 				reached = first;
+				sinceStart = 0;
 			}
 			Design changed = change(current, moves, random);
 			if (random.nextBoolean()) {
 				// Some ideas only work together, such as a second server and the load balancer in front of it.
 				changed = change(changed, moves, random);
 			}
+			left--;
+			sinceStart++;
 			Result result = engine.run(changed, known, seed);
 			if (isBetter(result, reached)) {
 				current = changed;
 				reached = result;
 			}
-			if (isBetter(reached, bestResult)) {
+			int gain = reached.score().total() - first.score().total();
+			boolean cheaper = reached.overall().cost() < bestResult.overall().cost();
+			if (!found && gain >= worthwhile) {
+				found = true;
+				left = strength.tries();
+				sinceStart = 0;
+				best = current;
+				bestResult = reached;
+			}
+			else if (found ? isBetter(reached, bestResult) : cheaper) {
 				best = current;
 				bestResult = reached;
 			}

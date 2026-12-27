@@ -208,6 +208,8 @@ export interface FinalResult extends TestResult {
 export interface Lobby {
   /** The match this player is in, if any. */
   match: string | null
+  /** The last one, if its time ran out. */
+  missed: { id: string; opponent: string } | null
   readSeconds: number
   buildSeconds: number
   tests: number

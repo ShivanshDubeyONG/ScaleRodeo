@@ -41,19 +41,19 @@ class BotTest {
 		components = json.readValue(new ClassPathResource("components.json").getContentAsByteArray(), Components.class);
 		balance = json.readValue(new ClassPathResource("balance.json").getContentAsByteArray(), Balance.class);
 		engine = new Engine(components, balance);
-		bot = new Bot(engine, components);
+		bot = new Bot(engine, components, balance);
 		cases = new Cases(json, components).all();
 	}
 
-	private static Design build(Level level, long seed, int tries) {
-		return bot.build(level.startingDesign(), level.known(), seed, tries);
+	private static Design build(Level level, long seed, BotLevel strength) {
+		return bot.build(level.startingDesign(), level.known(), seed, strength);
 	}
 
-	private static double average(Level level, int tries) {
+	private static double average(Level level, BotLevel strength) {
 		return LongStream.range(0, SEEDS)
 			.map(number -> number * 7919 + 13) // seeds next to each other start alike
 			.parallel()
-			.mapToInt(seed -> engine.run(build(level, seed, tries), level.complete(), seed).score().total())
+			.mapToInt(seed -> engine.run(build(level, seed, strength), level.complete(), seed).score().total())
 			.average()
 			.orElseThrow();
 	}
@@ -62,14 +62,15 @@ class BotTest {
 	void theSameSeedGivesTheSameDesign() {
 		for (Level level : cases) {
 			for (long seed = 0; seed < 5; seed++) {
-				assertThat(build(level, seed, 20)).isEqualTo(build(level, seed, 20));
+				BotLevel strongest = balance.casual().bots().getLast();
+				assertThat(build(level, seed, strongest)).isEqualTo(build(level, seed, strongest));
 			}
 		}
 	}
 
 	@Test
 	void differentSeedsGiveDifferentOpponents() {
-		assertThat(LongStream.range(0, 20).mapToObj(seed -> build(cases.getFirst(), seed, 3)).distinct().count()).isGreaterThan(3);
+		assertThat(LongStream.range(0, 20).mapToObj(seed -> build(cases.getFirst(), seed, balance.casual().botFor(balance.casual().startSkill()))).distinct().count()).isGreaterThan(3);
 	}
 
 	@Test
@@ -77,7 +78,7 @@ class BotTest {
 		for (Level level : cases) {
 			for (BotLevel strength : balance.casual().bots()) {
 				for (long seed = 0; seed < 6; seed++) {
-					assertThat(DesignCheck.all(build(level, seed, strength.tries()), level.known(), components)).isEmpty();
+					assertThat(DesignCheck.all(build(level, seed, strength), level.known(), components)).isEmpty();
 				}
 			}
 		}
@@ -88,9 +89,9 @@ class BotTest {
 		for (Level level : cases) {
 			double weaker = -1;
 			for (BotLevel strength : balance.casual().bots()) {
-				double average = average(level, strength.tries());
-				System.out.printf(Locale.ENGLISH, "%s, %d tries: %.1f on average%n", level.id(), strength.tries(), average);
-				assertThat(average).as("%s, %d tries", level.id(), strength.tries()).isGreaterThan(weaker);
+				double average = average(level, strength);
+				System.out.printf(Locale.ENGLISH, "%s, patience %d and %d tries: %.1f on average%n", level.id(), strength.patience(), strength.tries(), average);
+				assertThat(average).as("%s, from skill %d", level.id(), strength.fromSkill()).isGreaterThan(weaker);
 				weaker = average;
 			}
 		}
@@ -101,10 +102,10 @@ class BotTest {
 		Balance.Casual rules = balance.casual();
 		int before = 0;
 		for (int skill = 0; skill <= rules.mostSkill(); skill += rules.skillStep()) {
-			int tries = rules.botFor(skill).tries();
-			assertThat(tries).isGreaterThanOrEqualTo(before);
-			before = tries;
+			int ideas = rules.botFor(skill).most();
+			assertThat(ideas).isGreaterThanOrEqualTo(before);
+			before = ideas;
 		}
-		assertThat(before).isEqualTo(rules.bots().getLast().tries());
+		assertThat(before).isEqualTo(rules.bots().getLast().most());
 	}
 }
