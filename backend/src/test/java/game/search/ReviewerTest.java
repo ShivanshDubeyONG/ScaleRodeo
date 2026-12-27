@@ -91,7 +91,7 @@ class ReviewerTest {
 		for (String[] taught : new String[][] { { "solo-7", "rate-limiter" }, { "solo-8", "event-stream" },
 				{ "solo-9", "waiting-room" }, { "solo-10", "fair-queue" },
 				{ "solo-11", "lease-cache" }, { "solo-12", "data-service" }, { "solo-13", "sharding" },
-				{ "solo-15", "checked-switch" } }) {
+				{ "solo-14", "id-generator" }, { "solo-15", "checked-switch" } }) {
 			Level level = level(taught[0]);
 			Review review = review(level, level.startingDesign());
 			assertThat(review.stronger()).as(taught[0]).isNotNull();
@@ -104,6 +104,8 @@ class ReviewerTest {
 		assertThat(bottleneck("solo-12").components()).containsExactly("database-1");
 		assertThat(bottleneck("solo-15").reason()).isEqualTo(Reason.MISSING);
 		assertThat(bottleneck("solo-15").components()).containsExactly("database-3", "database-4");
+		assertThat(bottleneck("solo-14").reason()).isEqualTo(Reason.TAKEN);
+		assertThat(bottleneck("solo-14").components()).containsExactly("database-1", "database-2");
 		// The first suggestion in Level 13 adds a database, and then records can be in either one.
 		Level level = level("solo-13");
 		Design two = review(level, level.startingDesign()).best().change().design();

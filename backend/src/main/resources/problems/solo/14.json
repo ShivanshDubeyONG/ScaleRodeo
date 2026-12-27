@@ -1,0 +1,101 @@
+{
+  "id": "solo-14",
+  "number": 14,
+  "chapter": 3,
+  "needsAccount": true,
+  "title": "Two parcels, one number",
+  "story": "Tagmoor prints labels for parcels, and every parcel needs a number of its own. Sharding splits the shops over two databases, because one cannot keep up. But each database counts for itself: 1, 2, 3. So both hand out the same numbers. When a number is already on another parcel, the new label is refused.",
+  "goal": "Answer at least 95% of requests within 300 ms. A label with a number that is already taken does not count.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 1214,
+  "flows": [
+    { "kind": "READ", "perSecond": 180, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 400, "from": 0, "to": 90 }
+  ],
+  "hiddenFlows": [
+    { "kind": "WRITE", "perSecond": 30, "from": 40, "to": 60 }
+  ],
+  "popular": {},
+  "queriesPerRead": 4,
+  "queriesPerWrite": 8,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "SLOW", "type": "database", "from": 62, "to": 72, "slowBy": 1.8 },
+    { "effect": "KILL", "type": "id-generator", "from": 78, "to": 81, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 500,
+  "goodCost": 330,
+  "offered": ["load-balancer", "app-server", "id-generator", "sharding", "cache", "database"],
+  "limits": { "database": 4 },
+  "uniqueIds": true,
+  "startingDesign": {
+    "nodes": [
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "sharding-1", "type": "sharding" },
+      { "id": "database-1", "type": "database" },
+      { "id": "database-2", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "app-server-1" },
+      { "from": "app-server-1", "to": "sharding-1" },
+      { "from": "sharding-1", "to": "database-1" },
+      { "from": "sharding-1", "to": "database-2" }
+    ]
+  },
+  "source": {
+    "title": "SERIAL, CockroachDB documentation by Cockroach Labs",
+    "url": "https://docs.cockroachlabs.com/docs/stable/serial"
+  },
+  "lesson": "A counter is only unique where it counts. Two databases that both start at 1 hand out the same numbers, and asking each other every time would slow them down. An ID generator puts its own number in front of its count, so 1-500 and 2-500 are different, and nobody has to ask. A second generator is safe too, as long as it has a number of its own.",
+  "simplified": "CockroachDB can make an id from the time, in steps of 10 microseconds, and the number of the machine that makes it, so no machine has to ask another one. Its documentation says such ids are very likely unique, except in extreme cases, and recommends random UUIDs for most new tables. It also has a counter that all machines share, which can get slow because they have to agree. In the game an ID generator is a part on the board, and an id is its own number followed by a plain count, which never repeats. That is our model, not their format. The shared counter, the time, random ids and the order of ids are left out. A parcel goes to a database by its shop, not by its number. Both databases start counting at 1, and a refused label has used up its number, as in CockroachDB. The company, the traffic, the slow database, the lost generator, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Two ID generators",
+      "design": {
+        "nodes": [
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "id-generator-1", "type": "id-generator" },
+          { "id": "id-generator-2", "type": "id-generator" },
+          { "id": "sharding-1", "type": "sharding" },
+          { "id": "database-1", "type": "database" },
+          { "id": "database-2", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "app-server-1" },
+          { "from": "app-server-1", "to": "id-generator-1" },
+          { "from": "app-server-1", "to": "id-generator-2" },
+          { "from": "app-server-1", "to": "sharding-1" },
+          { "from": "sharding-1", "to": "database-1" },
+          { "from": "sharding-1", "to": "database-2" }
+        ]
+      }
+    },
+    {
+      "name": "One ID generator and a third database",
+      "design": {
+        "nodes": [
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "id-generator-1", "type": "id-generator" },
+          { "id": "sharding-1", "type": "sharding" },
+          { "id": "database-1", "type": "database" },
+          { "id": "database-2", "type": "database" },
+          { "id": "database-3", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "app-server-1" },
+          { "from": "app-server-1", "to": "id-generator-1" },
+          { "from": "app-server-1", "to": "sharding-1" },
+          { "from": "sharding-1", "to": "database-1" },
+          { "from": "sharding-1", "to": "database-2" },
+          { "from": "sharding-1", "to": "database-3" }
+        ]
+      }
+    }
+  ]
+}

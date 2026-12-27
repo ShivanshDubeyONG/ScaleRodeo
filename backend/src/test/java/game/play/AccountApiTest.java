@@ -483,10 +483,10 @@ class AccountApiTest {
 			cleared++;
 			assertThat(browser.profile()).startsWith(xp + " XP, level " + (1 + xp / 50) + ", " + cleared + " cleared, ");
 		}
-		assertThat(browser.profile()).isEqualTo("270 XP, level 6, 9 cleared, 27 stars, [first-clear, three-stars]");
+		assertThat(browser.profile()).isEqualTo("300 XP, level 7, 10 cleared, 30 stars, [first-clear, three-stars]");
 		JsonNode progress = browser.ok("/api/profile", null).get("progress");
-		assertThat(progress.get("levels").asInt()).isEqualTo(14);
-		assertThat(progress.get("mostStars").asInt()).isEqualTo(42);
+		assertThat(progress.get("levels").asInt()).isEqualTo(15);
+		assertThat(progress.get("mostStars").asInt()).isEqualTo(45);
 
 		Browser other = new Browser();
 		other.signUp("other");

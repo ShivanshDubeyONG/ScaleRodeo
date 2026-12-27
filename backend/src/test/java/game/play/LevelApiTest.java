@@ -159,6 +159,10 @@ class LevelApiTest {
 			.andExpect(jsonPath("$.move").isEmpty());
 		web.perform(get("/api/levels/solo-13").with(player)).andExpect(jsonPath("$.busiest").isEmpty());
 		web.perform(get("/api/levels/solo-15").with(player)).andExpect(jsonPath("$.move.records").value(40000));
+		web.perform(get("/api/levels/solo-14").with(player)).andExpect(jsonPath("$.uniqueIds").value(true))
+			.andExpect(jsonPath("$.failures").doesNotExist())
+			.andExpect(jsonPath("$.referenceDesigns").doesNotExist());
+		web.perform(get("/api/levels/solo-14")).andExpect(status().isUnauthorized());
 		web.perform(get("/api/levels/solo-3")).andExpect(jsonPath("$.busiest").isEmpty());
 	}
 

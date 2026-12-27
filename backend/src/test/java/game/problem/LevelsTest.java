@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
@@ -46,10 +47,8 @@ class LevelsTest {
 
 	@Test
 	void chaptersHaveFiveLevelsEachAndOnlyTheFirstIsOpenToGuests() {
-		// Level 14 is missing until its source has been read. See PLAN.md.
 		assertThat(levels.all()).extracting(Level::id)
-			.containsExactlyElementsOf(
-					IntStream.rangeClosed(1, 15).filter(number -> number != 14).mapToObj(number -> "solo-" + number).toList());
+			.containsExactlyElementsOf(IntStream.rangeClosed(1, 15).mapToObj(number -> "solo-" + number).toList());
 		for (Level level : levels.all()) {
 			assertThat(level.chapter()).as(level.id()).isEqualTo((level.number() + 4) / 5);
 			assertThat(level.needsAccount()).as(level.id()).isEqualTo(level.number() > 5);
@@ -81,19 +80,20 @@ class LevelsTest {
 	void theScoresOfEveryLevelAreFixed() {
 		assertThat(levels.all()).filteredOn(level -> !level.startingDesign().nodes().isEmpty())
 			.extracting(level -> score(level, level.startingDesign()))
-			.containsExactly(4, 7, 2, 2, 0, 1, 46, 26, 33, 15, 0, 0, 45);
+			.containsExactly(4, 7, 2, 2, 0, 1, 46, 26, 33, 15, 0, 0, 18, 45);
 		assertThat(levels.all()).extracting(LevelsTest::references)
 			.containsExactly(List.of(100), List.of(87, 91), List.of(88, 93), List.of(88, 93, 86), List.of(91, 87),
 					List.of(95, 93), List.of(90, 89), List.of(100, 94), List.of(98, 94), List.of(100, 91),
-					List.of(89, 96), List.of(100, 89), List.of(94, 97), List.of(93, 93));
+					List.of(89, 96), List.of(100, 89), List.of(94, 97), List.of(91, 92), List.of(93, 93));
 	}
 
 	/** A level that can be won without what it teaches does not teach it. */
 	@Test
 	void theComponentALevelTeachesIsMissingAtFirstAndInEveryGoodDesign() {
-		Map<String, String> taught = Map.of("solo-6", "queue", "solo-7", "rate-limiter", "solo-8", "event-stream", "solo-9",
+		Map<String, String> taught = new HashMap<>(Map.of("solo-6", "queue", "solo-7", "rate-limiter", "solo-8", "event-stream", "solo-9",
 				"waiting-room", "solo-10", "fair-queue", "solo-11", "lease-cache", "solo-13", "sharding", "solo-15",
-				"checked-switch");
+				"checked-switch"));
+		taught.put("solo-14", "id-generator");
 		taught.forEach((id, type) -> {
 			Level level = levels.find(id).orElseThrow();
 			assertThat(level.startingDesign().nodes()).as(id).noneMatch(node -> node.type().equals(type));
@@ -126,7 +126,7 @@ class LevelsTest {
 	@Test
 	void chapterThreeLendsItsPartsOnlyWhereTheyAreTaught() {
 		Map<String, List<String>> lent = Map.of("lease-cache", List.of("solo-11"), "data-service", List.of("solo-12"), "sharding",
-				List.of("solo-12", "solo-13"), "early-switch", List.of("solo-15"), "checked-switch", List.of("solo-15"));
+				List.of("solo-12", "solo-13", "solo-14"), "id-generator", List.of("solo-14"), "early-switch", List.of("solo-15"), "checked-switch", List.of("solo-15"));
 		lent.forEach((type, ids) -> assertThat(levels.all()).as(type)
 			.filteredOn(level -> level.offered().contains(type))
 			.extracting(Level::id)
@@ -149,7 +149,7 @@ class LevelsTest {
 		Problem uneven = level.complete();
 		Problem even = new Problem(uneven.seconds(), uneven.flows(), uneven.trafficVariation(), Map.of(), uneven.queriesPerRead(),
 				uneven.queriesPerWrite(), uneven.distanceMs(), uneven.maxLagSeconds(), 0, 0, uneven.failures(),
-				uneven.delayLimitMs(), uneven.target(), uneven.budget(), uneven.goodCost(), uneven.offered(), uneven.limits(), null);
+				uneven.delayLimitMs(), uneven.target(), uneven.budget(), uneven.goodCost(), uneven.offered(), uneven.limits(), null, false);
 		assertThat(engine.run(level.startingDesign(), even, level.seed()).score().total()).isGreaterThanOrEqualTo(95);
 		assertThat(level.flows()).as("traffic is steady").allMatch(flow -> flow.from() == 0 && flow.to() == level.seconds());
 		assertThat(level.hiddenFlows()).isEmpty();
@@ -175,6 +175,50 @@ class LevelsTest {
 		assertThat(score(level, board(3, "cache", 1, null, 1, 0))).as("a cache").isLessThan(30);
 		assertThat(score(level, board(3, null, 0, null, 3, 0))).as("three databases and no sharding").isLessThan(70);
 		assertThat(score(level, board(3, null, 0, "sharding", 3, 0))).isGreaterThanOrEqualTo(85);
+	}
+
+	/** Same boards, same traffic: without the need for unique ids nothing would be wrong at the start. */
+	@Test
+	void takenNumbersAreWhatIsWrongInLevelFourteen() {
+		Level level = levels.find("solo-14").orElseThrow();
+		Problem asked = level.known();
+		Problem careless = new Problem(asked.seconds(), asked.flows(), asked.trafficVariation(), Map.of(), asked.queriesPerRead(),
+				asked.queriesPerWrite(), 0, 0, 0, 0, List.of(), asked.delayLimitMs(), asked.target(), asked.budget(), asked.goodCost(),
+				asked.offered(), asked.limits(), null, false);
+		assertThat(engine.run(level.startingDesign(), careless, level.seed()).score().total()).isGreaterThanOrEqualTo(95);
+		assertThat(engine.run(level.startingDesign(), asked, level.seed()).score().total()).isLessThan(50);
+
+		Result start = engine.run(level.startingDesign(), level.complete(), level.seed());
+		assertThat(taken(start, 0)).isGreaterThan(190);
+		assertThat(start.timeline()).allMatch(second -> taken(start, second.second()) > 100);
+		for (Level.Reference reference : level.referenceDesigns()) {
+			Result result = engine.run(reference.design(), level.complete(), level.seed());
+			assertThat(result.timeline()).as(reference.name()).allMatch(second -> taken(result, second.second()) == 0);
+			assertThat(written(result)).as(reference.name()).isGreaterThan(1.5 * written(start));
+		}
+	}
+
+	/** One database counts right, but cannot keep up. More of anything else keeps handing out the same numbers. */
+	@Test
+	void levelFourteenCannotBeWonByLettingWritesGo() {
+		Level level = levels.find("solo-14").orElseThrow();
+		Design one = new Design(List.of(new Node("app-server-1", "app-server"), new Node("database-1", "database")),
+				List.of(new Link("users", "app-server-1"), new Link("app-server-1", "database-1")));
+		assertThat(DesignCheck.all(one, level.complete(), components)).isEmpty();
+		assertThat(score(level, one)).as("one database").isLessThan(30);
+		assertThat(score(level, board(2, null, 0, "sharding", 3, 0))).as("a third database").isLessThan(50);
+		assertThat(score(level, board(2, "cache", 1, "sharding", 2, 0))).as("a cache").isLessThan(50);
+	}
+
+	private static double taken(Result result, int second) {
+		return result.timeline().get(second).components().stream()
+			.filter(component -> component.ids() != null)
+			.mapToDouble(component -> component.ids().taken())
+			.sum();
+	}
+
+	private static double written(Result result) {
+		return result.timeline().stream().mapToDouble(Result.Second::good).sum();
 	}
 
 	@Test
