@@ -73,12 +73,15 @@ export function Results({ title, rules, design, result, headline, children }: Pr
           <div className="score">
             <h2>{title}</h2>
             <strong>{final.score.total}</strong>
-            <Stars count={final.score.stars} size={30} />
+            <div>
+              <small>Score rating</small>
+              <Stars count={final.score.stars} size={30} />
+            </div>
           </div>
         )}
         <p>
-          <strong className={overall.goalMet ? 'ok' : 'bad'}>{overall.goalMet ? 'Goal met' : 'Goal missed'}.</strong>{' '}
-          {percent(overall.goodShare)} good in normal time, needs {percent(rules.target)}.
+          <strong className={overall.goalMet ? 'ok' : 'bad'}>{headline ? 'Goal' : 'Level objective'} {overall.goalMet ? 'met' : 'missed'}.</strong>{' '}
+          {percent(overall.goodShare)} good in normal time, target {percent(rules.target)}.
         </p>
         <ReviewSummary review={final.review} design={design} />
       </section>

@@ -24,7 +24,7 @@
 ## Level 2
 
 - **The hidden surge lasts 6 seconds, not 8.** At 8, the cheaper reference design scored 80, under the 85 a reference design needs. At 6 it scores 87 and still misses the 98% goal, so spare capacity is still worth paying for.
-- **Goal met and stars are separate.** Stars follow the total score, so a cheap design can earn 3 stars and miss the goal. The result says both.
+- **Goal met and stars are separate.** Stars follow the total score, so a cheap design can earn 3 stars and miss the goal. The result shows both, as "Score rating" and "Level objective".
 
 ## Levels 1, 3, 4 and 5
 
