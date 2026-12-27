@@ -1,5 +1,5 @@
 import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { Design, Rules, Second, State } from '../api.ts'
+import type { Design, Rules, Second, Shard, State } from '../api.ts'
 import { nodeName, STATES, whole } from '../names.ts'
 import { Character } from './characters.tsx'
 import { layout, plateWidth, type Point, tapPoints, USERS } from './layout.ts'
@@ -23,6 +23,8 @@ interface Props {
   offered: Rules['offered']
   /** The moment of a replay to show. */
   moment?: Second
+  /** What a shard shows about itself in a replay. */
+  badge?: (shard: Shard) => { text: string; bad: boolean } | undefined
   editing?: Editing
 }
 
@@ -48,7 +50,7 @@ function button(label: string, press: () => void, pressed: boolean) {
 const BAR: Record<State, string> = { IDLE: 'good', BUSY: 'late', STRUGGLING: 'failed', DOWN: 'down' }
 
 /** Fills its frame. A board that needs more room than that scrolls inside it. */
-export function Board({ design, offered, moment, editing }: Props) {
+export function Board({ design, offered, moment, badge, editing }: Props) {
   const frame = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState<{ width: number; height: number }>()
 
@@ -61,12 +63,14 @@ export function Board({ design, offered, moment, editing }: Props) {
     return () => watcher.disconnect()
   }, [])
 
-  // A board wider than its frame starts in the middle, where traffic comes in.
+  // A board wider than its frame starts in the middle, where traffic comes in. One that splits records starts at its databases.
   const mounted = !!room
+  const split = !!moment?.components.some((c) => c.shard)
   useLayoutEffect(() => {
     const element = frame.current!
     if (element.clientWidth < 700) element.scrollLeft = (element.scrollWidth - element.clientWidth) / 2
-  }, [mounted])
+    if (split) element.scrollTop = element.scrollHeight
+  }, [mounted, split])
 
   // A new component may land outside the frame.
   const before = useRef(design.nodes.length)
@@ -92,12 +96,12 @@ export function Board({ design, offered, moment, editing }: Props) {
 
   return (
     <div className="board-frame" ref={frame}>
-      {room && <Drawing design={design} offered={offered} moment={moment} editing={editing} room={room} />}
+      {room && <Drawing design={design} offered={offered} moment={moment} badge={badge} editing={editing} room={room} />}
     </div>
   )
 }
 
-function Drawing({ design, offered, moment, editing, room }: Props & { room: { width: number; height: number } }) {
+function Drawing({ design, offered, moment, badge, editing, room }: Props & { room: { width: number; height: number } }) {
   const map = useMemo(() => layout(design, offered, room), [design, offered, room])
   const { size, places, gate, wide, pipe: [edge, inside] } = map
   const [above, below] = [size.art * 0.875, size.art * 0.125]
@@ -195,6 +199,8 @@ function Drawing({ design, offered, moment, editing, room }: Props & { room: { w
         const mark = node.id === source ? ' selected' : editing?.targets.includes(node.id) ? ' target' : ''
         const bar = size.label * 0.55
         const labelY = y + below
+        const note = second?.shard && badge?.(second.shard)
+        const noteWidth = note ? note.text.length * size.label * 0.56 + 14 : 0
         return (
           <g key={node.id} data-node={node.id} data-state={second?.state} className={`node${mark}`} {...press(node.id, label)}>
             <rect className="touch" x={x - Math.max(44, width / 2)} y={y - above} width={Math.max(88, width)} height={above + below + size.labelHeight} />
@@ -219,6 +225,12 @@ function Drawing({ design, offered, moment, editing, room }: Props & { room: { w
                 </g>
                 <rect className="plate rim" x={x - width / 2} y={labelY} width={width} height={size.labelHeight} rx={size.label * 0.7} />
               </>
+            )}
+            {note && (
+              <g className={note.bad ? 'holds bad' : 'holds'}>
+                <rect x={x - noteWidth / 2} y={labelY - size.label * 1.5} width={noteWidth} height={size.label * 1.4} rx={size.label * 0.7} />
+                <text x={x} y={labelY - size.label * 0.45} fontSize={size.label}>{note.text}</text>
+              </g>
             )}
             <text className="name" x={x} y={labelY + size.label * 1.18} fontSize={size.label}>{name}</text>
           </g>

@@ -1,4 +1,4 @@
-import type { Design, Kind, Part, State } from './api.ts'
+import type { Design, Kind, Part, Rules, Shard, State } from './api.ts'
 
 export const APP_NAME = 'Scale Rodeo'
 
@@ -18,6 +18,11 @@ const COMPONENTS: Record<string, string> = {
   // Two ways to run a checkout queue, only for the levels about checkout. The ids are older than the names.
   'waiting-room': 'Lottery queue',
   'fair-queue': 'Ordered queue',
+  'lease-cache': 'Lease cache',
+  sharding: 'Sharding',
+  'data-service': 'Data service',
+  'early-switch': 'Early switch',
+  'checked-switch': 'Checked switch',
 }
 
 /** What it does, in a few words. */
@@ -35,10 +40,15 @@ const ROLES: Record<string, string> = {
   'rate-limiter': 'Throws out extra requests',
   'waiting-room': 'Checkout queue for this level. Everyone waiting has the same chance',
   'fair-queue': 'Checkout queue for this level. People get in by order of arrival',
+  'lease-cache': 'A cache that lets one request fetch what is missing while the others wait',
+  sharding: 'Sends each record to the database that has it',
+  'data-service': 'Sharding that asks once for everyone who wants the same thing',
+  'early-switch': 'Sharding that moves to new databases on a fixed second, ready or not',
+  'checked-switch': 'Sharding that moves to new databases once they have every record',
 }
 
 /** Solo chapters, by number. */
-export const CHAPTERS: Record<number, string> = { 1: 'First users', 2: 'Traffic spikes' }
+export const CHAPTERS: Record<number, string> = { 1: 'First users', 2: 'Traffic spikes', 3: 'Growing data' }
 
 /** What each badge is called, what it is for, and who is on it. */
 export const BADGES: Record<string, { name: string; meaning: string; character: string }> = {
@@ -82,6 +92,19 @@ export function abilityOf(part: Part): string {
   if (holdsPeople(part.type)) return `Lets in ${whole(part.admits)}/s`
   if (part.type === 'rate-limiter') return `${whole(part.admits)}/s for each caller`
   return `${whole(part.capacity)} ${unitOf(part.type)}/s`
+}
+
+/** Never rounded up to 100%, because the last records matter too. */
+export const copied = (shard: Shard) => `${Math.floor(shard.copied * 100 + 1e-9)}%`
+
+/** Record number r lives on shard r % of, so shard 2 of 3 has records 2, 5, 8 and so on. */
+export const recordsOf = ({ number, of }: Shard) => [number, number + of, number + 2 * of].join(', ')
+
+/** The one thing about a shard worth showing on the board itself. */
+export function shardBadge(rules: Pick<Rules, 'busiest' | 'move'>, shard: Shard): { text: string; bad: boolean } | undefined {
+  if (rules.move) return shard.copied < 1 ? { text: `${copied(shard)} copied`, bad: shard.inUse } : undefined
+  if (rules.busiest) return shard.busiest > 0 ? { text: 'Busiest', bad: false } : undefined
+  return { text: `${recordsOf(shard)}…`, bad: false }
 }
 
 /** "App server", or "App server 2" when the design has more than one. The number comes from the id, so it never changes. */

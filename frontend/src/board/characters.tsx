@@ -8,10 +8,15 @@ export type Family = 'traffic' | 'compute' | 'storage' | 'messaging' | 'protecti
 const FAMILIES: Record<string, Family> = {
   cdn: 'traffic',
   'load-balancer': 'traffic',
+  sharding: 'traffic',
+  'data-service': 'traffic',
+  'early-switch': 'traffic',
+  'checked-switch': 'traffic',
   'app-server': 'compute',
   worker: 'compute',
   database: 'storage',
   cache: 'storage',
+  'lease-cache': 'storage',
   'read-replica': 'storage',
   'object-storage': 'storage',
   queue: 'messaging',
@@ -410,6 +415,88 @@ const Cache: Drawing = ({ state }) => {
   )
 }
 
+/** The cache with one ticket to give out: whoever has it fetches, the others wait. */
+const LeaseCache: Drawing = ({ state }) => (
+  <>
+    <Cache state={state} />
+    <g transform="rotate(-10 196 176)">
+      <path d="M168 156 H224 V168 A8 8 0 0 0 224 184 V196 H168 V184 A8 8 0 0 0 168 168Z" fill={gear(state, '#ffd02e', OFF.light)} strokeWidth={6} />
+      <path d="M190 168 l8 -5 V188" fill="none" strokeWidth={7} />
+    </g>
+    <path d="M58 88 Q120 52 182 88" fill="none" strokeWidth={20} />
+    <path d="M58 88 Q120 52 182 88" fill="none" stroke={gear(state, '#2f7bff')} strokeWidth={8} />
+  </>
+)
+
+/** A sorter with a rack of pigeonholes on its back: every letter has one place where it belongs. The gear differs. */
+const sorter = (cap: string, item: (state: State) => ReactNode): Drawing => ({ state }) => {
+  const p = paint(state, { base: '#ff9a1f', shade: '#e0740a', feet: '#9c4a06', light: '#ffc061', hand: '#ffb84f' })
+  const letter = (x: number, y: number) => <path d={`M${x} ${y} h16 v11 h-16Z`} fill="#FFFFFF" strokeWidth={4} />
+  return (
+    <>
+      <rect x={22} y={70} width={196} height={92} rx={10} fill={gear(state, '#C98A4B', OFF.light)} />
+      <path d="M24 116 H216 M54 72 V160 M186 72 V160" fill="none" strokeWidth={6} />
+      {letter(30, 97)}
+      {letter(30, 143)}
+      {letter(194, 97)}
+      <Smoke state={state} />
+      <Arm d="M66 150 Q38 158 40 184" fill={p.shade} />
+      <Arm d="M174 150 Q200 156 200 178" fill={p.shade} />
+      <Feet fill={p.feet} xs={[78, 130]} />
+      <rect x={60} y={66} width={120} height={140} rx={34} fill={p.base} />
+      <path d="M63 164 H177 V172 Q177 203 146 203 H94 Q63 203 63 172Z" fill={p.shade} stroke="none" />
+      <path d="M62 78 Q62 34 120 34 Q178 34 178 78Z" fill={gear(state, cap)} />
+      <path d="M52 80 Q120 58 188 80 Q168 96 120 90 Q72 96 52 80Z" fill={gear(state, INK, OFF.feet)} />
+      <path d="M108 46 h24 v16 h-24Z" fill="#FFFFFF" strokeWidth={5} />
+      <Eyes state={state} y={119} apart={23} size={[16, 18]} lid={p.shade} />
+      <Mouth state={state} y={150}><path d="M104 146 Q120 162 136 146" fill="none" /></Mouth>
+      <Sweat state={state} x={170} y={100} />
+      <circle cx={40} cy={186} r={15} fill={p.hand} />
+      {item(state)}
+      <circle cx={200} cy={184} r={14} fill={p.hand} />
+    </>
+  )
+}
+
+const Sharding = sorter('#2f7bff', () => (
+  <g transform="rotate(-8 202 164)">
+    <rect x={176} y={144} width={54} height={36} rx={5} fill="#FFFFFF" strokeWidth={6} />
+    <path d="M178 147 L203 166 L228 147" fill="none" strokeWidth={5} />
+  </g>
+))
+
+/** One letter for many people. */
+const DataService = sorter('#1fb3ad', (state) => (
+  <g strokeWidth={5}>
+    <rect x={172} y={128} width={48} height={32} rx={5} fill="#FFFFFF" />
+    <rect x={178} y={138} width={48} height={32} rx={5} fill="#FFFFFF" />
+    <rect x={184} y={148} width={48} height={32} rx={5} fill="#FFFFFF" />
+    <path d="M186 151 L208 167 L230 151" fill="none" />
+    <circle cx={186} cy={132} r={13} fill={gear(state, '#ffd02e', OFF.light)} />
+    <path d="M183 129 l5 -3 V139" fill="none" />
+  </g>
+))
+
+/** An alarm clock: it goes when the clock says so. */
+const EarlySwitch = sorter('#e8453c', (state) => (
+  <g strokeWidth={6}>
+    <path d="M182 128 l-8 8 M220 128 l8 8" fill="none" strokeWidth={9} />
+    <circle cx={201} cy={152} r={25} fill="#FFFFFF" />
+    <circle cx={201} cy={152} r={18} fill={gear(state, '#ffe9e2', OFF.light)} strokeWidth={4} />
+    <path d="M201 140 V153 L211 158" fill="none" strokeWidth={5} />
+  </g>
+))
+
+/** A checklist with everything ticked. */
+const CheckedSwitch = sorter('#2f9e45', (state) => (
+  <g strokeWidth={5} transform="rotate(6 202 152)">
+    <rect x={178} y={122} width={48} height={60} rx={6} fill="#FFFFFF" strokeWidth={6} />
+    <rect x={191} y={115} width={22} height={13} rx={4} fill={gear(state, '#ffd02e', OFF.light)} />
+    <path d="M186 141 l5 5 l9 -10 M186 161 l5 5 l9 -10" fill="none" stroke={gear(state, '#2f9e45', OFF.feet)} strokeWidth={6} />
+    <path d="M207 142 h11 M207 162 h11" />
+  </g>
+))
+
 const Queue: Drawing = ({ state }) => {
   const p = paint(state, { base: '#2ad1c9', shade: '#17aeb0', feet: '#0a5560', light: '#a5f3ee', hand: '#FFFFFF' })
   const suit = gear(state, '#0e8e95')
@@ -575,6 +662,11 @@ const DRAWINGS: Record<string, Drawing> = {
   'read-replica': ReadReplica,
   'object-storage': ObjectStorage,
   cache: Cache,
+  'lease-cache': LeaseCache,
+  sharding: Sharding,
+  'data-service': DataService,
+  'early-switch': EarlySwitch,
+  'checked-switch': CheckedSwitch,
   queue: Queue,
   'event-stream': EventStream,
   'rate-limiter': RateLimiter,

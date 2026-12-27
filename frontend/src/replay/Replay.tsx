@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react'
 import type { Design, Overall, Rules, Second } from '../api.ts'
 import { Board } from '../board/Board.tsx'
 import { NodeCard } from '../board/PartCard.tsx'
-import { whole } from '../names.ts'
+import { shardBadge, whole } from '../names.ts'
 import { Side } from '../screens/Frame.tsx'
 import { stats } from '../screens/Results.tsx'
 import { describe, explain, worstOf } from './explain.ts'
@@ -57,7 +57,7 @@ export function Replay({ design, rules, result, from, news, onPick, hud, results
   const nameOf = (part: keyof typeof PART_NAMES) => (part === 'failed' && lines.length ? 'Lost' : PART_NAMES[part])
   const looking = moment.components.find((c) => c.id === picked)
   const fresh = news && (news.failed || (!playing && !picked && at === (from ?? 0)))
-  const words = fresh ? news.text : looking ? describe(design, looking) : explain(design, moment, rules)
+  const words = fresh ? news.text : looking ? describe(design, looking, rules) : explain(design, moment, rules)
   const shown = looking ?? worstOf(moment)
 
   return (
@@ -69,6 +69,7 @@ export function Replay({ design, rules, result, from, news, onPick, hud, results
           design={design}
           offered={rules.offered}
           moment={moment}
+          badge={(shard) => shardBadge(rules, shard)}
           editing={{
             selection: picked ? { node: picked } : null,
             targets: [],

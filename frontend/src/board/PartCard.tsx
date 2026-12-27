@@ -1,5 +1,5 @@
 import type { ComponentSecond, Design, Rules } from '../api.ts'
-import { abilityOf, componentName, holdsPeople, holdsTasks, nodeName, roleOf, STATES, whole } from '../names.ts'
+import { abilityOf, componentName, copied, holdsPeople, holdsTasks, nodeName, roleOf, STATES, whole } from '../names.ts'
 import { Character, familyOf } from './characters.tsx'
 
 /** What a component is and what it can take, before anything runs. */
@@ -41,6 +41,10 @@ export function NodeCard({ design, rules, id, second }: { design: Design; rules:
         {second?.line && second.line.longestSeconds >= 1 && <Row name="Longest wait" value={`${second.line.longestSeconds} s`} />}
         {second?.line && second.line.outOfTurn >= 1 && <Row name="Out of turn" value={`${whole(second.line.outOfTurn)}/s`} bad />}
         {second?.limited != null && <Row name="Turned away" value={`${whole(second.limited)}/s`} />}
+        {second?.shard && <Row name="Shard" value={`${second.shard.number} of ${second.shard.of}`} />}
+        {second?.shard && rules.move && <Row name="Records copied" value={copied(second.shard)} bad={second.shard.inUse && second.shard.copied < 1} />}
+        {second?.shard && rules.busiest && <Row name="For the busiest one" value={`${whole(second.shard.busiest)}/s`} />}
+        {rules.busiest?.leavesEvery && second?.hitShare != null && <Row name="Had the answer" value={`${Math.round(second.hitShare * 100)}%`} />}
         {second && second.errors >= 1 && <Row name={second.line ? 'Lost' : 'Failed'} value={`${whole(second.errors)}/s`} bad />}
         <Row name="Cost" value={`$${part.cost}`} />
       </dl>

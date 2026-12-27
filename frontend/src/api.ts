@@ -22,7 +22,20 @@ export interface ComponentSecond {
   limited: number | null
   /** What happened in a line with a time limit. */
   line: { letIn: number; outOfTurn: number; gaveUp: number; longestSeconds: number } | null
+  /** Which records a database behind sharding has. */
+  shard: Shard | null
   state: State
+}
+
+export interface Shard {
+  number: number
+  of: number
+  /** Queries this second for what everyone wants. */
+  busiest: number
+  /** Share of its records it has. */
+  copied: number
+  /** Whether requests are sent to it yet. */
+  inUse: boolean
 }
 
 export interface Second {
@@ -31,7 +44,7 @@ export interface Second {
   retries: number
   good: number
   late: number
-  /** Answered by a replica that was too far behind. */
+  /** Answered with old data, or by a database that does not have the record. */
   old: number
   failed: number
   /** Answered in time, but let in out of turn. */
@@ -87,6 +100,10 @@ export interface Rules {
   maxWaitSeconds: number
   /** Orders let in further ahead of someone still waiting count as out of turn, 0 if nobody counts. */
   fairWithinSeconds: number
+  /** One thing that many reads ask for, if the level is about that. */
+  busiest?: { share: number; leavesEvery: number | null } | null
+  /** Records that change databases during the test. */
+  move?: { from: string[]; records: number; copyPerSecond: number; earlyAt: number } | null
   delayLimitMs: number
   target: number
   /** Missing where money is no object. */
@@ -157,7 +174,7 @@ export interface Review {
   bottleneck: {
     /** Empty if only the distance is to blame. */
     components: string[]
-    reason: 'DOWN' | 'OVERLOADED' | 'SLOW' | 'BEHIND' | 'FAR' | 'WAITED' | 'UNFAIR'
+    reason: 'DOWN' | 'OVERLOADED' | 'SLOW' | 'BEHIND' | 'FAR' | 'WAITED' | 'UNFAIR' | 'MISSING' | 'ASTRAY'
     requests: number
     allRequests: number
     worstSecond: number

@@ -24,7 +24,7 @@ function describe(change: Change, before: Design): { action: string; how: string
   const remove = change.disconnected.length ? `Remove the connection ${links(change.disconnected)}.` : ''
   if (change.kind === 'ADD') {
     const type = change.design.nodes.find((node) => node.id === change.node)!.type
-    return { action: `Add one ${inSentence(type)}`, how: `${connect} ${remove}`.trim() }
+    return { action: type === 'sharding' ? 'Add Sharding' : `Add one ${inSentence(type)}`, how: `${connect} ${remove}`.trim() }
   }
   if (change.kind === 'SWAP') {
     const type = inSentence(change.design.nodes.find((node) => node.id === change.node)!.type)
@@ -50,6 +50,8 @@ function Bottleneck({ review, design }: { review: Review; design: Design }) {
     FAR: 'Files that were not on a CDN had to travel far.',
     WAITED: queue ? 'kept tasks waiting too long. Only workers empty it.' : 'kept people waiting too long. Some gave up or never got in.',
     UNFAIR: 'let people in before others who came earlier.',
+    MISSING: 'took over before all of the records were copied. What was left behind is gone.',
+    ASTRAY: 'were asked for records that another database has. Nothing here knows which one has what.',
   }[found.reason]
   return (
     <>

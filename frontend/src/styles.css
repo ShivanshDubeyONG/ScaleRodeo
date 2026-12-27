@@ -288,6 +288,8 @@ i.failed { background: var(--failed); }
 .users.selected path { fill: var(--yellow); }
 .plate { fill: #fff; stroke: var(--ink); stroke-width: 3; }
 .plate.rim { fill: none; }
+.holds rect { fill: #fff; stroke: var(--ink); stroke-width: 2; }
+.holds.bad rect { fill: #ffd9d3; }
 .board .track { fill: #d8dee8; }
 .board .fill.down { fill: #7d8799; }
 .touch { fill: transparent; }
