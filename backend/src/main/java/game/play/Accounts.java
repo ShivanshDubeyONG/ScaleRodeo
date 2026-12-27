@@ -14,11 +14,13 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import game.play.Players.Player;
+
 /** The account table. An account owns one guest, and that guest's attempts are its progress. */
 @Repository
 class Accounts implements UserDetailsService {
 
-	/** Who is signed in. */
+	/** A row of the table, for checking a password. Players has what the rest of the app gets to see. */
 	record Account(UUID guestId, String name, String password) implements UserDetails {
 
 		@Override
@@ -54,7 +56,7 @@ class Accounts implements UserDetailsService {
 
 	/** Claims this guest, or a new one if there is none. All or nothing, and a guest can be claimed only once. */
 	@Transactional
-	Account create(String name, String passwordHash, Optional<UUID> guest) {
+	Player create(String name, String passwordHash, Optional<UUID> guest) {
 		UUID owned = guest.orElseGet(attempts::newGuest);
 		try {
 			int added = db.sql("insert into account (guest_id, name, password) values (?, ?, ?) on conflict (guest_id) do nothing")
@@ -67,7 +69,7 @@ class Accounts implements UserDetailsService {
 		catch (DuplicateKeyException sameName) {
 			throw new NameTaken();
 		}
-		return new Account(owned, name, passwordHash);
+		return new Player(owned, name);
 	}
 
 	@Override

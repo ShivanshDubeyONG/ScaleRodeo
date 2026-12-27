@@ -65,7 +65,11 @@
 - **Signing in does not merge** what was played as a guest in that browser. It may be someone else's.
 - **No email address,** so there is less personal data to look after, and no password reset yet.
 - **No CSRF tokens.** Both cookies are `SameSite=Lax` and every POST must be JSON, which a form on another site cannot send. If either ever changes, tokens are needed.
-- **Sessions last 30 days, in memory.** Guests get none. Spring Session JDBC is approved, to keep them in PostgreSQL, and comes in a separate pass before launch together with a limit on password guessing.
+- **Sessions last 30 days, in PostgreSQL,** with Spring Session JDBC. Guests get none.
+- **A session holds two plain texts, not Spring Security's own objects.** Those are saved in a form that a newer version may not be able to read, and a session lasts longer than a version. It also means that no password or hash can end up in it.
+- **5 wrong passwords, then 1 minute.** That is at most 7,200 guesses a day for a name, and a player who forgot theirs is not kept out for long.
+- **A try is counted before the password is checked,** in one statement in PostgreSQL. Otherwise many guesses at once would all be checked before the first was counted.
+- **Tries are counted by name, not by address,** because a whole class can share one address.
 - **Guests are asked to play first.** The homepage never asks for an account. That happens only where one is needed.
 
 ## Progress

@@ -2,7 +2,7 @@
 
 Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. Later phases are planned when they arrive.
 
-- **Phase 2, "a reason to return":** being built. **Checkpoints 1 to 6 of 7 are finished.** Checkpoint 7 has not been started. See sections 11 to 19.
+- **Phase 2, "a reason to return":** being built. **Checkpoints 1 to 6 of 7 are finished.** The account hardening before checkpoint 7 is finished too. Checkpoint 7 has not been started. See sections 11 to 20.
 - **Phase 1, "is it fun?":** built, approved on 2026-12-27 with the defaults in section 10. **Not passed yet:** the owner put off the 30-student playtest on 2026-12-27 and approved building Phase 2 before it. Its "Done when" in section 1 is unchanged and still open.
 
 # Phase 1
@@ -215,7 +215,7 @@ Each has a default that applies if you approve the plan as it is.
 2. **Score details.** `MVP.md` gives the 60/20/20 weights but not how points are earned. *Default: the rules in section 4.*
 3. **Solo limits.** `MVP.md` sets timers and test runs only for matches. *Default: no timer and unlimited test runs in Solo.*
 4. **Level 5 source.** The current link is a third-party summary mostly about splitting databases. *Default: use [Figma's own post](https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/), which covers adding read replicas and their limits.*
-5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.* See question 1 in section 19.
+5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.* See question 1 in section 20.
 6. **Design samples.** *Resolved: they are in `design/`, as a page and a PDF.*
 7. **Hosting.** *Default: choose after step 6. It must be free or very cheap, and must not sleep when idle. Anything paid is asked about first.* Chosen on 2026-12-27: Railway's 30-day trial, online since 2026-12-27. That address is the Phase 1 demo. The full launch is planned on Render, see checkpoint 7.
 
@@ -270,9 +270,9 @@ An account owns one guest, and that guest's attempts are its progress. Signing u
 **Verified on 2026-12-27:** 107 backend tests against PostgreSQL, 12 of them for accounts through a real server. In emulated phones at 320, 360 and 390 px and on desktop: Level 2 as a guest, sign up, reload, sign out, sign in, then a second person on the same browser. Also with a copy of the local database from before accounts: a guest with 6 attempts at Level 2 signed up and kept best 91 and 3 stars, and all 159 old attempts were unchanged. Not yet tried on a real phone, and not online.
 
 **Still open:**
-- **A restart signs everyone out,** because sessions are kept in memory. Progress is safe, but whoever plays on without noticing plays as a new guest. Fixed in the account hardening pass in section 12, with Spring Session JDBC.
+- **A restart signs everyone out,** because sessions are kept in memory. Progress is safe, but whoever plays on without noticing plays as a new guest. *Fixed on 2026-12-27, see section 19.*
 - **A forgotten password cannot be reset,** because no email address is asked for. The sign-up page says so.
-- **Password guessing is not limited** beyond BCrypt being slow. Fixed in the same pass.
+- **Password guessing is not limited** beyond BCrypt being slow. *Fixed on 2026-12-27, see section 19.*
 
 ## 14. Checkpoint 2: profile, XP and badges
 
@@ -461,7 +461,41 @@ What each puzzle leaves out of its source is in its file, under `simplified`. Co
 - With three puzzles, each comes back every third day, and a player who remembers it knows the answer. More puzzles are only new JSON files.
 - Nobody has timed the 60 seconds with real players yet.
 
-## 19. Phase 2 questions
+## 19. Account hardening
+
+**Sign-ins are kept in PostgreSQL,** with Spring Session JDBC, for 30 days. A restart or a new version signs nobody out. Signing out deletes the session, so its cookie stops working at once. Guests still get no session.
+
+A session holds two plain texts, the guest id and the name. No password and no hash.
+
+**Password guessing is slowed down.** After 5 wrong passwords for one name, that name has to wait 1 minute, also with the right password. Then there are 5 new tries.
+
+- Capitals do not matter: `Asha` and `ASHA` share their tries, as they share their account.
+- Trying again while waiting does not make the wait longer. The page says how many seconds are left, and the answer is `429` with `Retry-After`.
+- A name without an account gets the same answers, so guessing does not show which names exist.
+- The right password clears the count, and so do 15 minutes without a wrong one.
+- Whoever is signed in already stays signed in.
+
+**Data:** three new tables, added on the next start to a new or an existing database. The old ones do not change.
+
+| Table | Holds |
+|---|---|
+| `spring_session`, `spring_session_attributes` | Sign-ins. The same as in Spring Session's own script. It removes expired ones itself |
+| `sign_in_try` | `name` in small letters, `tries`, `ends_at` |
+
+**Verified on 2026-12-27:** 246 backend tests against PostgreSQL and the production build. Then with the built app and a real browser, on throwaway databases:
+- **Restart:** a guest with 3 stars at Level 2 signed up, the server was killed and started again, and the same cookie opened the same account, stars and Daily Bug. The same again after signing in.
+- **Signing out:** the session was gone from the database, and the old cookie opened nothing.
+- **Guessing:** 5 wrong passwords in different capitals, then the wait on screen. 56 more tries did not make it longer, and after 60 seconds the right password worked. Of 30 tries at once, 5 were checked and 25 refused.
+- **Cookies:** both are `HttpOnly` and `SameSite=Lax`, and `Secure` behind HTTPS but not on plain local HTTP. HTTPS was a small proxy on this computer.
+- **Existing data:** a copy of the local database started with the new tables and kept its 159 attempts, 70 guests and 1 match.
+
+**Still open:**
+- **HTTPS on Render.** The app only believes a proxy with a private address about HTTPS. Checkpoint 7 has to look for `Secure` on both cookies there.
+- **Somebody can keep a name waiting** by guessing wrong every minute. The owner stays signed in where they already are, but cannot sign in on a new device meanwhile.
+- **Only tries for one name are counted.** One common password on many names is not slowed down, and neither is signing up.
+- Phones were emulated. Not yet tried on a real phone, and not online.
+
+## 20. Phase 2 questions
 
 Each has a default that applies unless the owner says otherwise.
 

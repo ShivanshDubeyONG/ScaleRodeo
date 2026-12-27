@@ -11,6 +11,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -22,10 +23,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
+import game.ScaleRodeoApplication;
 import game.engine.Design;
 import game.engine.Design.Link;
 import game.engine.Design.Node;
@@ -60,7 +64,7 @@ class AccountApiTest {
 
 	@BeforeEach
 	void clean() {
-		db.sql("truncate daily_answer, casual_match, attempt, account, guest").update();
+		db.sql("truncate sign_in_try, spring_session_attributes, spring_session, daily_answer, casual_match, attempt, account, guest").update();
 		level = levels.find("solo-2").orElseThrow();
 		starting = level.startingDesign();
 		better = level.referenceDesigns().getLast().design();
@@ -601,5 +605,135 @@ class AccountApiTest {
 			}
 		}
 		assertThat(count("account")).isZero();
+	}
+
+	/** What the session table holds, as "name=text", with everything that can be read in the saved bytes. */
+	private List<String> savedInSessions() {
+		return db.sql("select attribute_name, attribute_bytes from spring_session_attributes order by attribute_name")
+			.query((row, number) -> row.getString(1) + "=" + new String(row.getBytes(2), StandardCharsets.ISO_8859_1))
+			.list();
+	}
+
+	@Test
+	void aSessionHoldsOnlyTheGuestIdAndTheName() {
+		Browser browser = new Browser();
+		browser.signUp("asha");
+		String guestId = db.sql("select guest_id::text from account").query(String.class).single();
+		String hash = db.sql("select password from account").query(String.class).single();
+
+		for (String after : List.of("sign-up", "sign-in")) {
+			List<String> saved = savedInSessions();
+			assertThat(saved).as(after).hasSize(2);
+			assertThat(saved.get(0)).startsWith("guestId=").endsWith(guestId);
+			assertThat(saved.get(1)).startsWith("name=").endsWith("asha");
+			assertThat(String.join("", saved)).doesNotContain(PASSWORD, hash, hash.substring(8), "bcrypt", "$2");
+			assertThat(db.sql("select max_inactive_interval from spring_session").query(Integer.class).single()).isEqualTo(30 * 24 * 60 * 60);
+			browser.signOut();
+			assertThat(count("spring_session")).as("gone from the database").isZero();
+			browser.signIn("asha");
+		}
+	}
+
+	@Test
+	void aSignInOutlivesTheServerItWasMadeOn() {
+		Browser browser = new Browser();
+		browser.submit(better);
+		browser.signUp("asha");
+		String progress = browser.progress();
+		String session = browser.cookie("session").orElseThrow();
+		int first = port;
+		try (ConfigurableApplicationContext next = new SpringApplicationBuilder(ScaleRodeoApplication.class).run("--server.port=0")) {
+			port = next.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
+			assertThat(port).isNotEqualTo(first);
+			assertThat(browser.name()).isEqualTo("asha");
+			assertThat(browser.progress()).isEqualTo(progress);
+			browser.signOut();
+		}
+		finally {
+			port = first;
+		}
+		Browser old = new Browser();
+		old.setCookie("session", session);
+		assertThat(old.name()).as("signed out everywhere").isNull();
+	}
+
+	@Test
+	void theSessionCookieIsSecureOnlyBehindHttps() throws Exception {
+		new Browser().signUp("asha");
+		for (boolean https : List.of(false, true)) {
+			HttpRequest request = HttpRequest.newBuilder(address("/api/account/sign-in"))
+				.header("Content-Type", "application/json")
+				.header("X-Forwarded-Proto", https ? "https" : "http")
+				.POST(BodyPublishers.ofString(json.writeValueAsString(credentials("asha", PASSWORD))))
+				.build();
+			List<String> cookies = new Browser().client.send(request, BodyHandlers.ofString()).headers().allValues("Set-Cookie");
+			assertThat(cookies).hasSize(1);
+			assertThat(cookies.getFirst()).startsWith("session=").contains("Max-Age=2592000", "Path=/", "HttpOnly", "SameSite=Lax");
+			assertThat(cookies.getFirst().contains("Secure")).isEqualTo(https);
+		}
+	}
+
+	private void wrongPassword(String name) {
+		new Browser().refused("/api/account/sign-in", credentials(name, "not the one"), 401, "wrong_password");
+	}
+
+	private String endOfWait() {
+		return db.sql("select ends_at::text from sign_in_try").query(String.class).single();
+	}
+
+	@Test
+	void fiveWrongPasswordsMakeANameWaitForAMinute() {
+		Browser signedIn = new Browser();
+		signedIn.signUp("asha");
+		new Browser().signUp("other");
+		for (String name : List.of("asha", "ASHA", "Asha", "aSHa", "ashA")) {
+			wrongPassword(name);
+		}
+		String end = endOfWait();
+		for (String name : List.of("asha", "AsHa")) {
+			for (String password : List.of("not the one", PASSWORD)) {
+				HttpResponse<String> answer = new Browser().send("/api/account/sign-in", credentials(name, password));
+				assertThat(answer.statusCode()).isEqualTo(429);
+				long wait = Long.parseLong(answer.headers().firstValue("Retry-After").orElseThrow());
+				assertThat(wait).isBetween(1L, SignInTries.WAIT.toSeconds());
+				assertThat(answer.body()).contains("Too many wrong tries for this name. You can try again in " + wait + " second");
+			}
+		}
+		assertThat(endOfWait()).as("trying again does not make it longer").isEqualTo(end);
+
+		assertThat(signedIn.name()).as("whoever is signed in already stays so").isEqualTo("asha");
+		new Browser().signIn("other");
+
+		db.sql("update sign_in_try set ends_at = now()").update();
+		for (int i = 1; i < SignInTries.MOST; i++) {
+			wrongPassword("asha");
+		}
+		new Browser().signIn("asha");
+		assertThat(count("sign_in_try")).as("the right password clears it").isZero();
+	}
+
+	@Test
+	void aNameWithoutAnAccountHasToWaitJustTheSame() {
+		for (int i = 0; i < SignInTries.MOST; i++) {
+			wrongPassword("nobody");
+		}
+		new Browser().refused("/api/account/sign-in", credentials("nobody", PASSWORD), 429, "wait");
+		wrongPassword("n".repeat(5000));
+		wrongPassword("\u212Aim"); // PostgreSQL may turn this sign into a k
+		assertThat(count("sign_in_try")).as("only what could be a name is kept").isEqualTo(1);
+	}
+
+	@Test
+	void manyGuessesAtOnceGetNoMoreThanFive() {
+		new Browser().signUp("asha");
+		for (int round = 0; round < 3; round++) {
+			List<CompletableFuture<HttpResponse<String>>> answers = new ArrayList<>();
+			for (int i = 0; i < 20; i++) {
+				answers.add(new Browser().begin("/api/account/sign-in", credentials(i % 2 == 0 ? "asha" : "ASHA", "not the one")));
+			}
+			List<Integer> statuses = answers.stream().map(answer -> answer.join().statusCode()).toList();
+			assertThat(statuses).containsOnly(401, 429).filteredOn(status -> status == 401).hasSize(SignInTries.MOST);
+			db.sql("update sign_in_try set ends_at = now()").update();
+		}
 	}
 }

@@ -28,10 +28,10 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
 import game.problem.DailyBugs;
+import jakarta.servlet.http.Cookie;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -96,7 +96,7 @@ class DailyApiTest {
 	@Autowired
 	private MovableClock clock;
 
-	private MockHttpSession player;
+	private Cookie[] player;
 
 	@BeforeEach
 	void clean() throws Exception {
@@ -105,15 +105,15 @@ class DailyApiTest {
 		player = signUp("first");
 	}
 
-	private MockHttpSession signUp(String name) throws Exception {
-		return (MockHttpSession) web.perform(post("/api/account/sign-up").contentType(MediaType.APPLICATION_JSON)
-			.content(json.writeValueAsString(Map.of("name", name, "password", "long enough")))).andReturn().getRequest().getSession();
+	private Cookie[] signUp(String name) throws Exception {
+		return web.perform(post("/api/account/sign-up").contentType(MediaType.APPLICATION_JSON)
+			.content(json.writeValueAsString(Map.of("name", name, "password", "long enough")))).andReturn().getResponse().getCookies();
 	}
 
-	private MockHttpServletResponse send(MockHttpSession as, LocalDate day, int option) throws Exception {
+	private MockHttpServletResponse send(Cookie[] as, LocalDate day, int option) throws Exception {
 		var request = post("/api/daily").contentType(MediaType.APPLICATION_JSON)
 			.content(json.writeValueAsString(Map.of("day", day.toString(), "option", option)));
-		return web.perform(as == null ? request : request.session(as)).andReturn().getResponse();
+		return web.perform(as == null ? request : request.cookie(as)).andReturn().getResponse();
 	}
 
 	private JsonNode ok(MockHttpServletResponse response) throws Exception {
@@ -126,8 +126,8 @@ class DailyApiTest {
 		assertThat(json.readTree(response.getContentAsString()).at("/issues/0/code").asString()).isEqualTo(code);
 	}
 
-	private JsonNode show(MockHttpSession as) throws Exception {
-		return ok(web.perform(get("/api/daily").session(as)).andReturn().getResponse());
+	private JsonNode show(Cookie[] as) throws Exception {
+		return ok(web.perform(get("/api/daily").cookie(as)).andReturn().getResponse());
 	}
 
 	private int best(LocalDate day) {
@@ -168,7 +168,7 @@ class DailyApiTest {
 	void nothingThatGivesTheAnswerAwayIsSentBefore() throws Exception {
 		for (LocalDate day = MONDAY; day.isBefore(MONDAY.plusDays(3)); day = day.plusDays(1)) {
 			clock.noonOn(day);
-			String body = web.perform(get("/api/daily").session(player)).andReturn().getResponse().getContentAsString();
+			String body = web.perform(get("/api/daily").cookie(player)).andReturn().getResponse().getContentAsString();
 			assertThat(json.readTree(body).get("outcome").isNull()).isTrue();
 			assertThat(body).doesNotContain("lesson", "simplified", "source", "referenceDesigns", "failures", "seed", "best\"", "scores",
 					bugs.on(day).problem().lesson().substring(0, 30));
@@ -262,12 +262,12 @@ class DailyApiTest {
 
 	@Test
 	void accountsDoNotShareTriesAndNoXpIsEarned() throws Exception {
-		MockHttpSession other = signUp("second");
+		Cookie[] other = signUp("second");
 		ok(send(player, MONDAY, best(MONDAY)));
 		assertThat(show(other).get("outcome").isNull()).isTrue();
 		assertThat(ok(send(other, MONDAY, wrong(MONDAY))).get("streak").asInt()).isZero();
 		assertThat(show(player).get("streak").asInt()).isEqualTo(1);
-		JsonNode profile = ok(web.perform(get("/api/profile").session(player)).andReturn().getResponse());
+		JsonNode profile = ok(web.perform(get("/api/profile").cookie(player)).andReturn().getResponse());
 		assertThat(profile.at("/progress/xp").asInt()).isZero();
 	}
 }

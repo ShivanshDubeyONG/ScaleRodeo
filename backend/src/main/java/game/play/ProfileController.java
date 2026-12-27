@@ -10,8 +10,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import game.engine.Balance;
 import game.engine.InvalidDesignException.Issue;
-import game.play.Accounts.Account;
 import game.play.Errors.Rejection;
+import game.play.Players.Player;
 import game.problem.Levels;
 
 /** The profile of whoever is signed in. There is no way to ask for someone else's. */
@@ -38,13 +38,13 @@ class ProfileController {
 
 	@GetMapping("/api/profile")
 	ResponseEntity<?> show() {
-		Optional<Account> account = Guests.signedIn();
-		if (account.isEmpty()) {
+		Optional<Player> player = Guests.signedIn();
+		if (player.isEmpty()) {
 			return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
 				.body(new Rejection(List.of(new Issue("signed_out", "Sign in to see your profile."))));
 		}
-		Progress progress = Progress.of(balance.progress(), levels.all(), attempts.best(account.get().guestId()),
-				matches.wins(account.get().guestId()));
-		return ResponseEntity.ok(new ProfileView(account.get().name(), progress));
+		Progress progress = Progress.of(balance.progress(), levels.all(), attempts.best(player.get().guestId()),
+				matches.wins(player.get().guestId()));
+		return ResponseEntity.ok(new ProfileView(player.get().name(), progress));
 	}
 }

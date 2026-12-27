@@ -11,7 +11,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.WebUtils;
 
-import game.play.Accounts.Account;
+import game.play.Players.Player;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -34,9 +34,9 @@ class Guests {
 		this.attempts = attempts;
 	}
 
-	static Optional<Account> signedIn() {
-		Authentication player = SecurityContextHolder.getContext().getAuthentication();
-		return player != null && player.getPrincipal() instanceof Account account ? Optional.of(account) : Optional.empty();
+	static Optional<Player> signedIn() {
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		return authentication != null && authentication.getPrincipal() instanceof Player player ? Optional.of(player) : Optional.empty();
 	}
 
 	/** For what guests may not use. The browser hides it too, but this is what stops them. */
@@ -48,9 +48,9 @@ class Guests {
 
 	/** A cookie counts only if we issued it and no account owns that guest, so an old one never opens an account. */
 	Optional<UUID> find(HttpServletRequest request) {
-		Optional<Account> account = signedIn();
-		if (account.isPresent()) {
-			return account.map(Account::guestId);
+		Optional<Player> player = signedIn();
+		if (player.isPresent()) {
+			return player.map(Player::guestId);
 		}
 		Cookie cookie = WebUtils.getCookie(request, COOKIE);
 		if (cookie == null) {
