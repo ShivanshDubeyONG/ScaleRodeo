@@ -87,6 +87,9 @@
 - **Records are not simulated one by one.** Sharding splits the flows by record number, so a popular record is all on one database and the rest is even.
 - **Several databases without sharding may run, but lose reads,** as nobody knows which has the record. Refusing them would hide the lesson. It only counts in levels that offer Sharding.
 - **Lease cache, Data service, Early switch and Checked switch are not general components.** Each is a variation on Cache or Sharding, for one level.
+- **Numbers are counted, not stored.** All databases start at 1, so the numbers in use end at the highest counter. What a second adds to it is accepted, the rest is refused.
+- **An ID generator never repeats a number in the game.** It has a number of its own and a plain count. Real ones often use the time, and are only very likely to be unique.
+- **Level 14 uses Cockroach Labs' documentation, not Instagram's article,** which could not be opened. Approved by the owner on 2026-12-27.
 - **Records an early switch left behind are gone for the whole test.** They count as "old" answers, like those of a replica that is behind.
 - **A replay of a board with sharding opens at its databases,** because on a phone they start out of sight.
 
