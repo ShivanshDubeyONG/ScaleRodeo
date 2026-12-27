@@ -184,7 +184,7 @@ class RankedApiTest {
 		assertThat(opponent.get("name").asString()).isIn(balance.casual().names());
 		assertThat(opponent.get("rating").asInt()).isBetween(775, 825);
 		assertThat(db.sql("select bot_tries from casual_match").query(Integer.class).single())
-			.isEqualTo(balance.casual().botFor(balance.casual().startSkill()).most());
+			.isEqualTo(balance.ranked().botFor(balance.ranked().startRating()).most());
 		assertThat(db.sql("select count(*) from casual_match where saved_from is null").query(Integer.class).single()).isEqualTo(1);
 	}
 

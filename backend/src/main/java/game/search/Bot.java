@@ -1,5 +1,6 @@
 package game.search;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
 
@@ -16,6 +17,13 @@ public final class Bot {
 
 	/** Ideas after which it begins again from the start, because small changes can lead into a dead end. */
 	private static final int FRESH_START = 20;
+
+	private static final Comparator<Result> CHEAPER = Comparator.comparingInt(result -> result.overall().cost());
+
+	/** Saving first would sell the room a rush needs, once the score cannot get any higher. */
+	private static final Comparator<Result> FASTER = Comparator
+		.comparing((Result result) -> result.overall().p99DelayMs(), Comparator.nullsLast(Comparator.naturalOrder()))
+		.thenComparing(CHEAPER);
 
 	private final Engine engine;
 
@@ -61,7 +69,7 @@ public final class Bot {
 			left--;
 			sinceStart++;
 			Result result = engine.run(changed, known, seed);
-			if (isBetter(result, reached)) {
+			if (isBetter(result, reached, strength)) {
 				current = changed;
 				reached = result;
 			}
@@ -74,7 +82,7 @@ public final class Bot {
 				best = current;
 				bestResult = reached;
 			}
-			else if (found ? isBetter(reached, bestResult) : cheaper) {
+			else if (found ? isBetter(reached, bestResult, strength) : cheaper) {
 				best = current;
 				bestResult = reached;
 			}
@@ -87,8 +95,8 @@ public final class Bot {
 		return all.isEmpty() ? design : all.get(random.nextInt(all.size())).design();
 	}
 
-	private static boolean isBetter(Result result, Result than) {
+	private static boolean isBetter(Result result, Result than, BotLevel strength) {
 		int gain = result.score().total() - than.score().total();
-		return gain > 0 || gain == 0 && result.overall().cost() < than.overall().cost();
+		return gain > 0 || gain == 0 && (Boolean.TRUE.equals(strength.comparesDelay()) ? FASTER : CHEAPER).compare(result, than) < 0;
 	}
 }

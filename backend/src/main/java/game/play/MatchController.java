@@ -251,10 +251,7 @@ class MatchController {
 		String name = rules.names().get(random.nextInt(rules.names().size()));
 		int within = balance.ranked().botWithin();
 		Integer own = rating == null ? null : (Integer) Math.max(0, rating + random.nextInt(-within, within + 1));
-		// A new player's rating and a new player's hidden skill meet the same bot, and both grow at the same pace from there.
-		int skill = own == null ? matches.skill(guest)
-				: Math.clamp(rules.startSkill() + own - balance.ranked().startRating(), 0, rules.mostSkill());
-		BotLevel strength = rules.botFor(skill);
+		BotLevel strength = own == null ? rules.botFor(matches.skill(guest)) : balance.ranked().botFor(own);
 		Design design = bot.build(level.startingDesign(), level.known(), seed, strength);
 		Result result = engine.run(design, level.complete(), seed);
 		return new Rival(name, own, design, result.score().total(), result.overall().cost(), strength.most(), null);

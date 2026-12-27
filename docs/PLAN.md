@@ -537,10 +537,11 @@ Everything `MVP.md` lists for Phase 3, one checkpoint at a time. Each runs and p
 
 1. [x] **One Ranked match in Arena 1,** from start to end, with a rating. Section 23.
 2. [x] **Two more Ranked cases for Arena 1,** taking turns with the first. Section 24.
-3. [ ] Arenas 2 and 3, with their own cases, component picking from Arena 3, and leaving an arena only 50 points below its line.
-4. [ ] Chests, variants and boosters.
-5. [ ] Friends, challenge links and leaderboards, and the rating in the profile.
-6. [ ] The 55% fairness check and the phase check.
+3. [x] **Ranked bots that fit their rating.** Section 25.
+4. [ ] Arenas 2 and 3, with their own cases, component picking from Arena 3, and leaving an arena only 50 points below its line.
+5. [ ] Chests, variants and boosters.
+6. [ ] Friends, challenge links and leaderboards, and the rating in the profile.
+7. [ ] The 55% fairness check and the phase check.
 
 *Done when:* ranked works with few players online, and the 55% fairness check passes.
 
@@ -586,7 +587,7 @@ Phones were emulated. A copy of the saved local data kept every attempt, guest a
 
 **Still open:**
 - From 900 points a player still plays Arena 1, until Arena 2 exists.
-- Stronger bots are barely better on this case. Section 24 has the numbers for all three.
+- Stronger bots were barely better on this case. Section 25 changed that.
 - The 55% fairness check has not been done.
 
 ## 24. Checkpoint 2: three cases in Arena 1
@@ -605,7 +606,7 @@ What each leaves out of its source is in its JSON file, under `simplified`. The 
 
 **Taking turns.** A player gets a case they have not had yet, in the order of the files, and then the one from longest ago. So no case comes twice in a row, also for someone who played when there was only one. Casual uses the same rule. The case is saved with the match, so coming back keeps it. A saved design is only used for the case it was built for, and without one it is a bot.
 
-**Bots,** average score in the final test over 60 fixed seeds, with how many met the goal:
+**Bots at this checkpoint,** before section 25 changed them. Average score in the final test over 60 fixed seeds, with how many met the goal:
 
 | Player's rating, about | Under 700 | 700 to 899 | 900 to 1099 | 1100 to 1299 | From 1300 |
 |---|---|---|---|---|---|
@@ -628,6 +629,56 @@ Against the bot a new player meets, the untouched board wins none of the 60 matc
 Phones were emulated.
 
 **Still open:**
-- **The gap between bots is only right on the third case.** On the second, one cache is an obvious fix that nearly every bot from 700 points finds, so from there the average only grows from 88.8 to 91.2. On the first it is as small as before. Bots only see what a player may know, so none of them prepares for a cache that restarts, and that is how a good player beats them there.
-- On the third case a new player's bot is weak, and meets the goal in 12 of 60 matches.
+- The bots were too weak on the third case and too alike on the first. Section 25 is about that.
 - After three matches a player knows the hidden parts again. More cases are only new JSON files.
+
+## 25. Checkpoint 3: Ranked bots that fit their rating
+
+**How a rating becomes a bot.** The bot's rating is the player's, up to 25 points higher or lower, and it picks one row of a table. A bot looks at ideas until one adds 10 points or more, at most as many as its patience, and then at some more tries.
+
+| Bot's rating | Under 700 | 700 to 899 | 900 to 1099 | 1100 to 1299 | From 1300 |
+|---|---|---|---|---|---|
+| Patience, tries before | 8, 0 | 20, 1 | 30, 3 | 40, 8 | 120, 40 |
+| Patience, tries now | 8, 0 | 20, 8 | 30, 15 | 40, 25 | 120, 40 |
+| With the same score it keeps | the cheaper design | the cheaper design | the faster design | the faster design | the faster design |
+
+At exactly 800 the bot has 775 to 825 points, so it is always the second row. **That row gave the 12 of 60 on "More players than planned".**
+
+**Before and after.** Matches of 60 in which the bot met the goal in the final test, then its median score. Same 60 seeds, player's rating in the top row.
+
+| Case | | 600 | **800** | 1000 | 1200 | 1400 |
+|---|---|---|---|---|---|---|
+| Everyone looks it up | Before | 23, 69 | **30, 87** | 26, 86 | 27, 87 | 34, 89 |
+| | After | 23, 69 | **27, 87** | 52, 90 | 54, 90 | 59, 90 |
+| Adding it all up again | Before | 36, 86 | **59, 90** | 60, 90 | 60, 91 | 60, 91.5 |
+| | After | 36, 86 | **59, 91** | 60, 92 | 60, 92 | 60, 92 |
+| More players than planned | Before | 10, 29 | **12, 35** | 19, 44 | 26, 57 | 54, 95 |
+| | After | 10, 29 | **26, 57** | 35, 84 | 38, 94 | 53, 94.5 |
+
+The same with 60 other seeds, which were not used to find the cause:
+
+| Case | | 600 | **800** | 1000 | 1200 | 1400 |
+|---|---|---|---|---|---|---|
+| Everyone looks it up | Before | 17, 50 | **25, 86.5** | 24, 86 | 23, 86 | 28, 86.5 |
+| | After | 17, 50 | **23, 86** | 46, 90 | 50, 90 | 56, 90 |
+| Adding it all up again | Before | 49, 88 | **58, 88** | 59, 88 | 59, 88 | 59, 91 |
+| | After | 49, 88 | **58, 88** | 60, 89 | 60, 90.5 | 60, 91 |
+| More players than planned | Before | 14, 32.5 | **17, 38.5** | 20, 42 | 34, 85.5 | 53, 94.5 |
+| | After | 14, 32.5 | **34, 85.5** | 43, 93 | 50, 94 | 54, 95 |
+
+**What was wrong:**
+- **More players than planned: it stopped too early.** The first idea that added 10 points counted as the find, and then it had one try left. In 45 of 60 matches at 800 it stopped while its own visible test still missed the goal. More tries fix that.
+- **Everyone looks it up: it wasted its tries, and they did harm.** The visible test reaches 99 or more after 3 to 7 ideas on average. After that a bot could only save money, so it sold the servers that the hidden rush needs. Two servers with object storage score 100 in the visible test and 48 in the final one. From 900 points a bot now keeps the faster design instead, and speed is something the visible test shows.
+- **Adding it all up again: it is at the ceiling.** From 700 points nearly every bot finds the cache, after about 8 ideas, and the visible test then has nothing left to improve. At 1400, 69% of the ideas come after the best one, and it was 74%. They cost nothing and change nothing. What is missing is a second cache against the hidden restart, and a bot cannot know about that.
+
+**Fairness of the search.** A bot still builds with the visible traffic only. The final test only grades what it built. Casual has its own table and rule, and its bots are unchanged.
+
+**Against the bot a new player meets,** the first reference now wins 55, 47 and 41 of 60, in the order of the table. The untouched board wins none.
+
+**Verified on 2026-12-28:** 275 backend tests against PostgreSQL. A test checks that a higher rating gives a higher average score on every case, and never a smaller search. No screen changed, so there was no browser check.
+
+**Still open:**
+- On "Everyone looks it up" the bot at 800 is not better than before, 27 instead of 30, and the step to 900 is steep, 27 to 52. Keeping the faster design at 800 too gave 50, but then the bot at 1000 scored lower on average than the one at 800.
+- On "Adding it all up again" bots from 700 points are nearly alike.
+- At 1200 a bot still misses the goal of "More players than planned" in 22 of 60 matches.
+- The 55% check, equal bots with and without a full collection, has not been done. It is its own checkpoint, after the items exist.

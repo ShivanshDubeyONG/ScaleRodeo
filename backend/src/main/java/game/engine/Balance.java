@@ -64,7 +64,7 @@ public record Balance(int goalPoints, int costPoints, int failurePoints, double 
 
 		/** The strongest bot this skill has reached. */
 		public BotLevel botFor(int skill) {
-			return bots.stream().filter(bot -> skill >= bot.fromSkill()).reduce((weaker, stronger) -> stronger).orElseThrow();
+			return BotLevel.reached(bots, skill);
 		}
 	}
 
@@ -74,10 +74,16 @@ public record Balance(int goalPoints, int costPoints, int failurePoints, double 
 	 * @param fastMost the same in the first {@code fastMatches} matches, so a rating finds its place sooner
 	 * @param savedWithin furthest a saved opponent's rating may be from the player's
 	 * @param botWithin furthest a bot's rating may be from the player's
+	 * @param bots weakest first
 	 * @param arenas lowest first
 	 */
 	public record Ranked(int afterLevel, int startRating, int most, int fastMost, int fastMatches, int savedWithin, int botWithin,
-			List<Arena> arenas) {
+			List<BotLevel> bots, List<Arena> arenas) {
+
+		/** The strongest bot this rating has reached. */
+		public BotLevel botFor(int rating) {
+			return BotLevel.reached(bots, rating);
+		}
 
 		public Arena arenaOf(int rating) {
 			return arenas.stream().filter(arena -> rating >= arena.fromRating()).reduce((lower, higher) -> higher).orElseThrow();
@@ -89,10 +95,16 @@ public record Balance(int goalPoints, int costPoints, int failurePoints, double 
 	}
 
 	/**
+	 * @param from hidden skill in Casual, or rating in Ranked, from which it is this one
 	 * @param patience ideas it looks at before it stops waiting for one that clearly helps
 	 * @param tries ideas it looks at after that one
+	 * @param comparesDelay whether it takes the faster of two designs with the same score. Without it, or null, the cheaper one
 	 */
-	public record BotLevel(int fromSkill, int patience, int tries) {
+	public record BotLevel(int from, int patience, int tries, Boolean comparesDelay) {
+
+		private static BotLevel reached(List<BotLevel> bots, int strength) {
+			return bots.stream().filter(bot -> strength >= bot.from()).reduce((weaker, stronger) -> stronger).orElseThrow();
+		}
 
 		/** The most ideas it can look at. */
 		public int most() {

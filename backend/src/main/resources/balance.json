@@ -31,11 +31,11 @@
     "skillStep": 50,
     "worthwhile": 10,
     "bots": [
-      { "fromSkill": 0, "patience": 8, "tries": 0 },
-      { "fromSkill": 200, "patience": 20, "tries": 1 },
-      { "fromSkill": 400, "patience": 30, "tries": 3 },
-      { "fromSkill": 600, "patience": 40, "tries": 8 },
-      { "fromSkill": 800, "patience": 120, "tries": 40 }
+      { "from": 0, "patience": 8, "tries": 0 },
+      { "from": 200, "patience": 20, "tries": 1 },
+      { "from": 400, "patience": 30, "tries": 3 },
+      { "from": 600, "patience": 40, "tries": 8 },
+      { "from": 800, "patience": 120, "tries": 40 }
     ],
     "doneFrom": 0.5,
     "doneTo": 0.9,
@@ -50,6 +50,13 @@
     "fastMatches": 5,
     "savedWithin": 100,
     "botWithin": 25,
+    "bots": [
+      { "from": 0, "patience": 8, "tries": 0 },
+      { "from": 700, "patience": 20, "tries": 8 },
+      { "from": 900, "patience": 30, "tries": 15, "comparesDelay": true },
+      { "from": 1100, "patience": 40, "tries": 25, "comparesDelay": true },
+      { "from": 1300, "patience": 120, "tries": 40, "comparesDelay": true }
+    ],
     "arenas": [
       { "number": 1, "fromRating": 0, "buildSeconds": 180, "lossShare": 0.75 }
     ]

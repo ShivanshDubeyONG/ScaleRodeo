@@ -52,6 +52,11 @@ class BotTest {
 		return bot.build(level.startingDesign(), level.known(), seed, strength);
 	}
 
+	/** Weakest first. Ranked has bots of its own. */
+	private static List<BotLevel> bots(Level level) {
+		return level.id().startsWith("ranked-") ? balance.ranked().bots() : balance.casual().bots();
+	}
+
 	private static double average(Level level, BotLevel strength) {
 		return LongStream.range(0, SEEDS)
 			.map(number -> number * 7919 + 13) // seeds next to each other start alike
@@ -65,7 +70,7 @@ class BotTest {
 	void theSameSeedGivesTheSameDesign() {
 		for (Level level : cases) {
 			for (long seed = 0; seed < 5; seed++) {
-				BotLevel strongest = balance.casual().bots().getLast();
+				BotLevel strongest = bots(level).getLast();
 				assertThat(build(level, seed, strongest)).isEqualTo(build(level, seed, strongest));
 			}
 		}
@@ -79,7 +84,7 @@ class BotTest {
 	@Test
 	void aBotBuildsOnlyWhatAPlayerCouldSubmit() {
 		for (Level level : cases) {
-			for (BotLevel strength : balance.casual().bots()) {
+			for (BotLevel strength : bots(level)) {
 				for (long seed = 0; seed < 6; seed++) {
 					assertThat(DesignCheck.all(build(level, seed, strength), level.known(), components)).isEmpty();
 				}
@@ -91,13 +96,21 @@ class BotTest {
 	void aStrongerBotScoresHigherOnAverageInEveryCase() {
 		for (Level level : cases) {
 			double weaker = -1;
-			for (BotLevel strength : balance.casual().bots()) {
+			for (BotLevel strength : bots(level)) {
 				double average = average(level, strength);
 				System.out.printf(Locale.ENGLISH, "%s, patience %d and %d tries: %.1f on average%n", level.id(), strength.patience(), strength.tries(), average);
-				assertThat(average).as("%s, from skill %d", level.id(), strength.fromSkill()).isGreaterThan(weaker);
+				assertThat(average).as("%s, from %d", level.id(), strength.from()).isGreaterThan(weaker);
 				weaker = average;
 			}
 		}
+	}
+
+	@Test
+	void aHigherRatingNeverMeansAWeakerBot() {
+		assertThat(balance.ranked().bots()).extracting(BotLevel::from).isSorted().startsWith(0);
+		assertThat(balance.ranked().bots()).extracting(BotLevel::patience).isSorted();
+		assertThat(balance.ranked().bots()).extracting(BotLevel::tries).isSorted();
+		assertThat(balance.ranked().botFor(799)).isEqualTo(balance.ranked().botFor(800));
 	}
 
 	@Test
