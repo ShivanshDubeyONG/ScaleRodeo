@@ -82,7 +82,7 @@ function Top({ match, title, label, design, open, onToggle }: TopProps) {
   const spent = cost(problem, design)
   return (
     <Hud
-      place="Casual"
+      place="Home"
       title={title}
       label={label}
       right={<><b>{opponent.name}:</b> {DOING[opponent.status]}</>}
@@ -248,6 +248,7 @@ function Over({ match, result }: { match: Match; result: MatchResult }) {
   const top = (title: ReactNode, label?: string): ReactNode => (
     <Hud
       place="Casual"
+      to="#/casual"
       title={title}
       label={label}
       right={<b>{theirs ? `${opponent.name}'s design` : 'Your design'}</b>}
