@@ -23,7 +23,7 @@ public record Result(Score score, Overall overall, List<Second> timeline) {
 	 * @param retries sent again because they failed the second before
 	 * @param good answered within the delay limit
 	 * @param late answered, but over the delay limit
-	 * @param old answered by a replica that was too far behind
+	 * @param old answered by a replica that was too far behind, or by a database that never got the record
 	 * @param unfair answered in time, but let in out of turn
 	 * @param limited turned away on purpose, because one caller sent more than its share. Not part of the score
 	 * @param failure whether a built-in failure is active
@@ -42,10 +42,34 @@ public record Result(Score score, Overall overall, List<Second> timeline) {
 	 * @param behindSeconds how long a replica needs to catch up with its database, null for other components
 	 * @param limited requests a rate limiter turned away on purpose, null for other components. Never part of errors
 	 * @param line what happened in a line with a time limit, null for other components
+	 * @param shard which records a database or its replica has, behind sharding. Null for other components
 	 */
 	public record ComponentSecond(String id, String type, double received, double capacity, double load, double delayMs,
 			double errors, double waiting, Double hitShare, Double behindSeconds,
-			Double limited, Line line, State state) {
+			Double limited, Line line, State state, Shard shard) {
+
+		ComponentSecond(String id, String type, double received, double capacity, double load, double delayMs,
+				double errors, double waiting, Double hitShare, Double behindSeconds, Double limited, Line line, State state) {
+			this(id, type, received, capacity, load, delayMs, errors, waiting, hitShare, behindSeconds, limited, line, state,
+					null);
+		}
+
+		ComponentSecond with(Shard shard) {
+			return new ComponentSecond(id, type, received, capacity, load, delayMs, errors, waiting, hitShare, behindSeconds,
+					limited, line, state, shard);
+		}
+	}
+
+	/**
+	 * Record number r belongs to shard r % of, counted from 0.
+	 *
+	 * @param number from 1
+	 * @param of how many databases share the records
+	 * @param busiest queries this second that were for popular records
+	 * @param copied share of its records it has. Under 1 only while they move, or for good if the switch came too early
+	 * @param inUse whether requests are sent to it yet
+	 */
+	public record Shard(int number, int of, double busiest, double copied, boolean inUse) {
 	}
 
 	/**

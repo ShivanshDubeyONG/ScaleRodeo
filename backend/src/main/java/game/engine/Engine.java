@@ -1,6 +1,7 @@
 package game.engine;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,8 +15,11 @@ import game.engine.Problem.Effect;
 import game.engine.Problem.Failure;
 import game.engine.Problem.Flow;
 import game.engine.Problem.Kind;
+import game.engine.Problem.Move;
+import game.engine.Problem.Popular;
 import game.engine.Result.ComponentSecond;
 import game.engine.Result.Second;
+import game.engine.Result.Shard;
 import game.engine.Station.Lookup;
 import game.engine.Station.Parcel;
 
@@ -57,8 +61,13 @@ public final class Engine {
 
 		private List<Parcel> answered;
 
-		/** Answered by a replica that was too far behind. */
+		/** Answered by a replica that was too far behind, or by a database that does not have the record. */
 		private List<Parcel> outdated;
+
+		/** Whether records that move are already asked for in their new place. */
+		private boolean switched;
+
+		private final Map<Station, Shard> shardsNow = new LinkedHashMap<>();
 
 		Run(Design design, Problem problem, long seed) {
 			this.problem = problem;
@@ -97,6 +106,21 @@ public final class Engine {
 				}
 			}
 			stations.forEach(Station::handOnWork);
+			if (problem.move() != null) {
+				List<Station> shards = shards();
+				shards.stream()
+					.filter(shard -> !problem.move().from().contains(shard.id))
+					.forEach(shard -> shard.addChanges(problem.move().records() / shards.size()));
+			}
+		}
+
+		/** Databases behind sharding. Their number decides which records they have, so this is the one place ids matter. */
+		private List<Station> shards() {
+			return stations.stream()
+				.filter(station -> station.spec.role() == Role.SHARDER)
+				.flatMap(sharder -> nextWith(sharder, Role.DATABASE).stream())
+				.sorted(Comparator.comparing((Station shard) -> shard.id.length()).thenComparing(shard -> shard.id))
+				.toList();
 		}
 
 		Result play() {
@@ -132,6 +156,11 @@ public final class Engine {
 				}
 
 				// 2 and 3. Push it through, upstream first. Each component serves what it can.
+				for (Station station : stations) {
+					if (station.leavesEvery() != null && second > 0 && second % station.leavesEvery() == 0) {
+						station.forget();
+					}
+				}
 				answered = new ArrayList<>();
 				outdated = new ArrayList<>();
 				stations.forEach(this::step);
@@ -157,6 +186,7 @@ public final class Engine {
 					failed += station.gaveUp();
 				}
 
+				shardsNow.forEach(Station::noteShard);
 				List<ComponentSecond> reports = stations.stream().map(Station::report).toList();
 				timeline.add(score.record(second, newRequests, retried, answered, outdated, failed, reports));
 			}
@@ -180,7 +210,7 @@ public final class Engine {
 							Parcel part = split(parcel, 1.0 / caches.size(), 0);
 							caches.forEach(cache -> {
 								cache.lookups.add(new Lookup(station, part));
-								station.noteAsked(cache, part.amount());
+								station.noteAsked(cache, part.requests());
 							});
 						}
 						else {
@@ -210,7 +240,7 @@ public final class Engine {
 				}
 				case DATABASE -> {
 					List<Parcel> through = station.serve(up, slowBy, balance);
-					answered.addAll(through);
+					answer(through, astray(station) + (switched ? missing(station) : 0));
 					for (Station replica : nextWith(station, Role.REPLICA)) {
 						for (Parcel parcel : through) {
 							if (parcel.kind() == Kind.WRITE) {
@@ -222,7 +252,12 @@ public final class Engine {
 				case REPLICA -> {
 					station.copy(up, slowBy);
 					List<Parcel> through = station.serve(up, slowBy, balance);
-					(station.behindSeconds() > problem.maxLagSeconds() ? outdated : answered).addAll(through);
+					answer(through, station.behindSeconds() > problem.maxLagSeconds() ? 1 : astray(station));
+				}
+				case SHARDER -> {
+					List<Station> shards = shards();
+					boolean now = move(station, shards);
+					share(station, shards, station.serve(up, slowBy, balance), now);
 				}
 				case QUEUE -> {
 					answered.addAll(station.accept(up, slowBy, second, balance));
@@ -266,9 +301,18 @@ public final class Engine {
 				if (hits > 0) {
 					answered.add(split(lookup.parcel(), hits, cache.report().delayMs()));
 				}
-				List<Station> from = send(lookup.server(), split(lookup.parcel(), 1 - hits, cache.report().delayMs()));
+				double misses = reached * cache.popularShare() - hits;
+				if (cache.spec.combines() && misses > 0) {
+					// One of them fetches each missing item. The others wait for that answer.
+					Parcel same = split(lookup.parcel(), misses, cache.report().delayMs());
+					double fetches = StrictMath.min(same.amount(), cache.missing() * same.amount() / (cache.report().received() * misses));
+					cache.noteFetched(send(lookup.server(), same.combined(fetches)), fetches);
+					send(lookup.server(), rest(lookup.parcel(), 1 - hits - misses, reached, cache));
+					continue;
+				}
+				List<Station> from = send(lookup.server(), rest(lookup.parcel(), 1 - hits, reached, cache));
 				if (up) {
-					cache.noteFetched(from, lookup.parcel().amount() * (reached * cache.popularShare() - hits));
+					cache.noteFetched(from, lookup.parcel().amount() * misses);
 				}
 			}
 			cache.lookups = new ArrayList<>();
@@ -277,8 +321,152 @@ public final class Engine {
 			}
 		}
 
+		/** What a cache could not answer, which asks for popular items less often than before. */
+		private static Parcel rest(Parcel parcel, double share, double reached, Station cache) {
+			Parcel part = split(parcel, share, cache.report().delayMs());
+			double others = 1 - cache.popularShare();
+			return new Parcel(part.kind(), part.amount(), part.delayMs(), null, part.each(),
+					share == 0 ? 0 : StrictMath.max(0, 1 - others / share));
+		}
+
 		private static Parcel split(Parcel parcel, double share, double extraMs) {
-			return new Parcel(parcel.kind(), parcel.amount() * share, parcel.delayMs() + extraMs);
+			return parcel.with(parcel.amount() * share, parcel.delayMs() + extraMs);
+		}
+
+		/** Copies records to new databases. @return whether requests for them switch over in this second */
+		private boolean move(Station sharder, List<Station> shards) {
+			Move move = problem.move();
+			if (move == null) {
+				return false;
+			}
+			shards.forEach(shard -> shard.copyOut(0));
+			if (switched) {
+				return false;
+			}
+			List<Station> old = shards.stream().filter(shard -> move.from().contains(shard.id)).toList();
+			List<Station> added = shards.stream().filter(shard -> !old.contains(shard)).toList();
+			if (added.isEmpty()) {
+				return false;
+			}
+			if (!sharder.spec.waitsForCopy() && second >= move.earlyAt()) {
+				switched = true;
+			}
+			else {
+				double copied = 0;
+				for (Station shard : added) {
+					copied += shard.copy(isUp(shard, second) ? move.copyPerSecond() : 0);
+				}
+				double fromEach = copied / old.size();
+				old.forEach(shard -> shard.copyOut(fromEach));
+				switched = sharder.spec.waitsForCopy() && added.stream().allMatch(shard -> shard.behind() == 0);
+			}
+			return switched;
+		}
+
+		/** @param wrong share of reads that do not find what they came for */
+		private void answer(List<Parcel> parcels, double wrong) {
+			for (Parcel parcel : parcels) {
+				double share = parcel.kind() == Kind.READ ? wrong : 0;
+				if (share < 1) {
+					answered.add(parcel.with(parcel.amount() * (1 - share), parcel.delayMs()));
+				}
+				if (share > 0) {
+					outdated.add(parcel.with(parcel.amount() * share, parcel.delayMs()));
+				}
+			}
+		}
+
+		/**
+		 * Share of reads that ask the wrong database. With several databases and no sharding, a record is in whichever one
+		 * its write happened to reach, and nobody knows which. Only counts where sharding is there to solve it.
+		 */
+		private double astray(Station station) {
+			if (problem.offered().stream().noneMatch(type -> components.find(type).role() == Role.SHARDER)) {
+				return 0;
+			}
+			List<Station> databases = stations.stream().filter(each -> each.spec.role() == Role.DATABASE).toList();
+			if (databases.size() < 2 || stations.stream().anyMatch(each -> each.spec.role() == Role.SHARDER)) {
+				return 0;
+			}
+			long has = databases.stream().filter(each -> each == station || each.next.contains(station)).count();
+			return 1 - (double) has / databases.size();
+		}
+
+		/** Share of its records a new database does not have. */
+		private double missing(Station shard) {
+			return problem.move() == null ? 0
+					: StrictMath.min(1, shard.behind() / (problem.move().records() / shards().size()));
+		}
+
+		/** Sends every request to the database that has its record. */
+		private void share(Station sharder, List<Station> shards, List<Parcel> parcels, boolean switching) {
+			Move move = problem.move();
+			List<Station> owners = move == null || switched ? shards
+					: shards.stream().filter(shard -> move.from().contains(shard.id)).toList();
+			Map<Station, Double> popular = new LinkedHashMap<>();
+			double together = parcels.stream()
+				.filter(parcel -> parcel.kind() == Kind.READ)
+				.mapToDouble(parcel -> parcel.amount() * popularShare(parcel))
+				.sum();
+			for (Parcel parcel : parcels) {
+				if (parcel.kind() == Kind.WRITE) {
+					// Until the switch, a change to a record that moves has to be copied as well.
+					shards.stream()
+						.filter(shard -> !owners.contains(shard))
+						.forEach(shard -> shard.addChanges(parcel.amount() / shards.size()));
+				}
+				Popular items = problem.popular().get(parcel.kind());
+				double share = popularShare(parcel);
+				for (int i = 0; i < owners.size(); i++) {
+					Station owner = owners.get(i);
+					double held = move != null && switching && !move.from().contains(owner.id) ? move.pauseMs() : 0;
+					ask(sharder, owner, split(parcel, (1 - share) / owners.size(), held));
+					if (share == 0) {
+						continue;
+					}
+					int here = (items.items() + owners.size() - 1 - i) / owners.size();
+					Parcel same = split(parcel, share * here / items.items(), held);
+					if (sharder.spec.combines() && parcel.kind() == Kind.READ && same.amount() > 0) {
+						// While one query for a record is on its way, everyone else who wants that record waits for it.
+						double queries = here * 1000 / owner.spec.delayMs() * (parcel.amount() * share / together);
+						same = same.combined(StrictMath.min(same.amount(), queries));
+					}
+					double work = same.amount() * (parcel.kind() == Kind.READ ? problem.queriesPerRead() : problem.queriesPerWrite());
+					List<Station> asked = ask(sharder, owner, same);
+					asked.forEach(next -> popular.merge(next, work / asked.size(), Double::sum));
+				}
+			}
+			for (int i = 0; i < shards.size(); i++) {
+				Station shard = shards.get(i);
+				int number = i + 1;
+				double copied = move == null ? 1 : 1 - missing(shard);
+				shardsNow.put(shard, new Shard(number, shards.size(), popular.getOrDefault(shard, 0.0), copied, owners.contains(shard)));
+				nextWith(shard, Role.REPLICA).stream()
+					.filter(sharder.next::contains)
+					.forEach(copy -> shardsNow.put(copy, new Shard(number, shards.size(), popular.getOrDefault(copy, 0.0), 1, true)));
+			}
+		}
+
+		/** How much of this asks for something popular. */
+		private double popularShare(Parcel parcel) {
+			Popular items = problem.popular().get(parcel.kind());
+			return items == null ? 0 : parcel.popular() == null ? items.share() : parcel.popular();
+		}
+
+		/** Reads go to copies of that one database, if it has any behind the same sharding. */
+		private List<Station> ask(Station sharder, Station owner, Parcel parcel) {
+			List<Station> copies = parcel.kind() != Kind.READ ? List.of() : nextWith(owner, Role.REPLICA).stream()
+				.filter(copy -> sharder.next.contains(copy) && isUp(copy, second))
+				.toList();
+			List<Station> asked = copies.isEmpty() ? List.of(owner) : copies;
+			for (Station next : asked) {
+				Parcel part = parcel.with(parcel.amount() / asked.size(), parcel.delayMs());
+				if (part.amount() > 0) {
+					next.inbox.add(part);
+					sharder.noteAsked(next, part.requests());
+				}
+			}
+			return asked;
 		}
 
 		/** Hands requests to the first kind of component behind this one that can take them. */
@@ -289,9 +477,9 @@ public final class Engine {
 					.filter(next -> role != Role.REPLICA || isUp(next, second))
 					.toList();
 				for (Station next : open) {
-					Parcel part = new Parcel(parcel.kind(), parcel.amount() / open.size(), parcel.delayMs());
+					Parcel part = parcel.with(parcel.amount() / open.size(), parcel.delayMs());
 					next.inbox.add(part);
-					station.noteAsked(next, part.amount());
+					station.noteAsked(next, part.requests());
 				}
 				if (!open.isEmpty()) {
 					return open;

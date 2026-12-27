@@ -22,6 +22,9 @@ import game.engine.InvalidDesignException;
 import game.engine.InvalidDesignException.Issue;
 import game.engine.Problem;
 import game.engine.Problem.Flow;
+import game.engine.Problem.Kind;
+import game.engine.Problem.Move;
+import game.engine.Problem.Popular;
 import game.engine.Result;
 import game.engine.Result.Overall;
 import game.engine.Result.Score;
@@ -42,10 +45,14 @@ class LevelController {
 	record LevelSummary(String id, int number, int chapter, boolean locked, String title, Integer bestScore, int bestStars) {
 	}
 
-	/** What a player may know before the final test. Hidden parts are left out by not being listed here. */
+	/**
+	 * What a player may know before the final test. Hidden parts are left out by not being listed here.
+	 *
+	 * @param busiest one thing that many reads ask for, if the level is about that
+	 */
 	record LevelView(String id, int number, String title, String story, String goal, int seconds, List<Flow> flows,
 			double queriesPerRead, double queriesPerWrite, double distanceMs, int maxWaitSeconds, int fairWithinSeconds,
-			double delayLimitMs, 			double target, int budget, int goodCost, List<Component> offered, Map<String, Integer> limits,
+			Popular busiest, Move move, double delayLimitMs, double target, int budget, int goodCost, List<Component> offered, Map<String, Integer> limits,
 			List<String> entryPoints, Design startingDesign, Integer bestScore, int bestStars) {
 	}
 
@@ -97,7 +104,7 @@ class LevelController {
 		Best own = best(request).get(id);
 		return new LevelView(level.id(), level.number(), level.title(), level.story(), level.goal(), level.seconds(),
 				level.flows(), level.queriesPerRead(), level.queriesPerWrite(), level.distanceMs(), level.maxWaitSeconds(), level.fairWithinSeconds(),
-				level.delayLimitMs(), level.target(), level.budget(), level.goodCost(),
+				busiest(level), level.move(), level.delayLimitMs(), level.target(), level.budget(), level.goodCost(),
 				level.offered().stream().map(components::find).toList(), level.limits(),
 				components.entryPoints(), level.startingDesign(),
 				own == null ? null : own.score(), own == null ? 0 : own.stars());
@@ -138,6 +145,12 @@ class LevelController {
 			Guests.mustBeSignedIn();
 		}
 		return level;
+	}
+
+	/** One item that many ask for is part of the story, so the player may see it. Otherwise null. */
+	private static Popular busiest(Level level) {
+		Popular popular = level.popular().get(Kind.READ);
+		return popular != null && popular.items() == 1 ? popular : null;
 	}
 
 	private Map<String, Best> best(HttpServletRequest request) {

@@ -90,7 +90,7 @@ public record Sandbox(int seconds, double trafficVariation, long seed, Map<Kind,
 			}
 		}
 		return new Problem(seconds, flows, trafficVariation, popular, queriesPerRead, queriesPerWrite, distanceMs,
-				maxLagSeconds, maxWaitSeconds, fairWithinSeconds, failures, delayLimitMs, target, Integer.MAX_VALUE, 0, offered, limits);
+				maxLagSeconds, maxWaitSeconds, fairWithinSeconds, failures, delayLimitMs, target, Integer.MAX_VALUE, 0, offered, limits, null);
 	}
 
 	private List<Issue> checkTraffic(Map<Kind, Double> perSecond) {

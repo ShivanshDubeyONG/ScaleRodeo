@@ -13,11 +13,34 @@ import game.engine.Result.State;
 /** One component while a run is in progress. Holds what carries over from one second to the next. */
 final class Station {
 
-	/** Requests of one kind moving together. {@code delayMs} is what they have spent so far. */
-	record Parcel(Kind kind, double amount, double delayMs, Integer callers) {
+	/**
+	 * Requests of one kind moving together. {@code delayMs} is what they have spent so far.
+	 *
+	 * @param each how many users' requests each of these answers, over 1 where requests for the same thing were combined
+	 * @param popular share that asks for popular items, null for the share the problem gives
+	 */
+	record Parcel(Kind kind, double amount, double delayMs, Integer callers, double each, Double popular) {
+
+		Parcel(Kind kind, double amount, double delayMs, Integer callers) {
+			this(kind, amount, delayMs, callers, 1, null);
+		}
 
 		Parcel(Kind kind, double amount, double delayMs) {
 			this(kind, amount, delayMs, null);
+		}
+
+		/** The same requests, but this many and this late. */
+		Parcel with(double amount, double delayMs) {
+			return new Parcel(kind, amount, delayMs, null, each, popular);
+		}
+
+		/** The same users, waiting for fewer requests. */
+		Parcel combined(double fewer) {
+			return new Parcel(kind, fewer, delayMs, null, requests() / fewer, 1.0);
+		}
+
+		double requests() {
+			return amount * each;
 		}
 	}
 
@@ -66,7 +89,7 @@ final class Station {
 	/** Items in a cache or CDN, or tasks in a queue. */
 	private double held = 0;
 
-	/** Writes a replica has not copied yet, and the capacity that copying takes this second. */
+	/** Records a replica or a new database has not copied yet, and the capacity that copying takes this second. */
 	private double behind = 0;
 
 	private double copying = 0;
@@ -164,19 +187,24 @@ final class Station {
 			double heavier = spec.work().containsKey(kind) ? work[kind.ordinal()] : 1;
 			double kindDelay = workMs * heavier + lineMs;
 			double delaySoFar = 0;
+			double requests = 0;
 			for (Parcel parcel : sameKind) {
 				delaySoFar += parcel.amount() * parcel.delayMs() / amount;
-				through.add(new Parcel(kind, parcel.amount() * served / inFront, parcel.delayMs() + kindDelay));
+				requests += parcel.requests();
+				through.add(parcel.with(parcel.amount() * served / inFront, parcel.delayMs() + kindDelay));
 			}
 			if (canWait > 0) {
-				line.add(new Parcel(kind, amount * canWait / inFront, delaySoFar));
+				line.add(new Parcel(kind, amount * canWait / inFront, delaySoFar, null, requests / amount, null));
 			}
-			failed[kind.ordinal()] += amount * timedOut / inFront;
+			failed[kind.ordinal()] += amount * timedOut / inFront * (requests / amount);
 		}
 
 		answerMs = inFront == 0 ? ownDelay : (served * delay + timedOut * balance.timeoutMs()) / (served + timedOut);
 		servedShare = inFront == 0 ? 1 : served / inFront;
-		passed = work(through);
+		passed = 0;
+		for (Parcel parcel : through) {
+			passed += parcel.requests() * work[parcel.kind().ordinal()];
+		}
 		report(received, capacity, load, delay, timedOut, canWait, balance.state(load));
 		return through;
 	}
@@ -343,8 +371,37 @@ final class Station {
 
 	/** Copies what it can of the writes it has not caught up with, before it answers any reads. */
 	void copy(boolean up, double slowBy) {
-		copying = up ? StrictMath.min(behind, spec.copyPerSecond() / slowBy) : 0;
+		copy(up ? spec.copyPerSecond() / slowBy : 0);
+	}
+
+	/** @return how much it copied */
+	double copy(double most) {
+		copying = StrictMath.min(behind, most);
 		behind -= copying;
+		return copying;
+	}
+
+	/** Reading records so that another database can copy them is work too. */
+	void copyOut(double records) {
+		copying = records;
+	}
+
+	double behind() {
+		return behind;
+	}
+
+	void noteShard(Result.Shard shard) {
+		report = report.with(shard);
+	}
+
+	/** Popular items changed, so the old copies are of no use. */
+	void forget() {
+		held = 0;
+	}
+
+	/** When the popular items it holds leave it, null for never. */
+	Integer leavesEvery() {
+		return popular == null ? null : popular.leavesEvery();
 	}
 
 	void addChanges(double writes) {
@@ -358,6 +415,11 @@ final class Station {
 	/** Share of all requests that ask for a popular item. */
 	double popularShare() {
 		return popular == null ? 0 : popular.share();
+	}
+
+	/** Popular items it does not have. */
+	double missing() {
+		return popular == null ? 0 : popular.items() - held;
 	}
 
 	/** Share of the popular items that a cache or CDN has. */
@@ -375,7 +437,10 @@ final class Station {
 		from.forEach(station -> fetched.add(new Asked(station, amount / from.size())));
 	}
 
-	/** Keeps the popular items it had to fetch, if they arrived. Several requests may have fetched the same one. */
+	/**
+	 * Keeps the popular items it had to fetch, if they arrived. Several requests may have fetched the same one, unless it
+	 * combines them.
+	 */
 	void keepWhatWasFetched() {
 		double arrived = 0;
 		for (Asked fetch : fetched) {
@@ -383,7 +448,10 @@ final class Station {
 		}
 		fetched.clear();
 		double missing = popular == null ? 0 : popular.items() - held;
-		if (arrived > 0 && missing > 0) {
+		if (spec.combines()) {
+			held = StrictMath.min(spec.holds(), held + StrictMath.min(arrived, missing));
+		}
+		else if (arrived > 0 && missing > 0) {
 			held = StrictMath.min(spec.holds(), held + missing * (1 - StrictMath.exp(-arrived / missing)));
 		}
 	}
@@ -406,7 +474,7 @@ final class Station {
 		}
 		waitingOnOthersMs = 0;
 		if (passed == 0) {
-			next.forEach(station -> waitingOnOthersMs += station.answerMs / next.size());
+			next.forEach(station -> waitingOnOthersMs += station.callMs() / next.size());
 			return;
 		}
 		for (Station station : next) {
@@ -414,8 +482,20 @@ final class Station {
 			for (Asked call : asked) {
 				amount += call.station() == station ? call.amount() : 0;
 			}
-			waitingOnOthersMs += station.answerMs * (amount / passed);
+			waitingOnOthersMs += station.callMs() * (amount / passed);
 		}
+	}
+
+	/** What a caller waits for. Sharding only passes on what the databases behind it say. */
+	private double callMs() {
+		if (spec.role() != Role.SHARDER || passed == 0) {
+			return answerMs;
+		}
+		double behindIt = 0;
+		for (Asked call : asked) {
+			behindIt += call.station().answerMs * (call.amount() / passed);
+		}
+		return answerMs + behindIt;
 	}
 
 	double failed(Kind kind) {
@@ -433,7 +513,7 @@ final class Station {
 	}
 
 	private void fail(Parcel parcel) {
-		failed[parcel.kind().ordinal()] += parcel.amount();
+		failed[parcel.kind().ordinal()] += parcel.requests();
 	}
 
 	private double work(List<Parcel> parcels) {

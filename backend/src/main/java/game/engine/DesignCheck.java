@@ -26,6 +26,7 @@ public final class DesignCheck {
 			return issues;
 		}
 		checkRoutes(design, problem, components, issues);
+		checkShards(design, problem, components, issues);
 		int cost = 0;
 		for (Node node : design.nodes()) {
 			cost += components.find(node.type()).cost();
@@ -150,6 +151,32 @@ public final class DesignCheck {
 				}
 			}
 		}
+	}
+
+	/** Where several databases share the records, one component decides which has which, and everyone asks through it. */
+	private static void checkShards(Design design, Problem problem, Components components, List<Issue> issues) {
+		List<String> sharders = with(design, components, Role.SHARDER);
+		List<String> databases = with(design, components, Role.DATABASE);
+		if (sharders.size() > 1) {
+			issues.add(new Issue("too_many", "Only one component can decide where records live. Remove " + sharders.getLast() + "."));
+		}
+		if (!sharders.isEmpty()) {
+			for (Link link : design.links()) {
+				if (!link.from().equals(Design.USERS) && components.role(design, link.from()) == Role.SERVER
+						&& List.of(Role.DATABASE, Role.REPLICA).contains(components.role(design, link.to()))) {
+					issues.add(new Issue("skips_sharding", link.from() + " cannot know which records " + link.to()
+							+ " has. Connect it to " + sharders.getFirst() + " instead."));
+				}
+			}
+		}
+		if (problem.move() != null) {
+			problem.move().from().stream().filter(id -> !databases.contains(id))
+				.forEach(id -> issues.add(new Issue("records_gone", id + " has records in it. Keep it on the board.")));
+		}
+	}
+
+	private static List<String> with(Design design, Components components, Role role) {
+		return design.nodes().stream().map(Node::id).filter(id -> components.role(design, id) == role).toList();
 	}
 
 	private static List<String> next(Design design, String id) {

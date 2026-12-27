@@ -206,7 +206,7 @@ class WaitingTest {
 		Problem p = waiting(6, 1, new Flow(Kind.READ, 40, 0, 22, 20), new Flow(Kind.READ, 200, 4, 20, 1),
 				new Flow(Kind.WRITE, 70, 2, 16), tasks(9, 0, 22));
 		Problem moving = new Problem(p.seconds(), p.flows(), 0.1, p.popular(), 1, 15, 0, 0, 6, 1, p.failures(), 300, 0.95, 400,
-				200, p.offered(), p.limits());
+				200, p.offered(), p.limits(), p.move());
 		Result result = ENGINE.run(everything, moving, 7);
 		assertThat(sum(result, s -> s.good() + s.late() + s.old() + s.unfair() + s.failed() + s.limited()))
 			.isCloseTo(sum(result, s -> s.newRequests() + s.retries()), offset(1e-6));

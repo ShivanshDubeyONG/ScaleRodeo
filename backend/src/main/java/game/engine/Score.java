@@ -46,19 +46,19 @@ final class Score {
 		double delay = 0;
 		for (Parcel parcel : answered) {
 			if (parcel.delayMs() <= problem.delayLimitMs()) {
-				onTime += parcel.amount();
-				onTimeWrites += parcel.kind() == Kind.WRITE ? parcel.amount() : 0;
+				onTime += parcel.requests();
+				onTimeWrites += parcel.kind() == Kind.WRITE ? parcel.requests() : 0;
 			}
 			else {
-				late += parcel.amount();
+				late += parcel.requests();
 			}
-			delay += parcel.amount() * parcel.delayMs();
-			answeredByDelay.merge(parcel.delayMs(), parcel.amount(), Double::sum);
+			delay += parcel.requests() * parcel.delayMs();
+			answeredByDelay.merge(parcel.delayMs(), parcel.requests(), Double::sum);
 		}
 		for (Parcel parcel : outdated) {
-			old += parcel.amount();
-			delay += parcel.amount() * parcel.delayMs();
-			answeredByDelay.merge(parcel.delayMs(), parcel.amount(), Double::sum);
+			old += parcel.requests();
+			delay += parcel.requests() * parcel.delayMs();
+			answeredByDelay.merge(parcel.delayMs(), parcel.requests(), Double::sum);
 		}
 		double answers = onTime + late + old;
 		double limited = 0;

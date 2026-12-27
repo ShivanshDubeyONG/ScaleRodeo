@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import game.engine.Components;
 import game.engine.DesignCheck;
 import game.engine.Problem.Flow;
+import game.engine.Problem.Move;
 import game.engine.Role;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -80,7 +81,8 @@ public class Levels {
 					+ " is out of range");
 		}
 		level.popular().forEach((kind, popular) -> {
-			if (popular.share() < 0 || popular.share() > 1 || popular.items() <= 0) {
+			if (popular.share() < 0 || popular.share() > 1 || popular.items() <= 0
+					|| popular.leavesEvery() != null && popular.leavesEvery() <= 0) {
 				problems.add("bad popular " + kind);
 			}
 		});
@@ -101,6 +103,11 @@ public class Levels {
 			else if (components.find(type).role() == Role.ROOM && level.maxWaitSeconds() == 0) {
 				problems.add("offers " + type + " but does not say how long people wait");
 			}
+		}
+		Move move = level.move();
+		if (move != null && (move.from().isEmpty() || move.records() <= 0 || move.copyPerSecond() <= 0
+				|| move.earlyAt() < 0 || move.pauseMs() < 0)) {
+			problems.add("move is out of range");
 		}
 		if (!level.startingDesign().nodes().isEmpty()) {
 			DesignCheck.all(level.startingDesign(), level.known(), components)

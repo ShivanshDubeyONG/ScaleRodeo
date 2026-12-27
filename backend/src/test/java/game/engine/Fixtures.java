@@ -17,51 +17,70 @@ final class Fixtures {
 	static final Balance BALANCE = new Balance(60, 20, 20, 0.5, List.of(50, 70, 85), 0.7, 0.95, 0.95, 2000, 0.5, 0.95,
 			new Balance.Review(10, 5, 0.9, 100), null);
 
-	static final Component BALANCER = new Component("load-balancer", Role.BALANCER, 30, 10_000, 1, 0, 3, 0, 0, Map.of(), 0, false,
+	static final Component BALANCER = new Component("load-balancer", Role.BALANCER, 30, 10_000, 1, 0, 3, 0, 0, Map.of(), 0, false, false, false,
 			List.of("app-server", "waiting-room", "fair-queue"));
 
 	static final Component SERVER = new Component("app-server", Role.SERVER, 40, 100, 10, 20, 0, 0, 0,
-			Map.of(Kind.STATIC, 2.0, Kind.TASK, 10.0), 0, false,
-			List.of("cache", "database", "read-replica", "object-storage", "queue", "event-stream"));
+			Map.of(Kind.STATIC, 2.0, Kind.TASK, 10.0), 0, false, false, false,
+			List.of("cache", "lease-cache", "sharding", "data-service", "early-switch", "checked-switch", "database", "read-replica",
+					"object-storage", "queue", "event-stream"));
 
-	static final Component DATABASE = new Component("database", Role.DATABASE, 90, 1000, 5, 0, 0, 0, 0, Map.of(), 0, false,
+	static final Component DATABASE = new Component("database", Role.DATABASE, 90, 1000, 5, 0, 0, 0, 0, Map.of(), 0, false, false, false,
 			List.of("read-replica"));
 
-	static final Component CACHE = new Component("cache", Role.CACHE, 50, 1000, 1, 0, 0, 1000, 0, Map.of(), 0, false, List.of());
+	static final Component CACHE = new Component("cache", Role.CACHE, 50, 1000, 1, 0, 0, 1000, 0, Map.of(), 0, false, false, false, List.of());
 
-	static final Component CDN = new Component("cdn", Role.CDN, 60, 1000, 2, 0, 0, 1000, 0, Map.of(), 0, false,
+	static final Component CDN = new Component("cdn", Role.CDN, 60, 1000, 2, 0, 0, 1000, 0, Map.of(), 0, false, false, false,
 			List.of("load-balancer", "app-server", "object-storage"));
 
-	static final Component STORAGE = new Component("object-storage", Role.FILES, 20, 500, 50, 0, 0, 0, 0, Map.of(), 0, false,
+	static final Component STORAGE = new Component("object-storage", Role.FILES, 20, 500, 50, 0, 0, 0, 0, Map.of(), 0, false, false, false,
 			List.of());
 
-	static final Component REPLICA = new Component("read-replica", Role.REPLICA, 70, 1000, 5, 0, 0, 0, 20, Map.of(), 0, false,
+	static final Component REPLICA = new Component("read-replica", Role.REPLICA, 70, 1000, 5, 0, 0, 0, 20, Map.of(), 0, false, false, false,
 			List.of());
 
-	static final Component QUEUE = new Component("queue", Role.QUEUE, 30, 1000, 2, 0, 0, 100, 0, Map.of(), 0, false,
+	static final Component QUEUE = new Component("queue", Role.QUEUE, 30, 1000, 2, 0, 0, 100, 0, Map.of(), 0, false, false, false,
 			List.of("worker"));
 
-	static final Component WORKER = new Component("worker", Role.WORKER, 40, 5, 200, 0, 0, 0, 0, Map.of(), 0, false, List.of());
+	static final Component WORKER = new Component("worker", Role.WORKER, 40, 5, 200, 0, 0, 0, 0, Map.of(), 0, false, false, false, List.of());
 
 	/** Far more room than the queue. */
-	static final Component STREAM = new Component("event-stream", Role.QUEUE, 70, 1000, 5, 0, 0, 1000, 0, Map.of(), 0, false,
+	static final Component STREAM = new Component("event-stream", Role.QUEUE, 70, 1000, 5, 0, 0, 1000, 0, Map.of(), 0, false, false, false,
 			List.of("worker"));
 
 	/** 10 a second from each caller. */
-	static final Component LIMITER = new Component("rate-limiter", Role.LIMITER, 15, 10_000, 1, 0, 0, 0, 0, Map.of(), 10, false,
+	static final Component LIMITER = new Component("rate-limiter", Role.LIMITER, 15, 10_000, 1, 0, 0, 0, 0, Map.of(), 10, false, false, false,
 			List.of("load-balancer", "app-server", "waiting-room", "fair-queue"));
 
 	/** 20 writes a second, picked at random. */
-	static final Component ROOM = new Component("waiting-room", Role.ROOM, 15, 10_000, 1, 0, 0, 1000, 0, Map.of(), 20, false,
+	static final Component ROOM = new Component("waiting-room", Role.ROOM, 15, 10_000, 1, 0, 0, 1000, 0, Map.of(), 20, false, false, false,
 			List.of("app-server"));
 
 	/** The same, oldest first. */
-	static final Component FAIR = new Component("fair-queue", Role.ROOM, 25, 10_000, 1, 0, 0, 1000, 0, Map.of(), 20, true,
+	static final Component FAIR = new Component("fair-queue", Role.ROOM, 25, 10_000, 1, 0, 0, 1000, 0, Map.of(), 20, true, false, false,
 			List.of("app-server"));
+
+	/** One request fetches what is missing. */
+	static final Component LEASE = new Component("lease-cache", Role.CACHE, 60, 1000, 1, 0, 0, 1000, 0, Map.of(), 0, false, true,
+			false, List.of());
+
+	static final Component SHARDING = sharder("sharding", false, false);
+
+	static final Component DATA_SERVICE = sharder("data-service", true, false);
+
+	static final Component EARLY = sharder("early-switch", false, false);
+
+	static final Component CHECKED = sharder("checked-switch", false, true);
+
+	private static Component sharder(String type, boolean combines, boolean waitsForCopy) {
+		return new Component(type, Role.SHARDER, 20, 10_000, 1, 0, 0, 0, 0, Map.of(), 0, false, combines, waitsForCopy,
+				List.of("database", "read-replica"));
+	}
 
 	static final Components COMPONENTS = new Components(
 			List.of("cdn", "load-balancer", "app-server", "rate-limiter", "waiting-room", "fair-queue"),
-			List.of(CDN, BALANCER, SERVER, CACHE, DATABASE, REPLICA, STORAGE, QUEUE, WORKER, STREAM, LIMITER, ROOM, FAIR));
+			List.of(CDN, BALANCER, SERVER, CACHE, DATABASE, REPLICA, STORAGE, QUEUE, WORKER, STREAM, LIMITER, ROOM, FAIR, LEASE, SHARDING,
+					DATA_SERVICE, EARLY, CHECKED));
 
 	static final Engine ENGINE = new Engine(COMPONENTS, BALANCE);
 
@@ -91,13 +110,13 @@ final class Fixtures {
 		return new Problem(30, List.of(flows), 0, popular, queriesPerRead, 1, 400, 2, 0, 0, failures, 300, 0.99, 300, 200,
 				List.of("cdn", "load-balancer", "app-server", "cache", "database", "read-replica", "object-storage", "queue",
 						"worker"),
-				Map.of());
+				Map.of(), null);
 	}
 
 	/** 30 seconds with no random variation, 25 queries for a write, and a limit on waiting. */
 	static Problem waiting(int maxWaitSeconds, int fairWithinSeconds, Flow... flows) {
 		return new Problem(30, List.of(flows), 0, Map.of(), 1, 25, 0, 0, maxWaitSeconds, fairWithinSeconds, List.of(), 300, 0.95,
-				400, 200, COMPONENTS.components().stream().map(Component::type).toList(), Map.of());
+				400, 200, COMPONENTS.components().stream().map(Component::type).toList(), Map.of(), null);
 	}
 
 	/** Links are written "from>to", and a node's type is its id without the number. */

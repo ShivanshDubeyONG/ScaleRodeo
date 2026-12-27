@@ -195,7 +195,7 @@ class EngineTest {
 
 	private static Problem withVariation(Problem p) {
 		return new Problem(p.seconds(), List.of(p.flows().getFirst(), new Flow(Kind.WRITE, 10, 5, 25)), 0.05, p.popular(),
-				p.queriesPerRead(), p.queriesPerWrite(), p.distanceMs(), p.maxLagSeconds(), p.maxWaitSeconds(), p.fairWithinSeconds(), p.failures(), p.delayLimitMs(), p.target(), p.budget(), p.goodCost(), p.offered(), p.limits());
+				p.queriesPerRead(), p.queriesPerWrite(), p.distanceMs(), p.maxLagSeconds(), p.maxWaitSeconds(), p.fairWithinSeconds(), p.failures(), p.delayLimitMs(), p.target(), p.budget(), p.goodCost(), p.offered(), p.limits(), p.move());
 	}
 
 	private static List<String> withoutIds(Result result) {

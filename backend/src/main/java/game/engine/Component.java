@@ -19,8 +19,10 @@ import game.engine.Problem.Kind;
  * @param admits for a rate limiter, requests a second it lets through from one caller. For a checkout queue, writes a
  * second it lets through from everyone together. 0 for other components
  * @param inOrder whether a checkout queue lets in whoever came first. If not, everyone waiting has the same chance
+ * @param combines whether one query answers everyone who asks for the same thing at that moment. For a cache or sharding
+ * @param waitsForCopy whether sharding sends nothing to a new database before it has a full copy of its records
  */
 public record Component(String type, Role role, int cost, double capacity, double delayMs, int slots,
 		int healthCheckSeconds, int holds, double copyPerSecond, Map<Kind, Double> work, double admits, boolean inOrder,
-		List<String> connectsTo) {
+		boolean combines, boolean waitsForCopy, List<String> connectsTo) {
 }

@@ -7,7 +7,7 @@ import game.engine.Problem.Kind;
 /** What a component does with traffic. Several components can share a role and differ only in their numbers. */
 public enum Role {
 
-	BALANCER, SERVER, DATABASE, CACHE, CDN, FILES, REPLICA, QUEUE, WORKER, LIMITER, ROOM;
+	BALANCER, SERVER, DATABASE, CACHE, CDN, FILES, REPLICA, QUEUE, WORKER, LIMITER, ROOM, SHARDER;
 
 	/** Whether it can finish this kind of request without asking anything else. */
 	boolean answers(Kind kind) {
@@ -17,7 +17,7 @@ public enum Role {
 			case DATABASE -> kind == Kind.READ || kind == Kind.WRITE;
 			case CACHE, REPLICA -> kind == Kind.READ;
 			case QUEUE, WORKER -> kind == Kind.TASK;
-			case BALANCER, CDN, LIMITER, ROOM -> false;
+			case BALANCER, CDN, LIMITER, ROOM, SHARDER -> false;
 		};
 	}
 
@@ -28,11 +28,12 @@ public enum Role {
 			case LIMITER -> List.of(BALANCER, ROOM, SERVER);
 			case ROOM -> List.of(SERVER);
 			case SERVER -> switch (kind) {
-				case READ -> List.of(REPLICA, DATABASE);
-				case WRITE -> List.of(DATABASE);
+				case READ -> List.of(SHARDER, REPLICA, DATABASE);
+				case WRITE -> List.of(SHARDER, DATABASE);
 				case STATIC -> List.of(FILES);
 				case TASK -> List.of(QUEUE);
 			};
+			case SHARDER -> kind == Kind.READ || kind == Kind.WRITE ? List.of(DATABASE) : List.of();
 			case CDN -> kind == Kind.STATIC ? List.of(FILES, BALANCER, SERVER) : List.of(BALANCER, SERVER);
 			default -> List.of();
 		};
@@ -45,6 +46,7 @@ public enum Role {
 
 	/** Whether it is no use without another component behind it. */
 	boolean needsNext() {
-		return this == BALANCER || this == SERVER || this == CDN || this == QUEUE || this == LIMITER || this == ROOM;
+		return this == BALANCER || this == SERVER || this == CDN || this == QUEUE || this == LIMITER || this == ROOM
+				|| this == SHARDER;
 	}
 }

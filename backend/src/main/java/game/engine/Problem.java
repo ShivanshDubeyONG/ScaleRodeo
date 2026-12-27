@@ -17,12 +17,13 @@ import java.util.Map;
  * @param fairWithinSeconds how much later than someone still waiting a write may have come and still be let in first. More
  * is out of turn, and does not count as good. 0 if the order does not matter
  * @param limits most of a component type this problem allows, for types it limits
+ * @param move records that change databases while the test runs, null if none do
  * @param target share of good requests that earns full goal points
  */
 public record Problem(int seconds, List<Flow> flows, double trafficVariation, Map<Kind, Popular> popular,
 		double queriesPerRead, double queriesPerWrite, double distanceMs, double maxLagSeconds, int maxWaitSeconds,
 		int fairWithinSeconds, List<Failure> failures, double delayLimitMs,
-		double target, int budget, int goodCost, List<String> offered, Map<String, Integer> limits) {
+		double target, int budget, int goodCost, List<String> offered, Map<String, Integer> limits, Move move) {
 
 	/** STATIC is files such as videos and images. TASK is slow work nobody has to wait for, such as making a report. */
 	public enum Kind {
@@ -56,8 +57,26 @@ public record Problem(int seconds, List<Flow> flows, double trafficVariation, Ma
 	/**
 	 * @param share share of requests that ask for one of the popular items. The rest ask for something different each time
 	 * @param items how many popular items there are, all equally likely
+	 * @param leavesEvery seconds between the moments they all leave the cache, because they changed. Null for never
 	 */
-	public record Popular(double share, int items) {
+	public record Popular(double share, int items, Integer leavesEvery) {
+
+		public Popular(double share, int items) {
+			this(share, items, null);
+		}
+	}
+
+	/**
+	 * What it takes to spread records over more databases. Each new one gets an equal share of them from those that have
+	 * them now.
+	 *
+	 * @param from ids of the databases that have the records when the test starts
+	 * @param records how many there are in total
+	 * @param copyPerSecond records one new database can take in each second
+	 * @param earlyAt second at which sharding that does not wait for the copy switches anyway
+	 * @param pauseMs how long requests for moving records are held up in the second of the switch
+	 */
+	public record Move(List<String> from, double records, double copyPerSecond, int earlyAt, double pauseMs) {
 	}
 
 	public enum Effect {

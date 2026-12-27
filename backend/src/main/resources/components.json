@@ -14,6 +14,8 @@
       "work": {},
       "admits": 0,
       "inOrder": false,
+      "combines": false,
+      "waitsForCopy": false,
       "connectsTo": ["load-balancer", "app-server", "object-storage"]
     },
     {
@@ -29,6 +31,8 @@
       "work": {},
       "admits": 0,
       "inOrder": false,
+      "combines": false,
+      "waitsForCopy": false,
       "connectsTo": ["app-server", "waiting-room", "fair-queue"]
     },
     {
@@ -44,7 +48,9 @@
       "work": {"STATIC": 2, "TASK": 20},
       "admits": 0,
       "inOrder": false,
-      "connectsTo": ["cache", "database", "read-replica", "object-storage", "queue", "event-stream"]
+      "combines": false,
+      "waitsForCopy": false,
+      "connectsTo": ["cache", "lease-cache", "sharding", "data-service", "early-switch", "checked-switch", "database", "read-replica", "object-storage", "queue", "event-stream"]
     },
     {
       "type": "cache",
@@ -59,6 +65,8 @@
       "work": {},
       "admits": 0,
       "inOrder": false,
+      "combines": false,
+      "waitsForCopy": false,
       "connectsTo": []
     },
     {
@@ -74,6 +82,8 @@
       "work": {},
       "admits": 0,
       "inOrder": false,
+      "combines": false,
+      "waitsForCopy": false,
       "connectsTo": ["read-replica"]
     },
     {
@@ -89,6 +99,8 @@
       "work": {},
       "admits": 0,
       "inOrder": false,
+      "combines": false,
+      "waitsForCopy": false,
       "connectsTo": []
     },
     {
@@ -104,6 +116,8 @@
       "work": {},
       "admits": 0,
       "inOrder": false,
+      "combines": false,
+      "waitsForCopy": false,
       "connectsTo": []
     },
     {
@@ -119,6 +133,8 @@
       "work": {},
       "admits": 0,
       "inOrder": false,
+      "combines": false,
+      "waitsForCopy": false,
       "connectsTo": ["worker"]
     },
     {
@@ -134,6 +150,8 @@
       "work": {},
       "admits": 0,
       "inOrder": false,
+      "combines": false,
+      "waitsForCopy": false,
       "connectsTo": []
     },
     {
@@ -149,6 +167,8 @@
       "work": {},
       "admits": 0,
       "inOrder": false,
+      "combines": false,
+      "waitsForCopy": false,
       "connectsTo": ["worker"]
     },
     {
@@ -164,6 +184,8 @@
       "work": {},
       "admits": 100,
       "inOrder": false,
+      "combines": false,
+      "waitsForCopy": false,
       "connectsTo": ["load-balancer", "app-server"]
     },
     {
@@ -179,6 +201,8 @@
       "work": {},
       "admits": 50,
       "inOrder": false,
+      "combines": false,
+      "waitsForCopy": false,
       "connectsTo": ["app-server"]
     },
     {
@@ -194,7 +218,94 @@
       "work": {},
       "admits": 50,
       "inOrder": true,
+      "combines": false,
+      "waitsForCopy": false,
       "connectsTo": ["app-server"]
+    },
+    {
+      "type": "lease-cache",
+      "role": "CACHE",
+      "cost": 60,
+      "capacity": 10000,
+      "delayMs": 1,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "holds": 10000,
+      "copyPerSecond": 0,
+      "work": {},
+      "admits": 0,
+      "inOrder": false,
+      "combines": true,
+      "waitsForCopy": false,
+      "connectsTo": []
+    },
+    {
+      "type": "sharding",
+      "role": "SHARDER",
+      "cost": 20,
+      "capacity": 20000,
+      "delayMs": 1,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "holds": 0,
+      "copyPerSecond": 0,
+      "work": {},
+      "admits": 0,
+      "inOrder": false,
+      "combines": false,
+      "waitsForCopy": false,
+      "connectsTo": ["database", "read-replica"]
+    },
+    {
+      "type": "data-service",
+      "role": "SHARDER",
+      "cost": 50,
+      "capacity": 20000,
+      "delayMs": 2,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "holds": 0,
+      "copyPerSecond": 0,
+      "work": {},
+      "admits": 0,
+      "inOrder": false,
+      "combines": true,
+      "waitsForCopy": false,
+      "connectsTo": ["database", "read-replica"]
+    },
+    {
+      "type": "early-switch",
+      "role": "SHARDER",
+      "cost": 20,
+      "capacity": 20000,
+      "delayMs": 1,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "holds": 0,
+      "copyPerSecond": 0,
+      "work": {},
+      "admits": 0,
+      "inOrder": false,
+      "combines": false,
+      "waitsForCopy": false,
+      "connectsTo": ["database"]
+    },
+    {
+      "type": "checked-switch",
+      "role": "SHARDER",
+      "cost": 30,
+      "capacity": 20000,
+      "delayMs": 1,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "holds": 0,
+      "copyPerSecond": 0,
+      "work": {},
+      "admits": 0,
+      "inOrder": false,
+      "combines": false,
+      "waitsForCopy": true,
+      "connectsTo": ["database"]
     }
   ]
 }
