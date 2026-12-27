@@ -151,6 +151,11 @@
 - **The page is never kept by a browser**, while files with a hash in their name are kept for a year. Every file in the jar has the same date, so before this a returning player would never have seen an update.
 
 - **2026-12-27: Railway is the Phase 1 demo, Render is the target for the full launch.** The owner decided this. Its plan and cost are checked and approved before launching.
+- **2026-12-28: the full launch costs $0,** decided by the owner. Render Free for the app and Neon Free for the database, without a payment method. The price is a slow first visit after 15 idle minutes, and that the game stops for the rest of the month if a limit is reached.
+- **Neon and not Render's own database,** because Render deletes a free one after 30 days.
+- **The connection to Neon checks its certificate** with the list that comes with Java, so no certificate file has to be kept. `verify-full` alone looks for such a file and fails.
+- **The `Dockerfile` starts the app once while building** and saves what Java worked out, and Java compiles in its quick way only. On a tenth of a processor this starts in 30 seconds instead of 108, and submitting is faster too. Both are part of Java.
+- **No password reaches the image.** Render also offers the variables to the build, but the `Dockerfile` does not read them.
 
 ## Playtest
 

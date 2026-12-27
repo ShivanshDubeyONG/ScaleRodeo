@@ -2,7 +2,7 @@
 
 Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. Later phases are planned when they arrive.
 
-- **Phase 2, "a reason to return":** being built. **Checkpoints 1 to 6 of 7 are finished.** The account hardening before checkpoint 7 is finished too. Checkpoint 7 has not been started. See sections 11 to 20.
+- **Phase 2, "a reason to return":** being built. **Checkpoints 1 to 6 of 7 are finished.** The account hardening before checkpoint 7 is finished too. Checkpoint 7 is ready to deploy, but not online yet. See sections 11 to 21.
 - **Phase 1, "is it fun?":** built, approved on 2026-12-27 with the defaults in section 10. **Not passed yet:** the owner put off the 30-student playtest on 2026-12-27 and approved building Phase 2 before it. Its "Done when" in section 1 is unchanged and still open.
 
 # Phase 1
@@ -215,7 +215,7 @@ Each has a default that applies if you approve the plan as it is.
 2. **Score details.** `MVP.md` gives the 60/20/20 weights but not how points are earned. *Default: the rules in section 4.*
 3. **Solo limits.** `MVP.md` sets timers and test runs only for matches. *Default: no timer and unlimited test runs in Solo.*
 4. **Level 5 source.** The current link is a third-party summary mostly about splitting databases. *Default: use [Figma's own post](https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/), which covers adding read replicas and their limits.*
-5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.* See question 1 in section 20.
+5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.* See question 1 in section 21.
 6. **Design samples.** *Resolved: they are in `design/`, as a page and a PDF.*
 7. **Hosting.** *Default: choose after step 6. It must be free or very cheap, and must not sleep when idle. Anything paid is asked about first.* Chosen on 2026-12-27: Railway's 30-day trial, online since 2026-12-27. That address is the Phase 1 demo. The full launch is planned on Render, see checkpoint 7.
 
@@ -244,9 +244,9 @@ Each checkpoint runs, passes its tests and is reported before the next one start
 | 5 | **Casual against bots.** Own problems, never Solo levels. Read, build for 5 minutes with 2 test runs, final test, result and review with the opponent compared. Hidden skill score | A bot is `search/` with a limited number of tries, so there is no second engine. The same seed gives the same bot. Stronger bots score higher on average, and a player who wins gets stronger ones. The server keeps the time and the test runs. A score within 2 points goes to the cheaper design, and the same cost is a draw. The share of bot matches is recorded |
 | 6 | **Daily Bug.** One broken design a day, about 60 seconds, one attempt, streak, shareable result. Needs login | Everyone gets the same puzzle on the same date. A second attempt is refused, also from two tabs at once. The streak is right across a missed day and midnight. The answer is never sent before the attempt. Each puzzle has a real source |
 | Before 7 | **Account hardening.** Sign-ins kept in PostgreSQL with Spring Session JDBC, approved by the owner on 2026-12-27, and a limit on password guessing | A signed-in player stays signed in when the app restarts, and signing out still ends the session at once. Repeated wrong passwords are slowed down or refused, without locking the real owner out for long |
-| 7 | **Phase check and launch on Render** | "Done when" is played from start to end on the public address. Accounts and progress survive a new version and a database restart |
+| 7 | **Phase check and launch on Render,** with the database on Neon, for $0 | "Done when" is played from start to end on the public address. Accounts and progress survive a new version and a database restart |
 
-**Before checkpoint 7,** Render's current plans are read again and the cost is approved by the owner. On 2026-12-27 its free app slept when idle and its free database ended after 30 days, so the launch probably needs paid plans.
+**The cost of checkpoint 7** was decided by the owner: $0, with no payment method anywhere. Render's own free database ends after 30 days, so the database is on Neon Free, which does not. See section 20.
 
 ## 13. Checkpoint 1: accounts
 
@@ -495,7 +495,25 @@ A session holds two plain texts, the guest id and the name. No password and no h
 - **Only tries for one name are counted.** One common password on many names is not slowed down, and neither is signing up.
 - Phones were emulated. Not yet tried on a real phone, and not online.
 
-## 20. Phase 2 questions
+## 20. Checkpoint 7: launch
+
+Render Free runs the `Dockerfile`, and Neon Free has the database, both in Singapore. The steps, limits and settings are in `README.md`.
+
+**Verified here on 2026-12-28,** with the image from the `Dockerfile`, held to the 0.1 processor and 512 MB of Render Free:
+- **Starting** takes about 30 seconds, and took 108 before the `Dockerfile` was changed for it. It uses about 125 MB.
+- **Playing:** most answers take under 2 seconds. The slowest, submitting Level 12, takes 3 to 4.
+- **The connection to Neon:** the image accepts the certificate of Neon in Singapore, and refuses one that nobody signed and a database without TLS. No account was needed for that, so signing in to a real Neon database has not been tried.
+- **A new version:** behind HTTPS on this computer, a guest got 3 stars at Level 2, signed up and solved Daily Bug. In a new container, the same cookie opened the same account, stars and streak. Both cookies were `Secure`.
+- 246 backend tests against PostgreSQL.
+
+**Left to do online,** after the owner has pushed and deployed:
+- [ ] The first visit after 15 idle minutes, with the time it takes
+- [ ] `Secure` on both cookies
+- [ ] The same sign-in, stars and Daily Bug streak after a new deploy
+- [ ] "Done when" in section 11, from start to end
+- [ ] A real phone
+
+## 21. Phase 2 questions
 
 Each has a default that applies unless the owner says otherwise.
 

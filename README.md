@@ -52,23 +52,41 @@ cd backend
 
 ## Put it online
 
-**Phase 1 demo:** https://scale-rodeo-production.up.railway.app. It has no accounts yet. The full launch is planned on Render.
+**Phase 1 demo:** https://scale-rodeo-production.up.railway.app. It has no accounts yet, stays as it is, and does not change when this repo does.
 
-The `Dockerfile` builds the frontend and the app, for any host that builds from Git. These steps are for [Railway](https://railway.com), which needs no card for its 30-day trial.
+**The full game** runs for $0 on [Render](https://render.com) Free, with its database on [Neon](https://neon.com) Free, both in Singapore. Do not add a payment method to either. Then going over a limit can stop the game until the next month, but never costs money.
 
-1. Sign in with GitHub. In the account settings, set the region to Southeast Asia (Singapore).
-2. Make a new project and add a PostgreSQL database. Keep its name, `Postgres`.
-3. Add this GitHub repo to the project as a service, and give it these variables exactly as written. Railway fills in the values, so no password is ever copied.
+**1. The database.** In Neon, make a new project named `scale-rodeo`, in AWS Asia Pacific (Singapore). The region cannot be changed later. Press Connect, turn connection pooling off, because the app has its own, and keep the page open for the host, database, user and password.
 
-   ```
-   DATABASE_URL=jdbc:postgresql://${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/${{Postgres.PGDATABASE}}
-   DATABASE_USER=${{Postgres.PGUSER}}
-   DATABASE_PASSWORD=${{Postgres.PGPASSWORD}}
-   ```
+**2. The app.** In Render, choose New, Web Service, and this GitHub repo. Give Render access to this repo only.
 
-4. Leave Serverless off, so it never sleeps. Under Networking, generate a domain. That is the public link.
+| Setting | Value |
+|---|---|
+| Name | `scale-rodeo` |
+| Language | Docker |
+| Branch | `main` |
+| Region | Singapore |
+| Instance type | Free |
+| Auto-Deploy | Off |
 
-A push to `main` deploys again, and keeps the data, only if Railway's GitHub app has access to this repo. It does not yet, so new versions are deployed by hand. The Deployments page shows which commit is live, and can redeploy an older one. Do not push during the playtest unless something is broken.
+Add three environment variables. Type them in Render only, never in a file here.
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | `jdbc:postgresql://<host>/<database>?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory` |
+| `DATABASE_USER` | the user from Neon |
+| `DATABASE_PASSWORD` | the password from Neon |
+
+Both options after the `?` are needed: they make the app check that it really talks to Neon. The address Neon shows starts with `postgresql://` and has the password in it. Do not paste that one.
+
+**A new version:** push to `main`, then Manual Deploy, Deploy latest commit. Accounts, progress and sign-ins stay, because they are in Neon.
+
+**The first visit is slow.** Render stops the app after 15 minutes without visitors. The next visitor sees Render's loading page, for about a minute by its own account. Open the link yourself a few minutes before showing it to people.
+
+**Limits, read on 2026-12-28:**
+- Render: 0.1 processor and 512 MB of memory, 750 hours, 5 GB of traffic and 500 minutes of building a month.
+- Neon: 1 GB of data, 5 GB of traffic, and enough hours for the smallest size to be awake 400 hours a month. It is awake whenever the app is, so do not use a service that visits the page to keep it awake.
+- Neon can go back 6 hours at most. There is no other backup.
 
 ## Playtest
 
