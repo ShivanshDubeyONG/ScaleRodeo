@@ -2,7 +2,7 @@
 
 Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. Later phases are planned when they arrive.
 
-- **Phase 2, "a reason to return":** being built. **Checkpoint 1 of 7 is finished.** See sections 11 to 14.
+- **Phase 2, "a reason to return":** being built. **Checkpoints 1 and 2 of 7 are finished.** See sections 11 to 15.
 - **Phase 1, "is it fun?":** built, approved on 2026-12-27 with the defaults in section 10. **Not passed yet:** the owner put off the 30-student playtest on 2026-12-27 and approved building Phase 2 before it. Its "Done when" in section 1 is unchanged and still open.
 
 # Phase 1
@@ -213,7 +213,7 @@ Each has a default that applies if you approve the plan as it is.
 2. **Score details.** `MVP.md` gives the 60/20/20 weights but not how points are earned. *Default: the rules in section 4.*
 3. **Solo limits.** `MVP.md` sets timers and test runs only for matches. *Default: no timer and unlimited test runs in Solo.*
 4. **Level 5 source.** The current link is a third-party summary mostly about splitting databases. *Default: use [Figma's own post](https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/), which covers adding read replicas and their limits.*
-5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.* See question 1 in section 14.
+5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.* See question 1 in section 15.
 6. **Design samples.** *Resolved: they are in `design/`, as a page and a PDF.*
 7. **Hosting.** *Default: choose after step 6. It must be free or very cheap, and must not sleep when idle. Anything paid is asked about first.* Chosen on 2026-12-27: Railway's 30-day trial, online since 2026-12-27. That address is the Phase 1 demo. The full launch is planned on Render, see checkpoint 7.
 
@@ -227,7 +227,7 @@ Each has a default that applies if you approve the plan as it is.
 
 **Done when:** a guest can play, sign up without losing progress, and get a bot at their level.
 
-The engine, board, replay and review stay the only ones. No new library beyond Spring Security.
+The engine, board, replay and review stay the only ones. No new library beyond Spring Security, and Spring Session JDBC in the account hardening pass.
 
 ## 12. Build order
 
@@ -236,11 +236,12 @@ Each checkpoint runs, passes its tests and is reported before the next one start
 | # | Build | Accepted when |
 |---|---|---|
 | 1 | **Accounts and guest progress.** Sign up, in and out | A guest's stars, best scores and attempts are the same after signing up, reloading, and signing out and in. No attempt is moved, copied or claimed twice. Nobody sees another account's progress on the same browser. Playing without an account still works |
-| 2 | **Profile, XP and badges.** XP and level from Solo only, badges from any mode, recent plays, public or private | XP comes from saved attempts, so old progress counts and nothing can be earned twice by repeating a request. A private profile shows nothing to others, checked on the server. XP amounts and badge rules live in `balance.json`, names in `names.ts` |
+| 2 | **Profile, XP and badges.** Name, XP, player level, Solo completion and three Solo badges. Private to its owner. Public profiles and recent plays wait until there are other players to show them to | XP comes from saved attempts, so guest progress counts right after signing up and nothing can be earned twice. The same or fewer stars add nothing, one more star adds exactly its XP. Each badge appears once. Practice and Simulation earn nothing. Nobody can see another profile, checked on the server. Amounts and rules live in `balance.json`, names in `names.ts` |
 | 3 | **Solo levels 6-10**, "Traffic spikes": queue and workers, rate limiter, durable buffering, controlling writes, fair queueing. Login from level 6 | The Phase 1 rules for every level: source read in full, at least 2 different designs at 85 or more, starting design under 50, nothing hidden is sent. New component behaviour has its own engine tests. The scores of levels 1-5 do not change |
 | 4 | **Solo levels 11-15**, "Growing data": cache stampede, hot partitions, sharding, ID generation, live resharding | As checkpoint 3, and levels 1-10 do not change |
 | 5 | **Casual against bots.** Own problems, never Solo levels. Read, build for 5 minutes with 2 test runs, final test, result and review with the opponent compared. Hidden skill score | A bot is `search/` with a limited number of tries, so there is no second engine. The same seed gives the same bot. Stronger bots score higher on average, and a player who wins gets stronger ones. The server keeps the time and the test runs. A score within 2 points goes to the cheaper design, and the same cost is a draw. The share of bot matches is recorded |
 | 6 | **Daily Bug.** One broken design a day, about 60 seconds, one attempt, streak, shareable result. Needs login | Everyone gets the same puzzle on the same date. A second attempt is refused, also from two tabs at once. The streak is right across a missed day and midnight. The answer is never sent before the attempt. Each puzzle has a real source |
+| Before 7 | **Account hardening.** Sign-ins kept in PostgreSQL with Spring Session JDBC, approved by the owner on 2026-12-27, and a limit on password guessing | A signed-in player stays signed in when the app restarts, and signing out still ends the session at once. Repeated wrong passwords are slowed down or refused, without locking the real owner out for long |
 | 7 | **Phase check and launch on Render** | "Done when" is played from start to end on the public address. Accounts and progress survive a new version and a database restart |
 
 **Before checkpoint 7,** Render's current plans are read again and the cost is approved by the owner. On 2026-12-27 its free app slept when idle and its free database ended after 30 days, so the launch probably needs paid plans.
@@ -267,15 +268,34 @@ An account owns one guest, and that guest's attempts are its progress. Signing u
 **Verified on 2026-12-27:** 107 backend tests against PostgreSQL, 12 of them for accounts through a real server. In emulated phones at 320, 360 and 390 px and on desktop: Level 2 as a guest, sign up, reload, sign out, sign in, then a second person on the same browser. Also with a copy of the local database from before accounts: a guest with 6 attempts at Level 2 signed up and kept best 91 and 3 stars, and all 159 old attempts were unchanged. Not yet tried on a real phone, and not online.
 
 **Still open:**
-- **A restart signs everyone out,** because sessions are kept in memory. Progress is safe, but whoever plays on without noticing plays as a new guest. To fix before launch: Spring Session with PostgreSQL, a new library that needs approval.
+- **A restart signs everyone out,** because sessions are kept in memory. Progress is safe, but whoever plays on without noticing plays as a new guest. Fixed in the account hardening pass in section 12, with Spring Session JDBC.
 - **A forgotten password cannot be reset,** because no email address is asked for. The sign-up page says so.
-- **Password guessing is not limited** beyond BCrypt being slow. To fix before launch.
+- **Password guessing is not limited** beyond BCrypt being slow. Fixed in the same pass.
 
-## 14. Phase 2 questions
+## 14. Checkpoint 2: profile, XP and badges
+
+**Rules, set by the owner on 2026-12-27** and kept in `balance.json`:
+
+- 10 XP for each star of a level's best result. A replay adds XP only when it adds a star.
+- Player level 1 at the start, and one more every 50 XP.
+
+| Badge | Earned by |
+|---|---|
+| First clear | 1 star or more on any Solo level |
+| Three stars | 3 stars on any Solo level |
+| Chapter 1 clear | 1 star or more on each of levels 1 to 5 |
+
+**Data:** nothing new. XP, player level and badges are worked out from the saved attempts each time the profile is opened.
+
+`GET /api/profile` gives the profile of whoever is signed in, and refuses guests. It takes no name or id, so there is no way to ask for someone else's.
+
+**Verified on 2026-12-27:** 112 backend tests, the 5 new ones through a real server and PostgreSQL. In emulated phones at 320 and 390 px and on desktop: Level 5 as a guest for 82 points and 2 stars, sign up, and the profile shows 20 XP and First clear. After a better design for 91 points and 3 stars it shows 30 XP and Three stars as well, also after a reload. The same result again changes nothing, and a second person on the same browser starts at 0. Not yet tried on a real phone, and not online.
+
+## 15. Phase 2 questions
 
 Each has a default that applies unless the owner says otherwise.
 
 1. **Simulation login.** `MVP.md` asks for it. *Default: add it in checkpoint 3, together with login for level 6 and up. Until then it stays open to guests.*
 2. **Signing in to an existing account with guest progress in the browser.** *Default: the two stay apart, because on a shared computer the guest may be someone else. The guest progress is there again after signing out.*
 3. **Casual gives chests** in `MVP.md`, but chests are Phase 3. *Default: Casual gives nothing but badges until then.*
-4. **Which badges, and how much XP.** `MVP.md` does not say. *Default: a short list is proposed at the start of checkpoint 2.*
+4. **Which badges, and how much XP.** *Resolved on 2026-12-27: the rules in section 14.* Badges from other modes come with those modes.

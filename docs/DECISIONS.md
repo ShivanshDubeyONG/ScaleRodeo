@@ -65,7 +65,13 @@
 - **Signing in does not merge** what was played as a guest in that browser. It may be someone else's.
 - **No email address,** so there is less personal data to look after, and no password reset yet.
 - **No CSRF tokens.** Both cookies are `SameSite=Lax` and every POST must be JSON, which a form on another site cannot send. If either ever changes, tokens are needed.
-- **Sessions last 30 days, in memory.** Guests get none.
+- **Sessions last 30 days, in memory.** Guests get none. Spring Session JDBC is approved, to keep them in PostgreSQL, and comes in a separate pass before launch together with a limit on password guessing.
+
+## Progress
+
+- **XP, player level and badges are never stored.** They follow from the best stars of each level, so they cannot be earned twice or get out of step. If a rule in `balance.json` changes, every profile changes with it.
+- **Score alone earns nothing.** A better score with the same stars is still the best score, but gives no XP.
+- **Badges show a character each**, grey until earned, in the layout of the variant cards in the samples.
 
 ## Board
 
