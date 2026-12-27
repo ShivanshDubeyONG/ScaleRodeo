@@ -44,7 +44,7 @@ public enum Role {
 	}
 
 	/** Whether it is no use without another component behind it. */
-	public boolean needsNext() {
+	boolean needsNext() {
 		return this == BALANCER || this == SERVER || this == CDN || this == QUEUE || this == LIMITER || this == ROOM;
 	}
 }

@@ -71,7 +71,7 @@ export interface Part {
   delayMs: number
   /** Items or tasks it has room for. */
   holds: number
-  /** What it lets through each second: from each caller for a rate limiter, from everyone for a waiting room. */
+  /** What it lets through each second: from each caller for a rate limiter, from everyone for a checkout queue. */
   admits: number
   connectsTo: string[]
 }
@@ -85,6 +85,8 @@ export interface Rules {
   distanceMs: number
   /** How long a task or a person may wait in line, 0 for no limit. */
   maxWaitSeconds: number
+  /** Orders let in further ahead of someone still waiting count as out of turn, 0 if nobody counts. */
+  fairWithinSeconds: number
   delayLimitMs: number
   target: number
   /** Missing where money is no object. */
@@ -135,8 +137,8 @@ export interface Change {
   kind: 'REMOVE' | 'ADD' | 'SWAP' | 'DISCONNECT' | 'CONNECT' | 'MOVE'
   /** The component that was added or removed. */
   node: string | null
-  /** Added together with it, or for a swap, the one it replaced. */
-  other: string | null
+  /** For a swap, the component it took the place of. */
+  replaced: string | null
   connected: Design['links']
   disconnected: Design['links']
   /** The board after this change. */

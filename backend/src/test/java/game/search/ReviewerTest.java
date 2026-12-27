@@ -85,11 +85,11 @@ class ReviewerTest {
 		assertThat(review.stronger().steps()).extracting(step -> step.change().node()).containsExactly("cache-1", "cache-2");
 	}
 
-	/** Every level of the second chapter is first of all about one component, and the review of the start should say so. */
+	/** The review of a weak start should lead to what the level teaches. Level 6 is below: it needs two components. */
 	@Test
 	void theComponentAChapterTwoLevelTeachesIsOnTheWayToAStrongerDesign() {
-		for (String[] taught : new String[][] { { "solo-6", "queue" }, { "solo-7", "rate-limiter" },
-				{ "solo-8", "event-stream" }, { "solo-9", "waiting-room" }, { "solo-10", "fair-queue" } }) {
+		for (String[] taught : new String[][] { { "solo-7", "rate-limiter" }, { "solo-8", "event-stream" },
+				{ "solo-9", "waiting-room" }, { "solo-10", "fair-queue" } }) {
 			Level level = level(taught[0]);
 			Review review = review(level, level.startingDesign());
 			assertThat(review.stronger()).as(taught[0]).isNotNull();
@@ -98,12 +98,63 @@ class ReviewerTest {
 	}
 
 	@Test
-	void aFirstQueueIsSuggestedTogetherWithItsWorker() {
+	void aQueueAndItsWorkerAreTwoChangesSoTheyAreNeverSuggestedAsOne() {
 		Level level = level("solo-6");
-		Step best = review(level, level.startingDesign()).best();
-		assertThat(best.change().node()).isEqualTo("queue-1");
-		assertThat(best.change().other()).isEqualTo("worker-1");
-		assertThat(best.change().connected()).containsExactly(new Link("app-server-1", "queue-1"), new Link("queue-1", "worker-1"));
+		Review review = review(level, level.startingDesign());
+		assertThat(review.best()).isNull();
+		assertThat(review.stronger()).isNull();
+		assertThat(new Moves(components, level.complete()).from(level.startingDesign())).isNotEmpty()
+			.noneMatch(change -> change.design().nodes().stream().anyMatch(node -> node.type().equals("queue")));
+
+		Design together = design("users>app-server-1", "app-server-1>database-1", "app-server-1>queue-1", "queue-1>worker-1");
+		assertThat(DesignCheck.all(together, level.complete(), components)).isEmpty();
+		assertThat(score(level, together)).isGreaterThan(score(level, level.startingDesign()));
+		assertThat(review(level, together).best().change().node()).isEqualTo("worker-2");
+	}
+
+	/** Not only what is suggested, but everything that is tried. */
+	@Test
+	void everyChangeIsOneComponentOrOneConnection() {
+		for (Level level : levels.all()) {
+			for (Design start : designs(level)) {
+				List<Design> before = new ArrayList<>(List.of(start));
+				Review review = review(level, start);
+				if (review.stronger() != null) {
+					review.stronger().steps().forEach(step -> before.add(step.change().design()));
+				}
+				for (Design design : before) {
+					for (Change change : new Moves(components, level.complete()).from(design)) {
+						List<Node> added = without(change.design().nodes(), design.nodes());
+						List<Node> removed = without(design.nodes(), change.design().nodes());
+						List<Link> connected = without(change.design().links(), design.links());
+						List<Link> disconnected = without(design.links(), change.design().links());
+						int[] sizes = { added.size(), removed.size() };
+						switch (change.kind()) {
+							case ADD -> assertThat(sizes).containsExactly(1, 0);
+							case REMOVE -> assertThat(sizes).containsExactly(0, 1);
+							case SWAP -> {
+								assertThat(sizes).containsExactly(1, 1);
+								assertThat(removed.getFirst().id()).isEqualTo(change.replaced());
+							}
+							case CONNECT, DISCONNECT, MOVE -> {
+								assertThat(sizes).containsExactly(0, 0);
+								assertThat(connected).hasSizeLessThanOrEqualTo(1);
+								assertThat(disconnected).hasSizeLessThanOrEqualTo(1);
+							}
+						}
+						if (change.kind() != Kind.SWAP) {
+							assertThat(change.replaced()).isNull();
+							assertThat(change.connected()).containsExactlyInAnyOrderElementsOf(connected);
+							assertThat(change.disconnected()).containsExactlyInAnyOrderElementsOf(disconnected);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	private static <T> List<T> without(List<T> all, List<T> some) {
+		return all.stream().filter(one -> !some.contains(one)).toList();
 	}
 
 	@Test
@@ -112,7 +163,7 @@ class ReviewerTest {
 		Step best = review(level, level.startingDesign()).best();
 		assertThat(best.change().kind()).isEqualTo(Kind.SWAP);
 		assertThat(best.change().node()).isEqualTo("event-stream-1");
-		assertThat(best.change().other()).isEqualTo("queue-1");
+		assertThat(best.change().replaced()).isEqualTo("queue-1");
 		assertThat(best.after()).isEqualTo(100);
 		assertThat(best.change().design().links()).contains(new Link("app-server-1", "event-stream-1"),
 				new Link("event-stream-1", "worker-3"));

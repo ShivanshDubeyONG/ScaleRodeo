@@ -23,13 +23,12 @@ function describe(change: Change, before: Design): { action: string; how: string
   const connect = change.connected.length ? `Connect ${links(change.connected)}.` : ''
   const remove = change.disconnected.length ? `Remove the connection ${links(change.disconnected)}.` : ''
   if (change.kind === 'ADD') {
-    const added = [change.node, change.other].filter((id) => id !== null)
-      .map((id) => `one ${inSentence(change.design.nodes.find((node) => node.id === id)!.type)}`)
-    return { action: `Add ${list(added)}`, how: `${connect} ${remove}`.trim() }
+    const type = change.design.nodes.find((node) => node.id === change.node)!.type
+    return { action: `Add one ${inSentence(type)}`, how: `${connect} ${remove}`.trim() }
   }
   if (change.kind === 'SWAP') {
     const type = inSentence(change.design.nodes.find((node) => node.id === change.node)!.type)
-    return { action: `Swap ${name(change.other!)} for ${/^[aeiou]/.test(type) ? 'an' : 'a'} ${type}`, how: 'It takes over the same connections.' }
+    return { action: `Swap ${name(change.replaced!)} for ${/^[aeiou]/.test(type) ? 'an' : 'a'} ${type}`, how: 'It takes over the same connections.' }
   }
   if (change.kind === 'REMOVE') return { action: `Remove ${name(change.node!)}`, how: connect }
   const action = { CONNECT: 'Add one connection', DISCONNECT: 'Remove one connection', MOVE: 'Move one connection' }[change.kind]
