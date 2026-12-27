@@ -25,6 +25,9 @@ class Guests {
 
 	static final String COOKIE = "guest";
 
+	static class SignInNeeded extends RuntimeException {
+	}
+
 	private final Attempts attempts;
 
 	Guests(Attempts attempts) {
@@ -34,6 +37,13 @@ class Guests {
 	static Optional<Account> signedIn() {
 		Authentication player = SecurityContextHolder.getContext().getAuthentication();
 		return player != null && player.getPrincipal() instanceof Account account ? Optional.of(account) : Optional.empty();
+	}
+
+	/** For what guests may not use. The browser hides it too, but this is what stops them. */
+	static void mustBeSignedIn() {
+		if (signedIn().isEmpty()) {
+			throw new SignInNeeded();
+		}
 	}
 
 	/** A cookie counts only if we issued it and no account owns that guest, so an old one never opens an account. */

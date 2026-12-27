@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import game.engine.Components;
 import game.problem.Sandbox;
@@ -37,6 +39,12 @@ class SimulationApiTest {
 			"load-balancer-1>app-server-2", "app-server-1>database-1", "app-server-2>database-1");
 
 	private static final List<String> REPORTS = List.of("users>app-server-1", "app-server-1>queue-1", "queue-1>worker-1");
+
+	private static final String BODY = """
+			{"design":{"nodes":[{"id":"a","type":"app-server"},{"id":"db","type":"database"}],
+			"links":[{"from":"users","to":"a"},{"from":"a","to":"db"}]},"traffic":{"READ":100},"events":[]}""";
+
+	private static final RequestPostProcessor PLAYER = SignedIn.as(UUID.randomUUID());
 
 	private static final Map<String, Object> PAGES = Map.of("READ", 400, "WRITE", 50);
 
@@ -56,14 +64,31 @@ class SimulationApiTest {
 	private Components components;
 
 	@Test
-	void anyoneMayBuildWithAllNineComponents() throws Exception {
-		web.perform(get("/api/simulate"))
+	void playersMayBuildWithTheNineComponentsThatNeedNoLevel() throws Exception {
+		web.perform(get("/api/simulate").with(PLAYER))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.offered.length()").value(9))
 			.andExpect(jsonPath("$.traffic.READ.most").isNumber());
-		assertThat(sandbox.offered())
-			.containsExactlyInAnyOrderElementsOf(components.components().stream().map(c -> c.type()).toList());
+		assertThat(sandbox.offered()).containsExactlyInAnyOrder("cdn", "load-balancer", "app-server", "cache", "database",
+				"read-replica", "object-storage", "queue", "worker");
+		assertThat(sandbox.offered()).allMatch(type -> components.find(type) != null);
 		assertThat(sandbox.limits()).containsOnlyKeys(sandbox.offered());
+	}
+
+	@Test
+	void aGuestCannotSeeOrRunIt() throws Exception {
+		web.perform(get("/api/simulate"))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.length()").value(1))
+			.andExpect(jsonPath("$.issues[0].code").value("sign_in"));
+		for (String body : List.of(BODY, BODY.replace("[]}", "[{\"action\":\"SPIKE\",\"second\":5}]}"))) {
+			web.perform(post("/api/simulate").with(PLAYER).contentType(MediaType.APPLICATION_JSON).content(body))
+				.andExpect(status().isOk());
+			web.perform(post("/api/simulate").contentType(MediaType.APPLICATION_JSON).content(body))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.timeline").doesNotExist())
+				.andExpect(jsonPath("$.issues[0].code").value("sign_in"));
+		}
 	}
 
 	@Test
@@ -253,7 +278,7 @@ class SimulationApiTest {
 	}
 
 	private ResultActions body(String body) throws Exception {
-		return web.perform(post("/api/simulate").contentType(MediaType.APPLICATION_JSON).content(body));
+		return web.perform(post("/api/simulate").with(PLAYER).contentType(MediaType.APPLICATION_JSON).content(body));
 	}
 
 	private static Map<String, Object> kill(int second, String node) {

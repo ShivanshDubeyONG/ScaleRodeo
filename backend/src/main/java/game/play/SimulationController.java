@@ -23,13 +23,13 @@ import game.problem.Sandbox;
 import game.problem.Sandbox.Amount;
 import game.problem.Sandbox.Event;
 
-/** Simulation mode. Nothing here is saved, so it can never touch Solo progress. */
+/** Simulation mode, for players with an account. Nothing here is saved, so it can never touch Solo progress. */
 @RestController
 @RequestMapping("/api/simulate")
 class SimulationController {
 
 	record SandboxView(int seconds, Map<Kind, Amount> traffic, Map<Kind, Popular> popular, double queriesPerRead,
-			double distanceMs, double delayLimitMs, double target, List<Component> offered, Map<String, Integer> limits,
+			double queriesPerWrite, double distanceMs, int maxWaitSeconds, int fairWithinSeconds, double delayLimitMs, double target, List<Component> offered, Map<String, Integer> limits,
 			List<String> entryPoints, double spikeTimes, double slowBy, int lastsSeconds) {
 	}
 
@@ -54,14 +54,16 @@ class SimulationController {
 
 	@GetMapping
 	SandboxView show() {
+		Guests.mustBeSignedIn();
 		return new SandboxView(sandbox.seconds(), sandbox.traffic(), sandbox.popular(), sandbox.queriesPerRead(),
-				sandbox.distanceMs(), sandbox.delayLimitMs(), sandbox.target(),
+				sandbox.queriesPerWrite(), sandbox.distanceMs(), sandbox.maxWaitSeconds(), sandbox.fairWithinSeconds(), sandbox.delayLimitMs(), sandbox.target(),
 				sandbox.offered().stream().map(components::find).toList(), sandbox.limits(), components.entryPoints(),
 				sandbox.spikeTimes(), sandbox.slowBy(), sandbox.lastsSeconds());
 	}
 
 	@PostMapping
 	TestResult run(@RequestBody Simulation wanted) {
+		Guests.mustBeSignedIn();
 		List<Issue> issues = sandbox.check(wanted.design(), wanted.traffic(), wanted.events(), components);
 		if (!issues.isEmpty()) {
 			throw new InvalidDesignException(issues);

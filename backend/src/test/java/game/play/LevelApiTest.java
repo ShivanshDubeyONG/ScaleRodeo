@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +19,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import game.engine.Engine;
 import game.problem.Level;
@@ -81,6 +83,29 @@ class LevelApiTest {
 	}
 
 	@Test
+	void aGuestCannotReachALevelThatNeedsAnAccount() throws Exception {
+		web.perform(get("/api/levels"))
+			.andExpect(jsonPath("$[4].locked").value(false))
+			.andExpect(jsonPath("$[5].locked").value(true))
+			.andExpect(jsonPath("$[5].chapter").value(2));
+		web.perform(get("/api/levels").with(SignedIn.as(UUID.randomUUID()))).andExpect(jsonPath("$[5].locked").value(false));
+		for (Level each : levels.all()) {
+			String design = json.writeValueAsString(each.referenceDesigns().getFirst().design());
+			var allowed = each.needsAccount() ? status().isUnauthorized() : status().isOk();
+			String path = "/api/levels/" + each.id();
+			for (var request : List.of(get(path), post(path + "/test").contentType(MediaType.APPLICATION_JSON).content(design),
+					post(path + "/submit").contentType(MediaType.APPLICATION_JSON).content(design))) {
+				String answer = web.perform(request).andExpect(allowed).andReturn().getResponse().getContentAsString();
+				if (each.needsAccount()) {
+					assertThat(json.readTree(answer).propertyNames()).containsExactly("issues");
+					assertThat(answer).contains("\"sign_in\"").doesNotContain(each.story().substring(0, 20), "timeline");
+				}
+			}
+		}
+		assertThat(attempts()).as("only the open levels were saved").isEqualTo(5);
+	}
+
+	@Test
 	void hiddenPartsNeverAppearBeforeTheFinalTest() throws Exception {
 		String view = web.perform(get("/api/levels/solo-2")).andReturn().getResponse().getContentAsString();
 		String test = send("test", starting).andReturn().getResponse().getContentAsString();
@@ -97,11 +122,28 @@ class LevelApiTest {
 	@Test
 	void noLevelGivesItsHiddenPartsAway() throws Exception {
 		for (Level each : levels.all()) {
-			String view = web.perform(get("/api/levels/" + each.id())).andReturn().getResponse().getContentAsString();
-			assertThat(view).as(each.id())
-				.doesNotContainIgnoringCase("hidden")
-				.doesNotContain("\"failures\"", "KILL", "SLOW", "referenceDesigns", "\"seed\"", "\"popular\"", "simplified",
-						"\"lesson\"", each.source().url());
+			RequestPostProcessor player = SignedIn.as(UUID.randomUUID());
+			String view = web.perform(get("/api/levels/" + each.id()).with(player))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+			String test = web.perform(post("/api/levels/" + each.id() + "/test").with(player)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(json.writeValueAsString(each.referenceDesigns().getFirst().design())))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+			for (String body : new String[] { view, test }) {
+				assertThat(body).as(each.id())
+					.doesNotContainIgnoringCase("hidden")
+					.doesNotContain("\"failures\"", "KILL", "SLOW", "referenceDesigns", "\"seed\"", "\"popular\"",
+							"simplified", "\"lesson\"", each.source().url(), "\"score\"", "\"failure\":true", "\"review\"");
+			}
+			for (Level.Reference reference : each.referenceDesigns()) {
+				assertThat(view).doesNotContain(reference.name());
+			}
 			assertThat(json.readTree(view).get("flows")).hasSize(each.flows().size());
 		}
 	}

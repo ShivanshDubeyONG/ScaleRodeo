@@ -38,13 +38,15 @@ import jakarta.servlet.http.HttpServletResponse;
 @RequestMapping("/api/levels")
 class LevelController {
 
-	record LevelSummary(String id, int number, String title, Integer bestScore, int bestStars) {
+	/** @param locked whether whoever asks has to sign in first */
+	record LevelSummary(String id, int number, int chapter, boolean locked, String title, Integer bestScore, int bestStars) {
 	}
 
 	/** What a player may know before the final test. Hidden parts are left out by not being listed here. */
 	record LevelView(String id, int number, String title, String story, String goal, int seconds, List<Flow> flows,
-			double queriesPerRead, double distanceMs, double delayLimitMs, double target, int budget, int goodCost,
-			List<Component> offered, Map<String, Integer> limits, List<String> entryPoints, Design startingDesign, Integer bestScore, int bestStars) {
+			double queriesPerRead, double queriesPerWrite, double distanceMs, int maxWaitSeconds, int fairWithinSeconds,
+			double delayLimitMs, 			double target, int budget, int goodCost, List<Component> offered, Map<String, Integer> limits,
+			List<String> entryPoints, Design startingDesign, Integer bestScore, int bestStars) {
 	}
 
 	/** No score: it would leave out the hidden parts and mislead. */
@@ -80,9 +82,11 @@ class LevelController {
 	@GetMapping
 	List<LevelSummary> list(HttpServletRequest request) {
 		Map<String, Best> best = best(request);
+		boolean guest = Guests.signedIn().isEmpty();
 		return levels.all().stream().map(level -> {
 			Best own = best.get(level.id());
-			return new LevelSummary(level.id(), level.number(), level.title(), own == null ? null : own.score(),
+			return new LevelSummary(level.id(), level.number(), level.chapter(), level.needsAccount() && guest,
+					level.title(), own == null ? null : own.score(),
 					own == null ? 0 : own.stars());
 		}).toList();
 	}
@@ -92,7 +96,8 @@ class LevelController {
 		Level level = level(id);
 		Best own = best(request).get(id);
 		return new LevelView(level.id(), level.number(), level.title(), level.story(), level.goal(), level.seconds(),
-				level.flows(), level.queriesPerRead(), level.distanceMs(), level.delayLimitMs(), level.target(), level.budget(), level.goodCost(),
+				level.flows(), level.queriesPerRead(), level.queriesPerWrite(), level.distanceMs(), level.maxWaitSeconds(), level.fairWithinSeconds(),
+				level.delayLimitMs(), level.target(), level.budget(), level.goodCost(),
 				level.offered().stream().map(components::find).toList(), level.limits(),
 				components.entryPoints(), level.startingDesign(),
 				own == null ? null : own.score(), own == null ? 0 : own.stars());
@@ -126,8 +131,13 @@ class LevelController {
 		return engine.run(design, problem, seed);
 	}
 
+	/** Every request about one level comes through here, so none of them can skip the sign-in rule. */
 	private Level level(String id) {
-		return levels.find(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		Level level = levels.find(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		if (level.needsAccount()) {
+			Guests.mustBeSignedIn();
+		}
+		return level;
 	}
 
 	private Map<String, Best> best(HttpServletRequest request) {

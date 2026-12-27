@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import game.engine.InvalidDesignException;
 import game.engine.InvalidDesignException.Issue;
+import game.play.Guests.SignInNeeded;
 
 /** Every rejected request comes back in one shape: a list of issues the browser can show. */
 @RestControllerAdvice
@@ -22,6 +23,12 @@ class Errors {
 	@ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
 	Rejection invalid(InvalidDesignException invalid) {
 		return new Rejection(invalid.issues());
+	}
+
+	@ExceptionHandler
+	@ResponseStatus(HttpStatus.UNAUTHORIZED)
+	Rejection signInNeeded(SignInNeeded needed) {
+		return new Rejection(List.of(new Issue("sign_in", "You need an account for this. Sign up or sign in first.")));
 	}
 
 	@ExceptionHandler

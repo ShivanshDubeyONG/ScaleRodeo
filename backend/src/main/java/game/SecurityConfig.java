@@ -14,7 +14,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 
-/** Guests may use everything built so far, so nothing is blocked here. Whose progress a request sees is decided in Guests. */
+/** Nothing is blocked here. Guests decides whose progress a request sees, and what a guest has to sign in for. */
 @Configuration
 class SecurityConfig {
 

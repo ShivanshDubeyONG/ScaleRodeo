@@ -470,6 +470,55 @@ class AccountApiTest {
 	}
 
 	@Test
+	void chapterTwoCountsForAnAccountButNotForTheChapterOneBadge() {
+		Browser browser = new Browser();
+		browser.signUp("asha");
+		int xp = 0;
+		for (int number = 6; number <= 10; number++) {
+			Level each = levels.find("solo-" + number).orElseThrow();
+			assertThat(browser.play(each.id(), each.startingDesign())).as(each.id()).isZero();
+			assertThat(browser.play(each.id(), each.referenceDesigns().getFirst().design())).as(each.id()).isEqualTo(3);
+			browser.play(each.id(), each.referenceDesigns().getLast().design());
+			xp += 30;
+			assertThat(browser.profile()).startsWith(xp + " XP, level " + (1 + xp / 50) + ", " + (number - 5) + " cleared, ");
+		}
+		assertThat(browser.profile()).isEqualTo("150 XP, level 4, 5 cleared, 15 stars, [first-clear, three-stars]");
+		JsonNode progress = browser.ok("/api/profile", null).get("progress");
+		assertThat(progress.get("levels").asInt()).isEqualTo(10);
+		assertThat(progress.get("mostStars").asInt()).isEqualTo(30);
+
+		Browser other = new Browser();
+		other.signUp("other");
+		assertThat(other.profile()).startsWith("0 XP");
+		assertThat(other.ok("/api/levels/solo-7", null).get("bestScore").isNull()).isTrue();
+	}
+
+	@Test
+	void signingOutLocksWhatWasOpen() {
+		Browser browser = new Browser();
+		Level seven = levels.find("solo-7").orElseThrow();
+		Object run = Map.of("design", levelFive(1), "traffic", Map.of("READ", 100), "events", List.of());
+		browser.signUp("asha");
+		browser.ok("/api/levels/solo-7", null);
+		browser.ok("/api/simulate", run);
+		browser.play("solo-7", seven.startingDesign());
+		int attempts = count("attempt");
+		int guests = count("guest");
+
+		browser.signOut();
+		browser.refused("/api/levels/solo-7", null, 401, "sign_in");
+		browser.refused("/api/levels/solo-7/test", seven.startingDesign(), 401, "sign_in");
+		browser.refused("/api/levels/solo-7/submit", seven.startingDesign(), 401, "sign_in");
+		browser.refused("/api/simulate", null, 401, "sign_in");
+		browser.refused("/api/simulate", run, 401, "sign_in");
+		assertThat(count("attempt")).isEqualTo(attempts);
+		assertThat(count("guest")).as("and nobody became a guest by trying").isEqualTo(guests);
+
+		browser.signIn("asha");
+		assertThat(browser.ok("/api/levels/solo-7", null).get("bestScore").asInt()).isEqualTo(1);
+	}
+
+	@Test
 	void aProfileShowsOnlyItsOwnersProgress() {
 		Browser first = new Browser();
 		first.signUp("first");
