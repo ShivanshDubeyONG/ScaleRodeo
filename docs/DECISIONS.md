@@ -82,6 +82,14 @@
 - **With a time limit, a task counts when a worker starts it**, not when it is queued. Otherwise a queue without enough workers would win. Whatever still waits when the test ends is lost, so nobody wins by letting almost no one in.
 - **Out of turn** means let in more than 5 seconds ahead of someone still in the same line. A lottery serves as many people as an ordered queue, so without this the two would score the same.
 
+## Growing data
+
+- **Records are not simulated one by one.** Sharding splits the flows by record number, so a popular record is all on one database and the rest is even.
+- **Several databases without sharding may run, but lose reads,** as nobody knows which has the record. Refusing them would hide the lesson. It only counts in levels that offer Sharding.
+- **Lease cache, Data service, Early switch and Checked switch are not general components.** Each is a variation on Cache or Sharding, for one level.
+- **Records an early switch left behind are gone for the whole test.** They count as "old" answers, like those of a replica that is behind.
+- **A replay of a board with sharding opens at its databases,** because on a phone they start out of sight.
+
 ## Board
 
 - **The board lays itself out**, one step for each move that traffic can make: down on a phone, to the right on a wide screen. Connecting never moves anything, and there is nothing to drag.

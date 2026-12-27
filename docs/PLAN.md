@@ -2,7 +2,7 @@
 
 Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. Later phases are planned when they arrive.
 
-- **Phase 2, "a reason to return":** being built. **Checkpoints 1 to 3 of 7 are finished.** Next is checkpoint 4. See sections 11 to 16.
+- **Phase 2, "a reason to return":** being built. **Checkpoints 1 to 3 of 7 are finished. Checkpoint 4 is finished except for Level 14,** which waits for its source, see section 16. Checkpoint 5 has not been started. See sections 11 to 17.
 - **Phase 1, "is it fun?":** built, approved on 2026-12-27 with the defaults in section 10. **Not passed yet:** the owner put off the 30-student playtest on 2026-12-27 and approved building Phase 2 before it. Its "Done when" in section 1 is unchanged and still open.
 
 # Phase 1
@@ -53,7 +53,7 @@ backend/src/main/java/game/
 backend/src/main/resources/
   components.json    capacity, delay, cost, failure and allowed connections per component
   balance.json       score weights, star limits, review limits
-  problems/solo/     one file per level, 01.json to 10.json so far
+  problems/solo/     one file per level, 01.json to 15.json so far, without 14.json
   problems/sandbox.json  traffic, caps and events of Simulation mode
 frontend/src/
   board/      SVG board and characters, tap to place, tap to connect, automatic layout
@@ -213,7 +213,7 @@ Each has a default that applies if you approve the plan as it is.
 2. **Score details.** `MVP.md` gives the 60/20/20 weights but not how points are earned. *Default: the rules in section 4.*
 3. **Solo limits.** `MVP.md` sets timers and test runs only for matches. *Default: no timer and unlimited test runs in Solo.*
 4. **Level 5 source.** The current link is a third-party summary mostly about splitting databases. *Default: use [Figma's own post](https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/), which covers adding read replicas and their limits.*
-5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.* See question 1 in section 16.
+5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.* See question 1 in section 17.
 6. **Design samples.** *Resolved: they are in `design/`, as a page and a PDF.*
 7. **Hosting.** *Default: choose after step 6. It must be free or very cheap, and must not sleep when idle. Anything paid is asked about first.* Chosen on 2026-12-27: Railway's 30-day trial, online since 2026-12-27. That address is the Phase 1 demo. The full launch is planned on Render, see checkpoint 7.
 
@@ -326,7 +326,29 @@ Checked with 144 backend tests and, in a browser at 320, 390 and 1280 px, from t
 
 **Still open:** a design being built is lost when the session ends, because it is only kept in the page. Submitted results are safe.
 
-## 16. Phase 2 questions
+## 16. Checkpoint 4: Solo levels 11 to 15
+
+**Chapter 3, "Growing data".** Four of the five levels are finished. Every level needs an account. All scores are from the final test, costs in brackets.
+
+| Level | Teaches | Source, read in full | Start | References | Best found without the lesson |
+|---|---|---|---|---|---|
+| 11. Everyone at once | When a popular item leaves the cache, one request should fetch it, not a thousand | [Facebook](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala) | 15 ($290) | 89 ($300), 96 ($370) | 76, without the lease cache |
+| 12. The busiest channel | More databases do not help when one has most of the work | [Discord](https://discord.com/blog/how-discord-stores-trillions-of-messages) | 0 ($440) | 100 ($470), 89 ($580) | 0, with a fourth database |
+| 13. Too much for one database | To share writes, each database has to own a part of the records | [Notion, 2021](https://www.notion.com/blog/sharding-postgres-at-notion) | 0 ($240) | 94 ($440), 97 ($400) | 75, without Sharding |
+| 14. ID generation | Two databases that count for themselves hand out the same number | [Instagram](https://medium.com/instagram-engineering/sharding-ids-at-instagram-1cf5a71e5a5c), **not read** | | | |
+| 15. Moving without closing | Copy, catch up, and only then switch | [Notion, 2023](https://www.notion.com/blog/the-great-re-shard) | 45 ($530) | 93 ($540), 93 ($500) | 75, without the checked switch |
+
+What each level leaves out of its source is in its JSON file, under `simplified`.
+
+**Level 14 is open.** On 2026-12-27 the article answered every request from here with "403 Forbidden", and so did Instagram's own older copy. A level needs a source that was read in full, so nothing of it was built. It can start once the owner supplies the text or approves another source. The list goes from 13 to 15 until then.
+
+**New in the engine, for every mode:** popular items that leave the cache on a fixed beat (`leavesEvery`), one query that answers everyone who asks for the same thing (`combines`), Sharding, which sends record number r to the database at r modulo their number, and records that move while the test runs (`move`). Where a level offers Sharding, several databases without it lose track of who has what. Levels 1 to 10 and Simulation give exactly the results they gave before.
+
+**New parts:** Sharding is in `MVP.md`. Lease cache, Data service, Early switch and Checked switch are not. They are a cache and three kinds of sharding with one difference each, offered only in the level that teaches them. Simulation still has nine parts.
+
+**Verified on 2026-12-27:** 173 backend tests against PostgreSQL and the production build. Every second and every review of 36 runs on Levels 1 to 10 and Simulation, the same as before this checkpoint. In a browser, all four levels from the start design through both references to the review at 390 and 1280 px, the two fullest boards also at 320 px, all ten old levels with the same scores, the guest homepage, the lock on Level 12 and the way back to it after signing up, guest progress, profile and Simulation. Phones were emulated. Not yet tried on a real phone, and not online.
+
+## 17. Phase 2 questions
 
 Each has a default that applies unless the owner says otherwise.
 

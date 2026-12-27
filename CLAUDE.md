@@ -6,7 +6,7 @@ Read before working, all in `docs/`: `MVP.md` (what to build), `HANDOFF.md` (how
 
 ## Current state
 
-Phase 2, approved on 2026-12-27. Checkpoints 1 to 3 of `PLAN.md` section 12, accounts with guest progress, then profile, XP and badges, then Solo levels 6 to 10 with login for them and for Simulation, are finished and tested locally. Next is checkpoint 4. Account hardening comes before launch. Phase 1 is built, but its 30-student playtest was put off by the owner and is still open, so Phase 1 is not passed. The Railway address is the Phase 1 demo. Render is the target for the full launch. Update this line as steps finish.
+Phase 2, approved on 2026-12-27. Checkpoints 1 to 3 of `PLAN.md` section 12, accounts with guest progress, then profile, XP and badges, then Solo levels 6 to 10 with login for them and for Simulation, are finished and tested locally. Checkpoint 4, Solo levels 11 to 15, is finished and tested locally except for Level 14, whose source could not be read. Its reason and what it needs are in `PLAN.md` section 16. Checkpoint 5 has not been started. Account hardening comes before launch. Phase 1 is built, but its 30-student playtest was put off by the owner and is still open, so Phase 1 is not passed. The Railway address is the Phase 1 demo. Render is the target for the full launch. Update this line as steps finish.
 
 ## Stack: locked
 
