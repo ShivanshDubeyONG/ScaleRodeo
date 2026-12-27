@@ -37,7 +37,7 @@ Details `HANDOFF.md` left open:
 | Styling | Plain CSS | No library needed |
 | Board layout | Our own code | Placing nodes in columns is a small function |
 | Tests | JUnit, bundled with Spring Boot | Nothing to add |
-| Deployment | Spring Boot serves the built frontend | One app to run and pay for |
+| Deployment | Spring Boot serves the built frontend, and a `Dockerfile` builds both | One app to run and pay for, on any host |
 
 ## 3. Modules
 
@@ -57,6 +57,8 @@ frontend/src/
   replay/     plays the timeline the server returns
   screens/    level list, level, result and review, Simulation
   names.ts    app, chapter and level names shown to players
+playtest/
+  counts.sql  what the playtest is judged by
 ```
 
 ## 4. Engine
@@ -182,11 +184,15 @@ Step 6 was checked on 2026-12-27 in an emulated phone at 320 px and on desktop, 
 
 Step 7 follows two visual references: `design/visual-samples.html` and `design/visual-samples.pdf`. The owner wants the app to look exactly like them, with the Scale Rodeo name, the real component names, and Phase 1 controls and data only.
 
-Step 7 was checked on 2026-12-27 in emulated phones at 320, 360 and 390 px, and on desktop: all five levels, their known scores, Simulation with all four states, and a board with all 17 components. Not yet on a real phone.
+Step 7 was checked on 2026-12-27 in emulated phones at 320, 360 and 390 px, and on desktop: all five levels, their known scores, Simulation with all four states, and a board with all 17 components.
+
+**Real-device smoke check, 2026-12-27:** the owner opened the Step 7 build on their real phone and confirmed it works.
 
 In step 6, triggering a failure during a replay reruns the engine with that failure added at that second. The browser still calculates nothing.
 
-**Still open:** check Steps 4 to 7 on a real phone, host it, run the 30-student test, check "Done when", then stop.
+**Release check, 2026-12-27:** the production build was played from a clean clone and from its container image, each with an empty database: Level 2 as a new guest through to the review, a reload, and Simulation. 30 submissions at once all succeeded, and progress survived a new container.
+
+**Still open:** host it (question 7), run the 30-student test, count it with `playtest/counts.sql`, check "Done when", then stop.
 
 ## 9. Kept open for later phases
 
@@ -204,4 +210,4 @@ Each has a default that applies if you approve the plan as it is.
 4. **Level 5 source.** The current link is a third-party summary mostly about splitting databases. *Default: use [Figma's own post](https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/), which covers adding read replicas and their limits.*
 5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.*
 6. **Design samples.** *Resolved: they are in `design/`, as a page and a PDF.*
-7. **Hosting.** *Default: choose after step 6. It must be free or very cheap, and must not sleep when idle. Anything paid is asked about first.*
+7. **Hosting.** *Default: choose after step 6. It must be free or very cheap, and must not sleep when idle. Anything paid is asked about first.* Chosen on 2026-12-27: Railway's 30-day trial, waiting for the owner to create the account. See `DECISIONS.md`.

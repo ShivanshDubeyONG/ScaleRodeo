@@ -77,3 +77,17 @@
 - **Simulation has nine parts**, too many for one row on a phone, so there the tray folds away.
 - **Fonts** are Bungee and Rubik, as in the samples, served by the app itself. Their licence is next to them.
 - **With reduced motion on**, nothing moves by itself. Colours, faces and load bars still show the state.
+
+## Release
+
+- **Host: Railway's trial**, from its own docs on 2026-12-27. It needs no card, does not sleep, keeps PostgreSQL on a volume, and gives 30 days or $5 of use, whichever ends first. App and database used about 230 MB here, which is about $2.30 a month.
+- **After the trial** its Free plan may sleep, and Hobby is $5 a month. Nothing is upgraded without asking.
+- **Not chosen:** Render sleeps and deletes a free database after 30 days. Northflank, Koyeb, Oracle and Google Cloud ask for a card. Azure for Students needs no card and lasts 12 months, but only for verified students, and we would run the server ourselves. It is the second choice.
+- **The page is never kept by a browser**, while files with a hash in their name are kept for a year. Every file in the jar has the same date, so before this a returning player would never have seen an update.
+
+## Playtest
+
+- **A player is a guest id**, so one browser. The numbers come from the two tables already there, with nothing added to track people.
+- **Whoever was a guest before the start is not counted.** That leaves out the owner and the release checks without deleting anything.
+- **Replayed** means submitting a level again after finishing it. Trying again after a failed attempt is shown on its own line, because it says less about fun.
+- **30 students cannot be proven by the data.** Students reply to the invitation, and the replies are counted by hand.

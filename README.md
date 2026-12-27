@@ -49,3 +49,40 @@ With the database running:
 cd backend
 .\mvnw.cmd test
 ```
+
+## Put it online
+
+The `Dockerfile` builds the frontend and the app, for any host that builds from Git. These steps are for [Railway](https://railway.com), which needs no card for its 30-day trial.
+
+1. Sign in with GitHub. In the account settings, set the region to Southeast Asia (Singapore).
+2. Make a new project and add a PostgreSQL database. Keep its name, `Postgres`.
+3. Add this GitHub repo to the project as a service, and give it these variables exactly as written. Railway fills in the values, so no password is ever copied.
+
+   ```
+   DATABASE_URL=jdbc:postgresql://${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/${{Postgres.PGDATABASE}}
+   DATABASE_USER=${{Postgres.PGUSER}}
+   DATABASE_PASSWORD=${{Postgres.PGPASSWORD}}
+   ```
+
+4. Leave Serverless off, so it never sleeps. Under Networking, generate a domain. That is the public link.
+
+Every push to `main` deploys again and keeps the data. The Deployments page shows which commit is live, and can redeploy an older one. Do not push during the playtest unless something is broken.
+
+## Playtest
+
+**Before:** open the public link on every browser of your own and press Test once. Wait a minute, note the time, then send the invitation. Any browser that played before the start is never counted.
+
+**Count,** as often as you like. It only reads. In Railway, open the database, add the Read-only user under Config, turn on Public Access under Settings and Networking, and copy `READONLY_DATABASE_PUBLIC_URL`:
+
+```powershell
+$env:PLAYTEST_DB = "<the copied address>"
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -X -q $env:PLAYTEST_DB -v start="2027-01-10 18:00+05:30" -f playtest\counts.sql
+```
+
+Use your own start time. Add `-v finish="2027-01-20 18:00+05:30"` to end the window, and `-v excluded="<guest id>,<guest id>"` to leave out a browser you used later. Its id is the `guest` cookie, in the browser's developer tools.
+
+**Read it:**
+
+- A guest is one browser, not one person. A second device, a private window or an app's built-in browser makes one student count twice, and a shared laptop counts once.
+- Opening the link without pressing Test or Submit leaves no trace.
+- So count the 30 students from their replies, and the 10 finishers from the last line under Players: finished all 5 levels, then replayed a finished level and beat it.

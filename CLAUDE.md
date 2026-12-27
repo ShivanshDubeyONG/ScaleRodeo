@@ -6,7 +6,7 @@ Read before working, all in `docs/`: `MVP.md` (what to build), `HANDOFF.md` (how
 
 ## Current state
 
-Phase 1, approved on 2026-12-27. Build steps 1 to 7 of `PLAN.md` are finished. The real-phone check, hosting and the 30-student playtest are still open, so Phase 1 is not done. Update this line as steps finish.
+Phase 1, approved on 2026-12-27. Build steps 1 to 7 of `PLAN.md` are finished. The app is ready to host (`README.md`, "Put it online"). Hosting and the 30-student playtest are still open, so Phase 1 is not done. Update this line as steps finish.
 
 ## Stack: locked
 
