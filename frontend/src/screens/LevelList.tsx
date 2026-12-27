@@ -1,16 +1,29 @@
 import { useEffect, useState } from 'react'
-import { getLevels, type LevelSummary } from '../api.ts'
+import { getAccount, getLevels, signOut, type Account, type LevelSummary } from '../api.ts'
 import { Character } from '../board/characters.tsx'
 import { APP_NAME } from '../names.ts'
 import { Stars } from './Stars.tsx'
 
 export function LevelList() {
   const [levels, setLevels] = useState<LevelSummary[]>()
+  const [account, setAccount] = useState<Account>()
   const [error, setError] = useState('')
+  const failed = (e: Error) => setError(e.message)
 
   useEffect(() => {
-    getLevels().then(setLevels, (e: Error) => setError(e.message))
+    getAccount().then(setAccount, failed)
+    getLevels().then(setLevels, failed)
   }, [])
+
+  /** The levels are asked for again, so nothing of this account stays on the screen. */
+  function leave() {
+    setError('')
+    signOut().then((guest) => {
+      setAccount(guest)
+      setLevels(undefined)
+      return getLevels().then(setLevels)
+    }).catch(failed)
+  }
 
   return (
     <main className="home">
@@ -21,6 +34,11 @@ export function LevelList() {
           {['load-balancer', 'app-server', 'cache', 'database', 'queue'].map((type) => <Character key={type} type={type} size={96} />)}
         </div>
       </header>
+      <nav className="account" aria-label="Account">
+        {account && (account.name
+          ? <><span>Playing as <b>{account.name}</b></span><button type="button" onClick={leave}>Sign out</button></>
+          : <><a className="button" href="#/sign-in">Sign in</a><a className="button main" href="#/sign-up">Sign up</a></>)}
+      </nav>
       <div className="lists">
         <section>
           <h2 className="on-sky">Solo</h2>

@@ -162,6 +162,15 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   return response.json()
 }
 
+/** The name of whoever is signed in, or null for a guest. */
+export interface Account {
+  name: string | null
+}
+
+export const getAccount = () => call<Account>('/account')
+export const signUp = (name: string, password: string) => call<Account>('/account/sign-up', { name, password })
+export const signIn = (name: string, password: string) => call<Account>('/account/sign-in', { name, password })
+export const signOut = () => call<Account>('/account/sign-out', {})
 export const getLevels = () => call<LevelSummary[]>('/levels')
 export const getLevel = (id: string) => call<Level>(`/levels/${encodeURIComponent(id)}`)
 export const testDesign = (id: string, design: Design) => call<TestResult>(`/levels/${encodeURIComponent(id)}/test`, design)
