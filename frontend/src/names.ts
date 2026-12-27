@@ -57,6 +57,7 @@ export const BADGES: Record<string, { name: string; meaning: string; character: 
   'first-clear': { name: 'First clear', meaning: 'Clear any Solo level. One star is enough.', character: 'app-server' },
   'three-stars': { name: 'Three stars', meaning: 'Get all 3 stars on any Solo level.', character: 'cache' },
   'chapter-1': { name: 'Chapter 1 clear', meaning: 'Clear Solo levels 1 to 5.', character: 'database' },
+  'first-casual-win': { name: 'First Casual win', meaning: 'Win any Casual match.', character: 'load-balancer' },
 }
 
 export const STATES: Record<State, string> = {

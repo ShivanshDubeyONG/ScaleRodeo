@@ -42,11 +42,13 @@ interface Props {
   /** The board this result belongs to. */
   design: Design
   result: TestResult | FinalResult
+  /** Takes the place of the score, for a match. */
+  headline?: ReactNode
   /** The component being looked at. */
   children: ReactNode
 }
 
-export function Results({ title, rules, design, result, children }: Props) {
+export function Results({ title, rules, design, result, headline, children }: Props) {
   const { overall } = result
   const final = 'score' in result ? result : undefined
   const numbers = (
@@ -67,11 +69,13 @@ export function Results({ title, rules, design, result, children }: Props) {
   return (
     <>
       <section className="card results">
-        <div className="score">
-          <h2>{title}</h2>
-          <strong>{final.score.total}</strong>
-          <Stars count={final.score.stars} size={30} />
-        </div>
+        {headline ?? (
+          <div className="score">
+            <h2>{title}</h2>
+            <strong>{final.score.total}</strong>
+            <Stars count={final.score.stars} size={30} />
+          </div>
+        )}
         <p>
           <strong className={overall.goalMet ? 'ok' : 'bad'}>{overall.goalMet ? 'Goal met' : 'Goal missed'}.</strong>{' '}
           {percent(overall.goodShare)} good in normal time, needs {percent(rules.target)}.
@@ -91,7 +95,7 @@ export function Results({ title, rules, design, result, children }: Props) {
       <section className="card more">
         <ReviewDetails review={final.review} design={design} offered={rules.offered} />
         <details>
-          <summary>What this level teaches</summary>
+          <summary>What this {headline ? 'case' : 'level'} teaches</summary>
           <p>{final.lesson}</p>
         </details>
         <p><a className="source" href={final.source.url} target="_blank" rel="noreferrer">Read the real story</a></p>

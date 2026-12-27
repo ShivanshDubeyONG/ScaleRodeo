@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 
 interface HudProps {
+  /** Where the player is, on the way back to the start. */
+  place?: string
   title: ReactNode
   /** The title in full, when what is shown is short. */
   label?: string
@@ -12,10 +14,10 @@ interface HudProps {
   onToggle: () => void
 }
 
-export function Hud({ title, label, right, goal, detail, open, onToggle }: HudProps) {
+export function Hud({ place = 'Levels', title, label, right, goal, detail, open, onToggle }: HudProps) {
   return (
     <header className="hud">
-      <a className="back" href="#/">‹ Levels</a>
+      <a className="back" href="#/">‹ {place}</a>
       <h1 aria-label={label}>{title}</h1>
       <span className="hud-right">{right}</span>
       <button type="button" className="goal" aria-expanded={open} onClick={onToggle}>

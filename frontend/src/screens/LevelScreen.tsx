@@ -129,12 +129,7 @@ export function LevelScreen({ id }: { id: string }) {
                 {edited ? ', before your changes' : ''}. Watch again
               </button>
             )}
-            <section className="card brief">
-              <h2>{level.title}</h2>
-              <p>{level.story}</p>
-              <p><strong>{level.goal}</strong></p>
-              <p>{traffic(level)} Budget: ${level.budget}. The final test adds things nobody warned you about.</p>
-            </section>
+            <Brief level={level} />
           </>
         }
       >
@@ -142,6 +137,18 @@ export function LevelScreen({ id }: { id: string }) {
         <button type="button" className="main" disabled={busy} onClick={() => start(submitDesign)}>Submit</button>
       </Editor>
     </main>
+  )
+}
+
+/** The whole problem, as far as a player may know it. */
+export function Brief({ level }: { level: Level }) {
+  return (
+    <section className="card brief">
+      <h2>{level.title}</h2>
+      <p>{level.story}</p>
+      <p><strong>{level.goal}</strong></p>
+      <p>{traffic(level)} Budget: ${level.budget}. The final test adds things nobody warned you about.</p>
+    </section>
   )
 }
 
@@ -155,7 +162,7 @@ export function Waiting({ error }: { error: string }) {
 }
 
 /** What counts as good, short enough to stay on screen while building. */
-function goal(level: Level): ReactNode {
+export function goal(level: Level): ReactNode {
   const answers = `${Math.round(level.target * 100)}% good in ${level.delayLimitMs} ms`
   if (!level.maxWaitSeconds) return answers
   const who = level.flows.some((flow) => flow.kind === 'TASK') ? 'Tasks' : 'Orders'

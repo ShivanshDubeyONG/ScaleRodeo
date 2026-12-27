@@ -32,6 +32,15 @@ const START = 'Tap a part below to add it. Tap a part on the board to connect it
 /** More parts than this do not fit in one row on a phone, so there they fold away. */
 const ONE_ROW = 5
 
+export function Parts({ rules }: { rules: Rules }) {
+  return (
+    <section>
+      <h2 className="on-sky">Your parts</h2>
+      <ul className="parts">{rules.offered.map((part) => <PartCard key={part.type} part={part} />)}</ul>
+    </section>
+  )
+}
+
 export function Editor({ rules, design, start, busy, problem, onChange, onTouch, onBuild, brief, children }: Props) {
   const [selection, setSelection] = useState<Selection>(null)
   const [note, setNote] = useState({ text: START, failed: false })
@@ -98,10 +107,7 @@ export function Editor({ rules, design, start, busy, problem, onChange, onTouch,
             Start over
           </button>
         )}
-        <section>
-          <h2 className="on-sky">Your parts</h2>
-          <ul className="parts">{rules.offered.map((part) => <PartCard key={part.type} part={part} />)}</ul>
-        </section>
+        <Parts rules={rules} />
       </Side>
 
       <div className="panel build">

@@ -158,7 +158,10 @@ export function explain(design: Design, moment: Second, rules: Rules): string {
   const copying = shards.filter((c) => !c.shard!.inUse)
   if (copying.length) return `${without}${list(copying.map((c) => nodeName(design, c.id)))} ${copying.length > 1 ? 'have' : 'has'} ${copied(copying[0].shard!)} of the records. Until the switch, the old databases answer everything and make the copies as well.`
   if (moment.limited >= 1) return `${without}One caller sends far too much. The ${nodeName(design, moment.components.find((c) => c.limited)!.id)} turns away ${whole(moment.limited)} of its requests, and nobody else notices.`
-  if (down) return `${without}The rest are covering for it.`
+  if (down) {
+    const alone = !moment.components.some((c) => c.type === down.type && c.state !== 'DOWN')
+    return without + (alone && moment.failed >= 1 ? `Nothing else can do its work, so ${whole(moment.failed)} requests fail.` : 'The rest are covering for it.')
+  }
   const cache = moment.components.find((c) => c.type === 'cache' && c.hitShare !== null)
   if (cache && cache.hitShare! < 0.5) return `${nodeName(design, cache.id)} had ${Math.round(cache.hitShare! * 100)}% of what it was asked for. The rest goes to the ${design.nodes.some((n) => n.type === 'read-replica') ? 'replicas' : 'database'}.`
   if (rules.uniqueIds && shards.length > 1) return 'Everything is keeping up. Every record has a number of its own.'

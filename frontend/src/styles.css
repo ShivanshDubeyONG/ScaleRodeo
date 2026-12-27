@@ -126,6 +126,23 @@ i.number { background: #ffe1d8; }
 .tag { display: inline-block; padding: 2px 9px; font-size: 13px; font-weight: 700; background: #e8eef7; border-radius: 8px; }
 .earned .tag { background: var(--yellow); }
 
+/* Casual */
+.lobby { display: grid; gap: 12px; }
+.lobby .cast { margin: 0; }
+.lobby ol { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; }
+.versus h2 { font: 400 26px/1.1 Bungee, sans-serif; }
+.versus .earned .tag { background: var(--yellow); }
+.versus .earned a { display: inline-block; padding: 6px 0; font-weight: 700; }
+.versus table { width: 100%; margin: 10px 0 12px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.versus th { font-size: 15px; font-weight: 400; text-align: left; }
+.versus thead th[scope='col'] { font-weight: 700; text-align: right; }
+.versus td { padding: 6px 0 6px 10px; font-weight: 500; text-align: right; white-space: nowrap; }
+.versus tr + tr, .versus tbody tr { border-top: 2px solid var(--line); }
+.versus .total td { font: 400 30px/1.1 Bungee, sans-serif; }
+.versus .better { color: #1d7a2c; font-weight: 700; }
+.versus button { width: 100%; margin-bottom: 4px; }
+.versus + p { margin-top: 14px; }
+
 /* The game: bar on top, board in the middle, panel at the thumb. */
 .frame { height: 100vh; height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); overflow: hidden; }
 .hud {
@@ -402,7 +419,8 @@ i.failed { background: var(--failed); }
   .player { grid-template-columns: 56px 1fr; }
   .legend { font-size: 14px; gap: 14px; }
   .scrub { height: 62px; }
-  .lists { grid-template-columns: 1.3fr 1fr; padding-top: 32px; }
+  .lists { grid-template: auto 1fr / 1.3fr 1fr; padding-top: 32px; }
+  .solo { grid-column: 1; grid-row: 1 / 3; }
   .scene { padding-top: 40px; }
   .cast svg { flex-basis: 150px; }
 }

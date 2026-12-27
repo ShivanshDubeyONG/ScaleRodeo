@@ -43,7 +43,15 @@ export function LevelList() {
           : <>{next && <a className="button main play-solo" href={`#/${next.id}`}>Play Level {next.number}</a>}<a className="sign-in" href="#/sign-in">Sign in</a></>)}
       </nav>
       <div className="lists">
-        <section>
+        <section className="casual">
+          <h2 className="on-sky">Casual</h2>
+          <a className="card level" href="#/casual">
+            <i className="number"><Character type="load-balancer" size={48} /></i>
+            <strong>Same case, same clock. The better design wins</strong>
+            <span>1v1</span>
+          </a>
+        </section>
+        <section className="solo">
           <h2 className="on-sky">Solo</h2>
           {error && <p className="card error" role="alert">{error}</p>}
           {levels && [...new Set(levels.map((level) => level.chapter))].map((chapter) => {

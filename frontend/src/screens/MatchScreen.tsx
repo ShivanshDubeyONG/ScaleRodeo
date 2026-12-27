@@ -1,0 +1,275 @@
+import { type ReactNode, useCallback, useEffect, useState } from 'react'
+import { type Design, getMatch, type Match, type MatchResult, startMatch, submitInMatch, testInMatch, type TestResult } from '../api.ts'
+import { Board } from '../board/Board.tsx'
+import { cost } from '../board/edit.ts'
+import { Editor, Parts } from '../board/Editor.tsx'
+import { inPlainNames } from '../names.ts'
+import { Replay } from '../replay/Replay.tsx'
+import { Hud, Side } from './Frame.tsx'
+import { Brief, goal, Waiting } from './LevelScreen.tsx'
+import { percent, Results } from './Results.tsx'
+import { headlineOf, Versus } from './Versus.tsx'
+
+/** How often to ask what the opponent is doing. It also puts the clock right. */
+const ASK_EVERY_MS = 5000
+
+const DOING = { READING: 'reading', BUILDING: 'building', TESTING: 'testing', DONE: 'done' }
+
+/** The board survives a reload, because the clock does not wait for anyone to build it again. */
+const DRAFT = 'casual-draft'
+const saveDraft = (id: string, design: Design) => sessionStorage.setItem(DRAFT, JSON.stringify({ id, design }))
+function savedDraft(id: string): Design | undefined {
+  const saved = JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null')
+  return saved?.id === id ? saved.design : undefined
+}
+
+/** One match, from reading the case to who won. The server decides which phase it is in and what is left. */
+export function MatchScreen({ id }: { id: string }) {
+  const [match, setMatch] = useState<Match>()
+  const [endsAt, setEndsAt] = useState(0)
+  const [now, setNow] = useState(Date.now())
+  const [error, setError] = useState('')
+
+  const update = useCallback((latest: Match) => {
+    setMatch(latest)
+    setEndsAt(Date.now() + latest.msLeft)
+    setNow(Date.now())
+  }, [])
+  const refresh = useCallback(() => getMatch(id).then(update), [id, update])
+
+  useEffect(() => {
+    refresh().catch((e: Error) => setError(e.message))
+  }, [refresh])
+
+  const over = match?.phase === 'OVER'
+  const timeIsUp = !!match && !over && now >= endsAt
+  useEffect(() => {
+    if (!match || over) return
+    // A failed refresh is tried again soon, and the clock runs on meanwhile.
+    const again = () => { refresh().catch(() => undefined) }
+    const clock = setInterval(() => setNow(Date.now()), 250)
+    const ask = setInterval(again, timeIsUp ? 1000 : ASK_EVERY_MS)
+    if (timeIsUp) again()
+    document.addEventListener('visibilitychange', again)
+    return () => {
+      clearInterval(clock)
+      clearInterval(ask)
+      document.removeEventListener('visibilitychange', again)
+    }
+  }, [!match, over, timeIsUp, refresh])
+
+  if (!match) return <Waiting error={error} />
+  if (match.result) return <Over match={match} result={match.result} />
+  const left = Math.max(0, Math.ceil((endsAt - now) / 1000))
+  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
+  return match.phase === 'READ'
+    ? <Reading match={match} clock={clock} />
+    : <Building match={match} clock={clock} onMatch={update} refresh={refresh} />
+}
+
+interface TopProps {
+  match: Match
+  title: ReactNode
+  label: string
+  design: Design
+  open: boolean
+  onToggle: () => void
+}
+
+function Top({ match, title, label, design, open, onToggle }: TopProps) {
+  const { problem, opponent } = match
+  const spent = cost(problem, design)
+  return (
+    <Hud
+      place="Casual"
+      title={title}
+      label={label}
+      right={<><b>{opponent.name}:</b> {DOING[opponent.status]}</>}
+      goal={goal(problem)}
+      detail={<span className={spent > problem.budget ? 'bad' : ''}>${spent} / ${problem.budget}</span>}
+      open={open}
+      onToggle={onToggle}
+    />
+  )
+}
+
+function Reading({ match, clock }: { match: Match; clock: string }) {
+  const [open, setOpen] = useState(true)
+  const { problem } = match
+  return (
+    <main className={open ? 'frame open' : 'frame'}>
+      <Top match={match} title={clock} label={`${clock} left to read`} design={problem.startingDesign} open={open} onToggle={() => setOpen(!open)} />
+      <div className="stage"><Board design={problem.startingDesign} offered={problem.offered} /></div>
+      <Side buttons={<button type="button" className="main" disabled>Building starts in {clock}</button>}>
+        <Brief level={problem} />
+        <Parts rules={problem} />
+      </Side>
+      <div className="panel"><p className="note">Read the case first. This is the board you both start with. Building starts in {clock}.</p></div>
+    </main>
+  )
+}
+
+interface BuildingProps {
+  match: Match
+  clock: string
+  onMatch: (match: Match) => void
+  refresh: () => Promise<void>
+}
+
+function Building({ match, clock, onMatch, refresh }: BuildingProps) {
+  const { id, problem, testsLeft } = match
+  const [design, setDesign] = useState<Design>(() => savedDraft(id) ?? problem.startingDesign)
+  const [run, setRun] = useState<{ number: number; design: Design; result: TestResult }>()
+  const [watching, setWatching] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  function change(next: Design) {
+    setDesign(next)
+    saveDraft(id, next)
+  }
+
+  async function send(what: () => Promise<void>) {
+    setBusy(true)
+    setError('')
+    try {
+      await what()
+    } catch (e) {
+      show(false)
+      setError(inPlainNames(design, (e as Error).message))
+      await refresh().catch(() => undefined) // another tab may have used the test, or ended the match
+    } finally {
+      setBusy(false)
+    }
+  }
+  const test = () => send(async () => {
+    const result = await testInMatch(id, design)
+    await refresh().catch(() => undefined) // for the number of tests left
+    setRun({ number: (run?.number ?? 0) + 1, design, result })
+    show(true)
+  })
+  const submit = () => send(async () => onMatch(await submitInMatch(id, design)))
+
+  function show(replay: boolean) {
+    setWatching(replay)
+    setOpen(false)
+  }
+
+  const top = (board: Design) => <Top match={match} title={clock} label={`${clock} left`} design={board} open={open} onToggle={() => setOpen(!open)} />
+  const edited = run && run.design !== design
+  const frame = open ? 'frame open' : 'frame'
+
+  if (watching && run) {
+    const name = edited ? 'Earlier test run' : 'Test run'
+    const fix = <button type="button" onClick={() => show(false)}>Fix design</button>
+    const done = !edited && <button type="button" className="main" disabled={busy} onClick={submit}>Submit</button>
+    return (
+      <main className={frame}>
+        <Replay
+          key={run.number}
+          design={run.design}
+          rules={problem}
+          result={run.result}
+          hud={() => top(run.design)}
+          results={(component) => <Results title={name} rules={problem} design={run.design} result={run.result}>{component}</Results>}
+          sideButtons={<><button type="button" onClick={() => setOpen(false)}>Watch</button>{fix}{done}</>}
+          buttons={() => <>{fix}<button type="button" className="phone-only" onClick={() => setOpen(true)}>Results</button>{done}</>}
+        />
+      </main>
+    )
+  }
+
+  return (
+    <main className={frame}>
+      {top(design)}
+      <Editor
+        rules={problem}
+        design={design}
+        start={problem.startingDesign}
+        busy={busy}
+        problem={error}
+        onChange={change}
+        onTouch={() => setError('')}
+        onBuild={() => setOpen(false)}
+        brief={
+          <>
+            {run && (
+              <button type="button" className="last" onClick={() => show(true)}>
+                Last test: {percent(run.result.overall.goodShare)} good{edited ? ', before your changes' : ''}. Watch again
+              </button>
+            )}
+            <Brief level={problem} />
+          </>
+        }
+      >
+        <button type="button" disabled={busy || testsLeft === 0} onClick={test}>Test ({testsLeft} left)</button>
+        <button type="button" className="main" disabled={busy} onClick={submit}>Submit</button>
+      </Editor>
+    </main>
+  )
+}
+
+function Over({ match, result }: { match: Match; result: MatchResult }) {
+  const { problem, opponent } = match
+  const { you } = result
+  const [theirs, setTheirs] = useState(!you)
+  /** On a phone the result comes first. */
+  const [open, setOpen] = useState(true)
+  /** The replay starts again when the result uncovers it for the first time. */
+  const [watched, setWatched] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const played = theirs || !you ? result.opponent : you
+
+  function again() {
+    setBusy(true)
+    startMatch().then((next) => (location.hash = `#/casual/${next.match}`), (e: Error) => {
+      setError(e.message)
+      setBusy(false)
+    })
+  }
+
+  const headline = headlineOf(result, opponent.name)
+  const next = <button type="button" className="main" disabled={busy} onClick={again}>Play again</button>
+  const versus = (
+    <Versus
+      result={result}
+      name={opponent.name}
+      error={error}
+      other={you && (
+        <button type="button" onClick={() => { setTheirs(!theirs); setOpen(false) }}>
+          Watch {theirs ? 'your design' : `${opponent.name}'s design`}
+        </button>
+      )}
+    />
+  )
+  const top = (title: ReactNode, label?: string): ReactNode => (
+    <Hud
+      place="Casual"
+      title={title}
+      label={label}
+      right={<b>{theirs ? `${opponent.name}'s design` : 'Your design'}</b>}
+      goal={goal(problem)}
+      detail={`$${played.overall.cost} / $${problem.budget}`}
+      open={open}
+      onToggle={() => setOpen(!open)}
+    />
+  )
+  return (
+    <main className={open ? 'frame open' : 'frame'}>
+      <Replay
+        key={`${theirs} ${watched}`}
+        design={played.design}
+        rules={problem}
+        result={played}
+        hud={top}
+        results={(component) => you && !theirs && result.review
+          ? <Results title="Final test" rules={problem} design={you.design} headline={versus} result={{ ...you, review: result.review, lesson: result.lesson, source: result.source }}>{component}</Results>
+          : <><section className="card results">{versus}</section>{component}</>}
+        sideButtons={<><button type="button" onClick={() => { setWatched(true); setOpen(false) }}>Watch</button>{next}</>}
+        buttons={() => <><button type="button" className="phone-only" onClick={() => setOpen(true)}>{headline}</button>{next}</>}
+      />
+    </main>
+  )
+}

@@ -204,6 +204,48 @@ export interface FinalResult extends TestResult {
   source: { title: string; url: string }
 }
 
+/** What to know before a Casual match. */
+export interface Lobby {
+  /** The match this player is in, if any. */
+  match: string | null
+  readSeconds: number
+  buildSeconds: number
+  tests: number
+  /** Points between two scores up to which the cheaper design wins. */
+  tieWithin: number
+}
+
+/** One of the two designs of a match, and how it did in the final test. */
+export interface Played extends TestResult {
+  design: Design
+  score: FinalResult['score']
+}
+
+export interface MatchResult {
+  outcome: 'WIN' | 'LOSS' | 'DRAW'
+  reason: 'SCORE' | 'COST' | 'EVEN' | 'TIME'
+  /** Missing if nothing was submitted in time, and then there is no review either. */
+  you: Played | null
+  opponent: Played
+  review: Review | null
+  lesson: string
+  source: FinalResult['source']
+  /** Earned with this match. */
+  badge: string | null
+}
+
+export interface Match {
+  id: string
+  phase: 'READ' | 'BUILD' | 'OVER'
+  /** Until this phase ends, by the clock of the server. */
+  msLeft: number
+  testsLeft: number
+  opponent: { name: string; status: 'READING' | 'BUILDING' | 'TESTING' | 'DONE' }
+  problem: Level
+  /** Missing until the match is over. */
+  result: MatchResult | null
+}
+
 /** More than this would cover the board on a phone. */
 const SHOWN_ISSUES = 2
 
@@ -258,5 +300,10 @@ export const getLevels = () => call<LevelSummary[]>('/levels')
 export const getLevel = (id: string) => call<Level>(`/levels/${encodeURIComponent(id)}`)
 export const testDesign = (id: string, design: Design) => call<TestResult>(`/levels/${encodeURIComponent(id)}/test`, design)
 export const submitDesign = (id: string, design: Design) => call<FinalResult>(`/levels/${encodeURIComponent(id)}/submit`, design)
+export const getLobby = () => call<Lobby>('/casual')
+export const startMatch = () => call<{ match: string }>('/casual', {})
+export const getMatch = (id: string) => call<Match>(`/casual/${encodeURIComponent(id)}`)
+export const testInMatch = (id: string, design: Design) => call<TestResult>(`/casual/${encodeURIComponent(id)}/test`, design)
+export const submitInMatch = (id: string, design: Design) => call<Match>(`/casual/${encodeURIComponent(id)}/submit`, design)
 export const getSandbox = () => call<Sandbox>('/simulate')
 export const simulate = (design: Design, traffic: Traffic, events: GameEvent[]) => call<TestResult>('/simulate', { design, traffic, events })
