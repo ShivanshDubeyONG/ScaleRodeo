@@ -16,9 +16,9 @@ import game.engine.Problem.Kind;
  * @param copyPerSecond writes a replica can copy from its database each second, 0 if it copies nothing
  * @param work how many ordinary requests' worth of work one request of a kind is, for kinds that are not 1.
  * Only counts when it does the work itself instead of handing it on
- * @param admits for a rate limiter, requests a second it lets through from one caller. For a waiting room, writes a
+ * @param admits for a rate limiter, requests a second it lets through from one caller. For a checkout queue, writes a
  * second it lets through from everyone together. 0 for other components
- * @param inOrder whether a waiting room lets in whoever came first. If not, everyone waiting has the same chance
+ * @param inOrder whether a checkout queue lets in whoever came first. If not, everyone waiting has the same chance
  */
 public record Component(String type, Role role, int cost, double capacity, double delayMs, int slots,
 		int healthCheckSeconds, int holds, double copyPerSecond, Map<Kind, Double> work, double admits, boolean inOrder,

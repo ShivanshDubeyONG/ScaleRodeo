@@ -282,7 +282,7 @@ final class Station {
 				report.delayMs(), report.errors(), report.waiting(), null, null, limited, null, report.state());
 	}
 
-	/** Joins the line of a waiting room. Whoever does not fit is refused. */
+	/** Joins the line of a checkout queue. Whoever does not fit is refused. */
 	void join(Parcel parcel, int second) {
 		double fits = StrictMath.min(parcel.amount(), spec.holds() - waiting.total());
 		waiting.join(second, fits);

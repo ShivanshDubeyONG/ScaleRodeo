@@ -55,11 +55,11 @@
     "title": "Surviving Flashes of High-Write Traffic Using Scriptable Load Balancers (Part I), by Emil Stolarsky, Shopify",
     "url": "https://shopify.engineering/surviving-flashes-of-high-write-traffic-using-scriptable-load-balancers-part-i"
   },
-  "lesson": "When writes are the bottleneck, more servers only push harder on the same database. A waiting room lets orders in at a pace the database can keep. Too many rooms and it drowns again. Too few and people wait so long that they leave. Waiting is not losing, as long as their turn comes.",
-  "simplified": "Shopify's load balancers count checkouts with a leaky bucket. Whoever is over the limit sees a queue page that keeps asking to be let in, and a signed cookie lets those already inside pass freely. In the game each waiting room lets in 50 orders a second, an order is one request, and it has to pass again if it fails after getting in. Everyone waiting has the same chance, because on the real page whoever asks at the right moment gets in. Their first live queues lasted up to 40 minutes, ours at most 45 seconds. Orders still waiting when the test ends are lost. The cache in this level is our choice. They write that caching helped, but not enough. The company, the singer, the traffic, the slow database, capacities and prices are made up.",
+  "lesson": "When writes are the bottleneck, more servers only push harder on the same database. A checkout queue lets orders in at a pace the database can keep. Too many queues and it drowns again. Too few and people wait so long that they leave. Waiting is not losing, as long as their turn comes.",
+  "simplified": "Shopify's load balancers count checkouts with a leaky bucket. Whoever is over the limit sees a queue page that keeps asking to be let in, and a signed cookie lets those already inside pass freely. In the game each checkout queue lets in 50 orders a second, an order is one request, and it has to pass again if it fails after getting in. Everyone waiting has the same chance, because on the real page whoever asks at the right moment gets in. Their first live queues lasted up to 40 minutes, ours at most 45 seconds. Orders still waiting when the test ends are lost. The cache in this level is our choice. They write that caching helped, but not enough. The company, the singer, the traffic, the slow database, capacities and prices are made up.",
   "referenceDesigns": [
     {
-      "name": "Two rooms, gentle on the database",
+      "name": "Two queues, gentle on the database",
       "design": {
         "nodes": [
           { "id": "load-balancer-1", "type": "load-balancer" },
@@ -79,7 +79,7 @@
       }
     },
     {
-      "name": "Three rooms, with a cache to make space",
+      "name": "Three queues, with a cache to make space",
       "design": {
         "nodes": [
           { "id": "load-balancer-1", "type": "load-balancer" },

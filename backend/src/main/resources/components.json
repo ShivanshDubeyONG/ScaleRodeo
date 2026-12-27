@@ -164,7 +164,7 @@
       "work": {},
       "admits": 100,
       "inOrder": false,
-      "connectsTo": ["load-balancer", "app-server", "waiting-room", "fair-queue"]
+      "connectsTo": ["load-balancer", "app-server"]
     },
     {
       "type": "waiting-room",

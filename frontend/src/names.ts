@@ -15,8 +15,9 @@ const COMPONENTS: Record<string, string> = {
   worker: 'Worker',
   'event-stream': 'Event stream',
   'rate-limiter': 'Rate limiter',
-  'waiting-room': 'Waiting room',
-  'fair-queue': 'Fair queue',
+  // Two ways to run a checkout queue, only for the levels about checkout. The ids are older than the names.
+  'waiting-room': 'Lottery queue',
+  'fair-queue': 'Ordered queue',
 }
 
 /** What it does, in a few words. */
@@ -32,8 +33,8 @@ const ROLES: Record<string, string> = {
   worker: 'Does the slow jobs from the queue',
   'event-stream': 'A queue on disk, with room for far more',
   'rate-limiter': 'Throws out extra requests',
-  'waiting-room': 'People wait outside, and anyone may be next',
-  'fair-queue': 'People wait outside, first come, first served',
+  'waiting-room': 'Checkout queue for this level. Everyone waiting has the same chance',
+  'fair-queue': 'Checkout queue for this level. People get in by order of arrival',
 }
 
 /** Solo chapters, by number. */

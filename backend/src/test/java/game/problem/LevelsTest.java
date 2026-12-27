@@ -18,11 +18,14 @@ import game.engine.Design;
 import game.engine.Design.Link;
 import game.engine.Design.Node;
 import game.engine.Engine;
+import game.engine.Role;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Runs every problem file against the real engine and the real balance numbers. */
 class LevelsTest {
+
+	private static Components components;
 
 	private static Levels levels;
 
@@ -31,7 +34,7 @@ class LevelsTest {
 	@BeforeAll
 	static void load() throws IOException {
 		JsonMapper json = JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
-		Components components = json.readValue(new ClassPathResource("components.json").getContentAsByteArray(),
+		components = json.readValue(new ClassPathResource("components.json").getContentAsByteArray(),
 				Components.class);
 		Balance balance = json.readValue(new ClassPathResource("balance.json").getContentAsByteArray(), Balance.class);
 		levels = new Levels(json, components);
@@ -91,6 +94,17 @@ class LevelsTest {
 				assertThat(reference.design().nodes()).as(id).anyMatch(node -> node.type().equals(type));
 			}
 		});
+	}
+
+	/** They are two ways to run a checkout queue, not parts to build anything else with. */
+	@Test
+	void checkoutQueuesStayInTheLevelsAboutCheckout() {
+		for (Level level : levels.all()) {
+			List<String> queues = level.offered().stream().filter(type -> components.find(type).role() == Role.ROOM).toList();
+			assertThat(queues).as(level.id())
+				.isEqualTo(level.id().equals("solo-9") ? List.of("waiting-room")
+						: level.id().equals("solo-10") ? List.of("waiting-room", "fair-queue") : List.of());
+		}
 	}
 
 	@Test

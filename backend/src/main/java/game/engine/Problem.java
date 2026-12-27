@@ -12,7 +12,7 @@ import java.util.Map;
  * @param queriesPerWrite database queries behind one write
  * @param distanceMs extra delay for a file fetched from the servers instead of from a CDN near the user
  * @param maxLagSeconds how far behind a replica may be before its answers are out of date
- * @param maxWaitSeconds how long a task may wait in a queue, or a write in a waiting room, before it is lost. A task then
+ * @param maxWaitSeconds how long a task may wait in a queue, or a write in a checkout queue, before it is lost. A task then
  * counts when a worker starts it. 0 for no limit: a task counts as soon as the queue has it
  * @param fairWithinSeconds how much later than someone still waiting a write may have come and still be let in first. More
  * is out of turn, and does not count as good. 0 if the order does not matter
