@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 
 import game.engine.Design.Link;
 import game.engine.Design.Node;
@@ -69,6 +70,9 @@ public final class Engine {
 
 		private final Map<Station, Shard> shardsNow = new LinkedHashMap<>();
 
+		/** Writes that got through each database this second, where every record needs its own id. */
+		private Map<Station, List<Parcel>> saved;
+
 		Run(Design design, Problem problem, long seed) {
 			this.problem = problem;
 			connect(design);
@@ -114,12 +118,15 @@ public final class Engine {
 			}
 		}
 
-		/** Databases behind sharding. Their number decides which records they have, so this is the one place ids matter. */
+		/** Databases behind sharding. Their number decides which records they have, so here their ids matter. */
 		private List<Station> shards() {
-			return stations.stream()
+			return byNumber(stations.stream()
 				.filter(station -> station.spec.role() == Role.SHARDER)
-				.flatMap(sharder -> nextWith(sharder, Role.DATABASE).stream())
-				.sorted(Comparator.comparing((Station shard) -> shard.id.length()).thenComparing(shard -> shard.id))
+				.flatMap(sharder -> nextWith(sharder, Role.DATABASE).stream()));
+		}
+
+		private static List<Station> byNumber(Stream<Station> some) {
+			return some.sorted(Comparator.comparing((Station station) -> station.id.length()).thenComparing(station -> station.id))
 				.toList();
 		}
 
@@ -163,7 +170,9 @@ public final class Engine {
 				}
 				answered = new ArrayList<>();
 				outdated = new ArrayList<>();
+				saved = new LinkedHashMap<>();
 				stations.forEach(this::step);
+				Map<Station, Double> taken = refuseTakenIds();
 				boolean last = second == problem.seconds() - 1;
 				stations.forEach(station -> station.giveUp(second, last, balance));
 
@@ -187,6 +196,7 @@ public final class Engine {
 				}
 
 				shardsNow.forEach(Station::noteShard);
+				noteIds(taken);
 				List<ComponentSecond> reports = stations.stream().map(Station::report).toList();
 				timeline.add(score.record(second, newRequests, retried, answered, outdated, failed, reports));
 			}
@@ -205,6 +215,7 @@ public final class Engine {
 				case BALANCER -> balance(station, station.serve(up, slowBy, balance));
 				case SERVER -> {
 					List<Station> caches = nextWith(station, Role.CACHE);
+					List<Station> issuers = problem.uniqueIds() ? issuers(station) : List.of();
 					for (Parcel parcel : station.serve(up, slowBy, balance)) {
 						if (parcel.kind() == Kind.READ && !caches.isEmpty()) {
 							Parcel part = split(parcel, 1.0 / caches.size(), 0);
@@ -213,10 +224,26 @@ public final class Engine {
 								station.noteAsked(cache, part.requests());
 							});
 						}
+						else if (parcel.kind() == Kind.WRITE && !issuers.isEmpty()) {
+							Parcel part = split(parcel, 1.0 / issuers.size(), 0);
+							issuers.forEach(issuer -> {
+								issuer.lookups.add(new Lookup(station, part));
+								station.noteAsked(issuer, part.requests());
+							});
+						}
 						else {
 							send(station, parcel);
 						}
 					}
+				}
+				case ISSUER -> {
+					double share = station.issue(up, slowBy, balance);
+					for (Lookup lookup : station.lookups) {
+						if (share > 0) {
+							send(lookup.server(), split(lookup.parcel(), share, station.report().delayMs()).numbered());
+						}
+					}
+					station.lookups = new ArrayList<>();
 				}
 				case CACHE -> lookUp(station, up, slowBy);
 				case CDN -> {
@@ -240,7 +267,13 @@ public final class Engine {
 				}
 				case DATABASE -> {
 					List<Parcel> through = station.serve(up, slowBy, balance);
-					answer(through, astray(station) + (switched ? missing(station) : 0));
+					List<Parcel> done = through;
+					if (problem.uniqueIds()) {
+						// Whether these keep their id is only known once every database has had its turn.
+						saved.put(station, through.stream().filter(parcel -> parcel.kind() == Kind.WRITE).toList());
+						done = through.stream().filter(parcel -> parcel.kind() != Kind.WRITE).toList();
+					}
+					answer(done, astray(station) + (switched ? missing(station) : 0));
 					for (Station replica : nextWith(station, Role.REPLICA)) {
 						for (Parcel parcel : through) {
 							if (parcel.kind() == Kind.WRITE) {
@@ -294,6 +327,64 @@ public final class Engine {
 			}
 		}
 
+		/** ID generators this server can ask now. One that is down refuses at once, so it only counts if there is no other. */
+		private List<Station> issuers(Station server) {
+			List<Station> all = nextWith(server, Role.ISSUER);
+			List<Station> open = all.stream().filter(issuer -> isUp(issuer, second)).toList();
+			return open.isEmpty() ? all : open;
+		}
+
+		/**
+		 * A write without an id gets the next number of its database. Each database counts for itself, 1, 2, 3 and so on. So
+		 * the only numbers not taken yet are those beyond what the furthest one has handed out, and the rest is refused.
+		 *
+		 * @return how many each database refused, for those that count
+		 */
+		private Map<Station, Double> refuseTakenIds() {
+			double before = furthest();
+			double given = 0;
+			for (Map.Entry<Station, List<Parcel>> each : saved.entrySet()) {
+				double own = 0;
+				for (Parcel parcel : each.getValue()) {
+					own += parcel.requests() * (1 - parcel.withId());
+				}
+				each.getKey().count(own);
+				given += own;
+			}
+			// One database never hands out a number twice.
+			double refused = given == 0 || saved.size() < 2 ? 0 : StrictMath.max(0, 1 - (furthest() - before) / given);
+			Map<Station, Double> taken = new LinkedHashMap<>();
+			saved.forEach((database, parcels) -> {
+				double here = 0;
+				for (Parcel parcel : parcels) {
+					double lost = refused * (1 - parcel.withId());
+					here += parcel.requests() * lost;
+					if (lost < 1) {
+						answered.add(split(parcel, 1 - lost, 0));
+					}
+					if (lost > 0) {
+						database.failAll(List.of(split(parcel, lost, 0)));
+					}
+				}
+				if (parcels.stream().anyMatch(parcel -> parcel.withId() < 1)) {
+					taken.put(database, here);
+				}
+			});
+			return taken;
+		}
+
+		private double furthest() {
+			return saved.keySet().stream().mapToDouble(Station::counted).max().orElse(0);
+		}
+
+		private void noteIds(Map<Station, Double> taken) {
+			taken.forEach((database, refused) -> database.noteIds(null, refused));
+			if (problem.uniqueIds()) {
+				List<Station> issuers = byNumber(stations.stream().filter(station -> station.spec.role() == Role.ISSUER));
+				issuers.forEach(issuer -> issuer.noteIds(issuers.indexOf(issuer) + 1, 0));
+			}
+		}
+
 		private void lookUp(Station cache, boolean up, double slowBy) {
 			double reached = cache.lookUp(up, slowBy, balance);
 			double hits = reached * cache.popularShare() * cache.warmth();
@@ -326,7 +417,7 @@ public final class Engine {
 			Parcel part = split(parcel, share, cache.report().delayMs());
 			double others = 1 - cache.popularShare();
 			return new Parcel(part.kind(), part.amount(), part.delayMs(), null, part.each(),
-					share == 0 ? 0 : StrictMath.max(0, 1 - others / share));
+					share == 0 ? 0 : StrictMath.max(0, 1 - others / share), part.withId());
 		}
 
 		private static Parcel split(Parcel parcel, double share, double extraMs) {

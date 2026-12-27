@@ -50,7 +50,7 @@
       "inOrder": false,
       "combines": false,
       "waitsForCopy": false,
-      "connectsTo": ["cache", "lease-cache", "sharding", "data-service", "early-switch", "checked-switch", "database", "read-replica", "object-storage", "queue", "event-stream"]
+      "connectsTo": ["cache", "lease-cache", "id-generator", "sharding", "data-service", "early-switch", "checked-switch", "database", "read-replica", "object-storage", "queue", "event-stream"]
     },
     {
       "type": "cache",
@@ -306,6 +306,23 @@
       "combines": false,
       "waitsForCopy": true,
       "connectsTo": ["database"]
+    },
+    {
+      "type": "id-generator",
+      "role": "ISSUER",
+      "cost": 30,
+      "capacity": 10000,
+      "delayMs": 1,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "holds": 0,
+      "copyPerSecond": 0,
+      "work": {},
+      "admits": 0,
+      "inOrder": false,
+      "combines": false,
+      "waitsForCopy": false,
+      "connectsTo": []
     }
   ]
 }

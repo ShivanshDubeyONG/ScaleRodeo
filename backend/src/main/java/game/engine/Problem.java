@@ -18,12 +18,13 @@ import java.util.Map;
  * is out of turn, and does not count as good. 0 if the order does not matter
  * @param limits most of a component type this problem allows, for types it limits
  * @param move records that change databases while the test runs, null if none do
+ * @param uniqueIds whether every write makes a record that needs an id no other record has, in any database
  * @param target share of good requests that earns full goal points
  */
 public record Problem(int seconds, List<Flow> flows, double trafficVariation, Map<Kind, Popular> popular,
 		double queriesPerRead, double queriesPerWrite, double distanceMs, double maxLagSeconds, int maxWaitSeconds,
 		int fairWithinSeconds, List<Failure> failures, double delayLimitMs,
-		double target, int budget, int goodCost, List<String> offered, Map<String, Integer> limits, Move move) {
+		double target, int budget, int goodCost, List<String> offered, Map<String, Integer> limits, Move move, boolean uniqueIds) {
 
 	/** STATIC is files such as videos and images. TASK is slow work nobody has to wait for, such as making a report. */
 	public enum Kind {

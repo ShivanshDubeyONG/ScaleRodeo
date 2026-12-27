@@ -78,8 +78,13 @@ final class Bottlenecks {
 				if (waited > 0) {
 					add(component.type(), Reason.WAITED, List.of(component), now, now.failed() * waited / errors);
 				}
-				if (component.errors() > waited) {
-					blame(culprit(component, now), now, now.failed() * (component.errors() - waited) / errors);
+				// A database counts its errors in queries.
+				double taken = component.ids() == null ? 0 : component.ids().taken() * problem.queriesPerWrite();
+				if (taken > 0) {
+					add(component.type(), Reason.TAKEN, List.of(component), now, now.failed() * taken / errors);
+				}
+				if (component.errors() > waited + taken) {
+					blame(culprit(component, now), now, now.failed() * (component.errors() - waited - taken) / errors);
 				}
 			}
 		}

@@ -52,7 +52,7 @@ class LevelController {
 	 */
 	record LevelView(String id, int number, String title, String story, String goal, int seconds, List<Flow> flows,
 			double queriesPerRead, double queriesPerWrite, double distanceMs, int maxWaitSeconds, int fairWithinSeconds,
-			Popular busiest, Move move, double delayLimitMs, double target, int budget, int goodCost, List<Component> offered, Map<String, Integer> limits,
+			Popular busiest, Move move, boolean uniqueIds, double delayLimitMs, double target, int budget, int goodCost, List<Component> offered, Map<String, Integer> limits,
 			List<String> entryPoints, Design startingDesign, Integer bestScore, int bestStars) {
 	}
 
@@ -104,7 +104,7 @@ class LevelController {
 		Best own = best(request).get(id);
 		return new LevelView(level.id(), level.number(), level.title(), level.story(), level.goal(), level.seconds(),
 				level.flows(), level.queriesPerRead(), level.queriesPerWrite(), level.distanceMs(), level.maxWaitSeconds(), level.fairWithinSeconds(),
-				busiest(level), level.move(), level.delayLimitMs(), level.target(), level.budget(), level.goodCost(),
+				busiest(level), level.move(), level.known().uniqueIds(), level.delayLimitMs(), level.target(), level.budget(), level.goodCost(),
 				level.offered().stream().map(components::find).toList(), level.limits(),
 				components.entryPoints(), level.startingDesign(),
 				own == null ? null : own.score(), own == null ? 0 : own.stars());

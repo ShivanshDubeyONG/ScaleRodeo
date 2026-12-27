@@ -46,7 +46,7 @@ class GrowingDataTest {
 
 	private static Problem problem(Map<Kind, Popular> popular, Move move, List<Failure> failures, Flow... flows) {
 		return new Problem(30, List.of(flows), 0, popular, 1, 1, 0, 2, 0, 0, failures, 300, 0.95, 900, 100,
-				COMPONENTS.components().stream().map(Component::type).toList(), Map.of(), move);
+				COMPONENTS.components().stream().map(Component::type).toList(), Map.of(), move, false);
 	}
 
 	private static Result run(Design design, Problem problem) {

@@ -7,7 +7,7 @@ import game.engine.Problem.Kind;
 /** What a component does with traffic. Several components can share a role and differ only in their numbers. */
 public enum Role {
 
-	BALANCER, SERVER, DATABASE, CACHE, CDN, FILES, REPLICA, QUEUE, WORKER, LIMITER, ROOM, SHARDER;
+	BALANCER, SERVER, DATABASE, CACHE, CDN, FILES, REPLICA, QUEUE, WORKER, LIMITER, ROOM, SHARDER, ISSUER;
 
 	/** Whether it can finish this kind of request without asking anything else. */
 	boolean answers(Kind kind) {
@@ -17,11 +17,11 @@ public enum Role {
 			case DATABASE -> kind == Kind.READ || kind == Kind.WRITE;
 			case CACHE, REPLICA -> kind == Kind.READ;
 			case QUEUE, WORKER -> kind == Kind.TASK;
-			case BALANCER, CDN, LIMITER, ROOM, SHARDER -> false;
+			case BALANCER, CDN, LIMITER, ROOM, SHARDER, ISSUER -> false;
 		};
 	}
 
-	/** Who it asks for this kind of request, best first. Caches are left out: they are tried before any of these. */
+	/** Who it asks for this kind of request, best first. Caches and ID generators are left out: they come before any of these. */
 	List<Role> asks(Kind kind) {
 		return switch (this) {
 			case BALANCER -> List.of(ROOM, SERVER);
@@ -37,6 +37,11 @@ public enum Role {
 			case CDN -> kind == Kind.STATIC ? List.of(FILES, BALANCER, SERVER) : List.of(BALANCER, SERVER);
 			default -> List.of();
 		};
+	}
+
+	/** Whether a server asks it first, and asks others with what it gets. */
+	boolean comesFirst() {
+		return this == CACHE || this == ISSUER;
 	}
 
 	/** Whether it sends something to everyone behind it. The others ask the first in {@link #asks} that is there. */

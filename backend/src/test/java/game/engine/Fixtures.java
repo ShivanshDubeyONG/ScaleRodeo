@@ -22,7 +22,7 @@ final class Fixtures {
 
 	static final Component SERVER = new Component("app-server", Role.SERVER, 40, 100, 10, 20, 0, 0, 0,
 			Map.of(Kind.STATIC, 2.0, Kind.TASK, 10.0), 0, false, false, false,
-			List.of("cache", "lease-cache", "sharding", "data-service", "early-switch", "checked-switch", "database", "read-replica",
+			List.of("cache", "lease-cache", "id-generator", "sharding", "data-service", "early-switch", "checked-switch", "database", "read-replica",
 					"object-storage", "queue", "event-stream"));
 
 	static final Component DATABASE = new Component("database", Role.DATABASE, 90, 1000, 5, 0, 0, 0, 0, Map.of(), 0, false, false, false,
@@ -64,6 +64,10 @@ final class Fixtures {
 	static final Component LEASE = new Component("lease-cache", Role.CACHE, 60, 1000, 1, 0, 0, 1000, 0, Map.of(), 0, false, true,
 			false, List.of());
 
+	/** Room for 100 a second. */
+	static final Component GENERATOR = new Component("id-generator", Role.ISSUER, 30, 100, 1, 0, 0, 0, 0, Map.of(), 0, false, false,
+			false, List.of());
+
 	static final Component SHARDING = sharder("sharding", false, false);
 
 	static final Component DATA_SERVICE = sharder("data-service", true, false);
@@ -80,7 +84,7 @@ final class Fixtures {
 	static final Components COMPONENTS = new Components(
 			List.of("cdn", "load-balancer", "app-server", "rate-limiter", "waiting-room", "fair-queue"),
 			List.of(CDN, BALANCER, SERVER, CACHE, DATABASE, REPLICA, STORAGE, QUEUE, WORKER, STREAM, LIMITER, ROOM, FAIR, LEASE, SHARDING,
-					DATA_SERVICE, EARLY, CHECKED));
+					DATA_SERVICE, EARLY, CHECKED, GENERATOR));
 
 	static final Engine ENGINE = new Engine(COMPONENTS, BALANCE);
 
@@ -110,13 +114,13 @@ final class Fixtures {
 		return new Problem(30, List.of(flows), 0, popular, queriesPerRead, 1, 400, 2, 0, 0, failures, 300, 0.99, 300, 200,
 				List.of("cdn", "load-balancer", "app-server", "cache", "database", "read-replica", "object-storage", "queue",
 						"worker"),
-				Map.of(), null);
+				Map.of(), null, false);
 	}
 
 	/** 30 seconds with no random variation, 25 queries for a write, and a limit on waiting. */
 	static Problem waiting(int maxWaitSeconds, int fairWithinSeconds, Flow... flows) {
 		return new Problem(30, List.of(flows), 0, Map.of(), 1, 25, 0, 0, maxWaitSeconds, fairWithinSeconds, List.of(), 300, 0.95,
-				400, 200, COMPONENTS.components().stream().map(Component::type).toList(), Map.of(), null);
+				400, 200, COMPONENTS.components().stream().map(Component::type).toList(), Map.of(), null, false);
 	}
 
 	/** Links are written "from>to", and a node's type is its id without the number. */

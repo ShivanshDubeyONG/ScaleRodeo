@@ -43,21 +43,37 @@ public record Result(Score score, Overall overall, List<Second> timeline) {
 	 * @param limited requests a rate limiter turned away on purpose, null for other components. Never part of errors
 	 * @param line what happened in a line with a time limit, null for other components
 	 * @param shard which records a database or its replica has, behind sharding. Null for other components
+	 * @param ids what it has numbered. Null for components that number nothing
 	 */
 	public record ComponentSecond(String id, String type, double received, double capacity, double load, double delayMs,
 			double errors, double waiting, Double hitShare, Double behindSeconds,
-			Double limited, Line line, State state, Shard shard) {
+			Double limited, Line line, State state, Shard shard, Ids ids) {
 
 		ComponentSecond(String id, String type, double received, double capacity, double load, double delayMs,
 				double errors, double waiting, Double hitShare, Double behindSeconds, Double limited, Line line, State state) {
 			this(id, type, received, capacity, load, delayMs, errors, waiting, hitShare, behindSeconds, limited, line, state,
-					null);
+					null, null);
 		}
 
 		ComponentSecond with(Shard shard) {
 			return new ComponentSecond(id, type, received, capacity, load, delayMs, errors, waiting, hitShare, behindSeconds,
-					limited, line, state, shard);
+					limited, line, state, shard, ids);
 		}
+
+		ComponentSecond with(Ids ids) {
+			return new ComponentSecond(id, type, received, capacity, load, delayMs, errors, waiting, hitShare, behindSeconds,
+					limited, line, state, shard, ids);
+		}
+	}
+
+	/**
+	 * Ids are handed out as 1, 2, 3 and so on, by whoever this belongs to.
+	 *
+	 * @param generator number that an ID generator puts in front of its own, from 1. Null for a database, which has none
+	 * @param last the last one it handed out
+	 * @param taken writes refused this second, because another database had handed out the same one
+	 */
+	public record Ids(Integer generator, double last, double taken) {
 	}
 
 	/**

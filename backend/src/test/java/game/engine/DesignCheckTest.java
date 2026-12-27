@@ -77,7 +77,7 @@ class DesignCheckTest {
 		assertThat(DesignCheck.all(twoDatabases, p, COMPONENTS)).isEmpty();
 
 		Problem limited = new Problem(p.seconds(), p.flows(), 0, p.popular(), 1, 1, 0, 0, 0, 0, p.failures(), 300, 0.99, 300, 200, p.offered(),
-				Map.of("database", 1), null);
+				Map.of("database", 1), null, false);
 		assertThat(DesignCheck.all(twoDatabases, limited, COMPONENTS)).extracting(Issue::code).containsExactly("too_many");
 		assertThat(DesignCheck.all(balanced(3), limited, COMPONENTS)).isEmpty();
 	}
@@ -113,7 +113,7 @@ class DesignCheckTest {
 
 		Problem p = steady(1);
 		Problem noBalancer = new Problem(p.seconds(), p.flows(), 0, p.popular(), 1, 1, 0, 0, 0, 0, p.failures(), 300, 0.99, 300, 200,
-				List.of("app-server", "database"), Map.of(), null);
+				List.of("app-server", "database"), Map.of(), null, false);
 		assertThat(DesignCheck.all(balanced(2), noBalancer, COMPONENTS)).extracting(Issue::code)
 			.containsExactly("not_available");
 	}

@@ -18,11 +18,12 @@ final class Station {
 	 *
 	 * @param each how many users' requests each of these answers, over 1 where requests for the same thing were combined
 	 * @param popular share that asks for popular items, null for the share the problem gives
+	 * @param withId share of these writes that bring an id from an ID generator
 	 */
-	record Parcel(Kind kind, double amount, double delayMs, Integer callers, double each, Double popular) {
+	record Parcel(Kind kind, double amount, double delayMs, Integer callers, double each, Double popular, double withId) {
 
 		Parcel(Kind kind, double amount, double delayMs, Integer callers) {
-			this(kind, amount, delayMs, callers, 1, null);
+			this(kind, amount, delayMs, callers, 1, null, 0);
 		}
 
 		Parcel(Kind kind, double amount, double delayMs) {
@@ -31,12 +32,17 @@ final class Station {
 
 		/** The same requests, but this many and this late. */
 		Parcel with(double amount, double delayMs) {
-			return new Parcel(kind, amount, delayMs, null, each, popular);
+			return new Parcel(kind, amount, delayMs, null, each, popular, withId);
 		}
 
 		/** The same users, waiting for fewer requests. */
 		Parcel combined(double fewer) {
-			return new Parcel(kind, fewer, delayMs, null, requests() / fewer, 1.0);
+			return new Parcel(kind, fewer, delayMs, null, requests() / fewer, 1.0, withId);
+		}
+
+		/** The same requests, each with an id nobody else has. */
+		Parcel numbered() {
+			return new Parcel(kind, amount, delayMs, null, each, popular, 1);
 		}
 
 		double requests() {
@@ -44,7 +50,7 @@ final class Station {
 		}
 	}
 
-	/** Reads that a server tries a cache for. What the cache misses goes back to that server. */
+	/** Reads that a server tries a cache for, or writes that need an id. What comes back goes on from that server. */
 	record Lookup(Station server, Parcel parcel) {
 	}
 
@@ -60,7 +66,7 @@ final class Station {
 	/** Arrivals for the current second. */
 	List<Parcel> inbox = new ArrayList<>();
 
-	/** Arrivals for the current second, for a cache. */
+	/** Arrivals for the current second, for a cache or an ID generator. */
 	List<Lookup> lookups = new ArrayList<>();
 
 	private final Popular popular;
@@ -104,6 +110,9 @@ final class Station {
 	private final WaitingLine waiting = new WaitingLine();
 
 	private double gaveUp = 0;
+
+	/** Ids handed out so far. */
+	private double counted = 0;
 
 	/** Turned away on purpose this second. */
 	private double limited = 0;
@@ -188,13 +197,15 @@ final class Station {
 			double kindDelay = workMs * heavier + lineMs;
 			double delaySoFar = 0;
 			double requests = 0;
+			double withoutId = 0;
 			for (Parcel parcel : sameKind) {
+				withoutId += parcel.amount() * (1 - parcel.withId()) / amount;
 				delaySoFar += parcel.amount() * parcel.delayMs() / amount;
 				requests += parcel.requests();
 				through.add(parcel.with(parcel.amount() * served / inFront, parcel.delayMs() + kindDelay));
 			}
 			if (canWait > 0) {
-				line.add(new Parcel(kind, amount * canWait / inFront, delaySoFar, null, requests / amount, null));
+				line.add(new Parcel(kind, amount * canWait / inFront, delaySoFar, null, requests / amount, null, 1 - withoutId));
 			}
 			failed[kind.ordinal()] += amount * timedOut / inFront * (requests / amount);
 		}
@@ -231,6 +242,34 @@ final class Station {
 		answerMs = spec.delayMs() * slowBy / (1 - StrictMath.min(load, balance.slowestAt()));
 		report(received, capacity, load, answerMs, 0, 0, balance.state(load));
 		return StrictMath.min(1, 1 / load);
+	}
+
+	/** Gives writes an id. What it has no room for fails. @return share of them that got one */
+	double issue(boolean up, double slowBy, Balance balance) {
+		Arrays.fill(failed, 0);
+		double share = lookUp(up, slowBy, balance);
+		double wanted = report.received();
+		counted += wanted * share;
+		if (wanted > 0 && share < 1) {
+			State state = report.state();
+			failAll(lookups.stream().map(Lookup::parcel).map(p -> p.with(p.amount() * (1 - share), p.delayMs())).toList());
+			report = new ComponentSecond(id, spec.type(), report.received(), report.capacity(), report.load(), report.delayMs(),
+					report.errors(), 0, null, null, null, null, up ? State.STRUGGLING : state);
+		}
+		return share;
+	}
+
+	/** Ids handed out so far. */
+	double counted() {
+		return counted;
+	}
+
+	void count(double ids) {
+		counted += ids;
+	}
+
+	void noteIds(Integer generator, double taken) {
+		report = report.with(new Result.Ids(generator, counted, taken));
 	}
 
 	/**

@@ -12,7 +12,8 @@ import game.engine.Design.Node;
 
 /**
  * Puts a design's nodes in one fixed order, upstream first, that depends on its shape and not on the order it was built
- * in or the ids it was given. A cache comes before the other components its server asks, because they get what it misses.
+ * in or the ids it was given. A cache or ID generator comes before the other components its server asks, because what they
+ * get depends on it.
  */
 final class BuildOrder {
 
@@ -40,9 +41,9 @@ final class BuildOrder {
 			for (Link link : design.links()) {
 				if (!link.from().equals(Design.USERS)) {
 					int above = depth.get(link.from());
-					if (components.role(design, link.to()) != Role.CACHE) {
+					if (!components.role(design, link.to()).comesFirst()) {
 						for (Link other : design.links()) {
-							if (other.from().equals(link.from()) && components.role(design, other.to()) == Role.CACHE) {
+							if (other.from().equals(link.from()) && components.role(design, other.to()).comesFirst()) {
 								above = Math.max(above, depth.get(other.to()));
 							}
 						}

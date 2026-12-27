@@ -14,7 +14,7 @@ import game.engine.Design;
 public record Review(Bottleneck bottleneck, List<Mark> marks, Step best, Stronger stronger) {
 
 	public enum Reason {
-		DOWN, OVERLOADED, SLOW, BEHIND, FAR, WAITED, UNFAIR, MISSING, ASTRAY
+		DOWN, OVERLOADED, SLOW, BEHIND, FAR, WAITED, UNFAIR, MISSING, ASTRAY, TAKEN
 	}
 
 	/**
