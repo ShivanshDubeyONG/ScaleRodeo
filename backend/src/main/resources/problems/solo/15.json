@@ -1,0 +1,132 @@
+{
+  "id": "solo-15",
+  "number": 15,
+  "chapter": 3,
+  "needsAccount": true,
+  "title": "Moving without closing",
+  "story": "Fernlog keeps travel diaries on two databases, and both are nearly full. At second 46 the holidays begin and traffic jumps. Two empty databases are ready to take over half of the 40,000 records, and each can copy 500 a second. People keep reading and writing meanwhile. The plan is to switch at second 6, whatever has been copied by then.",
+  "goal": "Answer at least 95% of requests within 300 ms, from a database that has the record.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 1215,
+  "flows": [
+    { "kind": "READ", "perSecond": 900, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 100, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 600, "from": 45, "to": 90 },
+    { "kind": "WRITE", "perSecond": 80, "from": 45, "to": 90 }
+  ],
+  "hiddenFlows": [
+    { "kind": "READ", "perSecond": 100, "from": 60, "to": 72 }
+  ],
+  "popular": { "READ": { "share": 0.3, "items": 2000 } },
+  "queriesPerRead": 4,
+  "queriesPerWrite": 10,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "app-server", "from": 76, "to": 82, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 660,
+  "goodCost": 540,
+  "offered": ["load-balancer", "app-server", "cache", "early-switch", "checked-switch", "database"],
+  "limits": { "database": 5 },
+  "move": { "from": ["database-1", "database-2"], "records": 40000, "copyPerSecond": 500, "earlyAt": 5, "pauseMs": 1000 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "app-server-3", "type": "app-server" },
+      { "id": "early-switch-1", "type": "early-switch" },
+      { "id": "database-1", "type": "database" },
+      { "id": "database-2", "type": "database" },
+      { "id": "database-3", "type": "database" },
+      { "id": "database-4", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "load-balancer-1", "to": "app-server-3" },
+      { "from": "app-server-1", "to": "early-switch-1" },
+      { "from": "app-server-2", "to": "early-switch-1" },
+      { "from": "app-server-3", "to": "early-switch-1" },
+      { "from": "early-switch-1", "to": "database-1" },
+      { "from": "early-switch-1", "to": "database-2" },
+      { "from": "early-switch-1", "to": "database-3" },
+      { "from": "early-switch-1", "to": "database-4" }
+    ]
+  },
+  "source": {
+    "title": "The Great Re-shard: adding Postgres capacity (again) with zero downtime, by Arka Ganguli, Tanner Johnson, Ben Kraft and Nathan Northcutt, Notion",
+    "url": "https://www.notion.com/blog/the-great-re-shard"
+  },
+  "lesson": "Records can move while people use them, but only in the right order. Copy them, keep copying what changes in the meantime, and switch only when nothing is missing. The old databases stay in charge until then, and do extra work because of the copying. Switch too soon, and the records that were left behind are gone for everyone who asks.",
+  "simplified": "Notion went from 32 databases to 96. The database itself copied the old records and then every new change. Before switching, they compared answers from old and new. They then switched one database at a time: hold its traffic, check that nothing is missing, send it to the new one. People saw at worst a second of waiting. Here everything switches in the same second, and requests for moving records wait one extra second. A changed record counts as one more record to copy. An early switch cuts off the old databases, so what was not copied never arrives. Comparing answers, going back, connection limits and index building are left out. The company, the traffic, the number of records, the copying speed, the lost server, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Two new databases, checked switch",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "checked-switch-1", "type": "checked-switch" },
+          { "id": "database-1", "type": "database" },
+          { "id": "database-2", "type": "database" },
+          { "id": "database-3", "type": "database" },
+          { "id": "database-4", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "checked-switch-1" },
+          { "from": "app-server-2", "to": "checked-switch-1" },
+          { "from": "app-server-3", "to": "checked-switch-1" },
+          { "from": "checked-switch-1", "to": "database-1" },
+          { "from": "checked-switch-1", "to": "database-2" },
+          { "from": "checked-switch-1", "to": "database-3" },
+          { "from": "checked-switch-1", "to": "database-4" }
+        ]
+      }
+    },
+    {
+      "name": "One new database and a cache, checked switch",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "checked-switch-1", "type": "checked-switch" },
+          { "id": "database-1", "type": "database" },
+          { "id": "database-2", "type": "database" },
+          { "id": "database-3", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "checked-switch-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "checked-switch-1" },
+          { "from": "app-server-3", "to": "cache-1" },
+          { "from": "app-server-3", "to": "checked-switch-1" },
+          { "from": "checked-switch-1", "to": "database-1" },
+          { "from": "checked-switch-1", "to": "database-2" },
+          { "from": "checked-switch-1", "to": "database-3" }
+        ]
+      }
+    }
+  ]
+}

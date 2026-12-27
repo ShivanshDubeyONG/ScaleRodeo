@@ -1,0 +1,117 @@
+{
+  "id": "solo-13",
+  "number": 13,
+  "chapter": 3,
+  "needsAccount": true,
+  "title": "Too much for one database",
+  "story": "Plotpatch helps neighbours plan their gardens, and people save every little change. That is 420 writes a second, 10 queries each, while a database manages 3,000 queries a second. It is already the only thing that is full. A read replica cannot help, because it has to copy every write too. The records have to be split.",
+  "goal": "Answer at least 95% of requests within 300 ms, from a database that has the record.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 1213,
+  "flows": [
+    { "kind": "READ", "perSecond": 900, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 420, "from": 0, "to": 90 }
+  ],
+  "hiddenFlows": [
+    { "kind": "WRITE", "perSecond": 40, "from": 40, "to": 60 }
+  ],
+  "popular": { "READ": { "share": 0.5, "items": 500 } },
+  "queriesPerRead": 2,
+  "queriesPerWrite": 10,
+  "distanceMs": 0,
+  "maxLagSeconds": 2,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "app-server", "from": 70, "to": 76, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 580,
+  "goodCost": 420,
+  "offered": ["load-balancer", "app-server", "cache", "sharding", "database", "read-replica"],
+  "limits": { "database": 4 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "app-server-3", "type": "app-server" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "load-balancer-1", "to": "app-server-3" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-2", "to": "database-1" },
+      { "from": "app-server-3", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Herding elephants: Lessons learned from sharding Postgres at Notion, by Garrett Fidalgo, Notion",
+    "url": "https://www.notion.com/blog/sharding-postgres-at-notion"
+  },
+  "lesson": "Copies help with reads, but every copy has to do every write. To share writes, each database must own a part of the records. More databases alone are not enough: something has to know which one has which record, or requests ask in the wrong place. Sharding works that out from the record itself, so a record is always written to and read from the same database.",
+  "simplified": "Notion decides by workspace, so that everything a team shares stays together. It made 480 logical shards on 32 databases, so that they could be spread out again later, and the choice is made inside its own application. Its database was in trouble because clean-up work fell behind, not only because of queries. In the game Sharding is a part on the board, a record's number decides, every record is as busy as the next, and no request needs two shards. Moving the records there is left out: they are already in the right place when the test starts. Without Sharding, a record is in whichever database its write happened to reach, and a read asks one of them. The company, the traffic, the lost server, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Three shards",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "sharding-1", "type": "sharding" },
+          { "id": "database-1", "type": "database" },
+          { "id": "database-2", "type": "database" },
+          { "id": "database-3", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "sharding-1" },
+          { "from": "app-server-2", "to": "sharding-1" },
+          { "from": "app-server-3", "to": "sharding-1" },
+          { "from": "sharding-1", "to": "database-1" },
+          { "from": "sharding-1", "to": "database-2" },
+          { "from": "sharding-1", "to": "database-3" }
+        ]
+      }
+    },
+    {
+      "name": "Two shards and a cache",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "sharding-1", "type": "sharding" },
+          { "id": "database-1", "type": "database" },
+          { "id": "database-2", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "sharding-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "sharding-1" },
+          { "from": "app-server-3", "to": "cache-1" },
+          { "from": "app-server-3", "to": "sharding-1" },
+          { "from": "sharding-1", "to": "database-1" },
+          { "from": "sharding-1", "to": "database-2" }
+        ]
+      }
+    }
+  ]
+}

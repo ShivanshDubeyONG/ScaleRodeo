@@ -1,0 +1,120 @@
+{
+  "id": "solo-11",
+  "number": 11,
+  "chapter": 3,
+  "needsAccount": true,
+  "title": "Everyone at once",
+  "story": "Goalpip shows live football scores, and tonight almost everyone opens the same page: the final. The score can change, so its saved copy is thrown away every 6 seconds. For a moment the cache has nothing. More than a thousand requests then ask the database the same question at once, and every answer takes 8 queries.",
+  "goal": "Answer at least 95% of requests within 300 ms.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 1211,
+  "flows": [
+    { "kind": "READ", "perSecond": 1500, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 50, "from": 0, "to": 90 }
+  ],
+  "hiddenFlows": [
+    { "kind": "READ", "perSecond": 400, "from": 40, "to": 60 }
+  ],
+  "popular": { "READ": { "share": 0.85, "items": 1, "leavesEvery": 6 } },
+  "queriesPerRead": 8,
+  "queriesPerWrite": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "SLOW", "type": "database", "from": 68, "to": 76, "slowBy": 2 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 500,
+  "goodCost": 340,
+  "offered": ["load-balancer", "app-server", "cache", "lease-cache", "database", "read-replica"],
+  "limits": { "database": 1 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "app-server-3", "type": "app-server" },
+      { "id": "cache-1", "type": "cache" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "load-balancer-1", "to": "app-server-3" },
+      { "from": "app-server-1", "to": "cache-1" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-2", "to": "cache-1" },
+      { "from": "app-server-2", "to": "database-1" },
+      { "from": "app-server-3", "to": "cache-1" },
+      { "from": "app-server-3", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Scaling Memcache at Facebook, by Rajesh Nishtala and others, Facebook, NSDI 2013",
+    "url": "https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala"
+  },
+  "lesson": "A cache protects the database only while it has the answer. When a popular item leaves it, everyone misses together and the database does the same work a thousand times. A lease cache lets one request fetch the item and asks the others to wait a moment. The database then gets one question instead of a thousand, however popular the item is.",
+  "simplified": "In the paper, writes delete popular items from the cache again and again. The cache then hands out a lease, by default one every 10 seconds for each item, and whoever comes next is told to wait and try again. It also stops an old value from being saved over a newer one, and lets some pages use a slightly old copy. This level keeps only the first part. One page leaves the cache on a fixed beat, one request fetches it, and the rest get the same answer in the same second. If that fetch fails, everyone waiting for it fails too. Without a lease, the page is back one second later. The company, the traffic, the 6 seconds, the slow database, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Lease cache",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "lease-cache-1", "type": "lease-cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "lease-cache-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "lease-cache-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "lease-cache-1" },
+          { "from": "app-server-3", "to": "database-1" }
+        ]
+      }
+    },
+    {
+      "name": "Lease cache and a read replica, for when the database is slow",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "lease-cache-1", "type": "lease-cache" },
+          { "id": "database-1", "type": "database" },
+          { "id": "read-replica-1", "type": "read-replica" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "lease-cache-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "read-replica-1" },
+          { "from": "app-server-2", "to": "lease-cache-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-2", "to": "read-replica-1" },
+          { "from": "app-server-3", "to": "lease-cache-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "app-server-3", "to": "read-replica-1" },
+          { "from": "database-1", "to": "read-replica-1" }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+{
+  "id": "solo-12",
+  "number": 12,
+  "chapter": 3,
+  "needsAccount": true,
+  "title": "The busiest channel",
+  "story": "Murmoth is a chat app. Sharding splits its messages over three databases by channel, and together they have room to spare. Then a game studio shares big news in its channel, and 65% of all reads are for that one channel. There is no more traffic than usual, but a channel lives on one database. That one drowns while the other two have little to do.",
+  "goal": "Answer at least 95% of requests within 300 ms.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 1212,
+  "flows": [
+    { "kind": "READ", "perSecond": 1000, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 420, "from": 0, "to": 90 }
+  ],
+  "hiddenFlows": [],
+  "popular": { "READ": { "share": 0.65, "items": 1 } },
+  "queriesPerRead": 4,
+  "queriesPerWrite": 8,
+  "distanceMs": 0,
+  "maxLagSeconds": 2,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "SLOW", "type": "database", "from": 70, "to": 76, "slowBy": 1.2 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 640,
+  "goodCost": 500,
+  "offered": ["load-balancer", "app-server", "sharding", "data-service", "database", "read-replica"],
+  "limits": { "database": 4 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "app-server-3", "type": "app-server" },
+      { "id": "sharding-1", "type": "sharding" },
+      { "id": "database-1", "type": "database" },
+      { "id": "database-2", "type": "database" },
+      { "id": "database-3", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "load-balancer-1", "to": "app-server-3" },
+      { "from": "app-server-1", "to": "sharding-1" },
+      { "from": "app-server-2", "to": "sharding-1" },
+      { "from": "app-server-3", "to": "sharding-1" },
+      { "from": "sharding-1", "to": "database-1" },
+      { "from": "sharding-1", "to": "database-2" },
+      { "from": "sharding-1", "to": "database-3" }
+    ]
+  },
+  "source": {
+    "title": "How Discord Stores Trillions of Messages, by Bo Ingram, Discord",
+    "url": "https://discord.com/blog/how-discord-stores-trillions-of-messages"
+  },
+  "lesson": "Splitting data over databases only helps if the work splits too. When one channel gets most of the reads, its database is full while the others are nearly idle, and one more database does not change that. Look for the uneven load and fix that: ask once for everyone who wants the same messages, or give the busy database copies to share its reads.",
+  "simplified": "Discord splits messages by channel and by a period of time, and keeps every part on three machines. A part that many people read at once slowed down everything else on those machines. Discord put data services in front of the database: when several users want the same row at the same moment, it is read once, and requests for one channel go to the same instance so that this happens often. They write that this helped a lot, but did not solve everything, and they later moved to another database as well. Here a channel lives on one database, only reads are uneven, one data service does it all, and it never has two of the same query going at once. Read replicas for one busy database are our choice, not theirs. The company, the traffic, the slow database, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Data service",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "data-service-1", "type": "data-service" },
+          { "id": "database-1", "type": "database" },
+          { "id": "database-2", "type": "database" },
+          { "id": "database-3", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "data-service-1" },
+          { "from": "app-server-2", "to": "data-service-1" },
+          { "from": "app-server-3", "to": "data-service-1" },
+          { "from": "data-service-1", "to": "database-1" },
+          { "from": "data-service-1", "to": "database-2" },
+          { "from": "data-service-1", "to": "database-3" }
+        ]
+      }
+    },
+    {
+      "name": "Two replicas for the busy database",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "sharding-1", "type": "sharding" },
+          { "id": "database-1", "type": "database" },
+          { "id": "database-2", "type": "database" },
+          { "id": "database-3", "type": "database" },
+          { "id": "read-replica-1", "type": "read-replica" },
+          { "id": "read-replica-2", "type": "read-replica" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "sharding-1" },
+          { "from": "app-server-2", "to": "sharding-1" },
+          { "from": "app-server-3", "to": "sharding-1" },
+          { "from": "sharding-1", "to": "database-1" },
+          { "from": "sharding-1", "to": "database-2" },
+          { "from": "sharding-1", "to": "database-3" },
+          { "from": "sharding-1", "to": "read-replica-1" },
+          { "from": "sharding-1", "to": "read-replica-2" },
+          { "from": "database-1", "to": "read-replica-1" },
+          { "from": "database-1", "to": "read-replica-2" }
+        ]
+      }
+    }
+  ]
+}

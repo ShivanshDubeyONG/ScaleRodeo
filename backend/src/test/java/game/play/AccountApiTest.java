@@ -470,22 +470,23 @@ class AccountApiTest {
 	}
 
 	@Test
-	void chapterTwoCountsForAnAccountButNotForTheChapterOneBadge() {
+	void laterChaptersCountForAnAccountButNotForTheChapterOneBadge() {
 		Browser browser = new Browser();
 		browser.signUp("asha");
 		int xp = 0;
-		for (int number = 6; number <= 10; number++) {
-			Level each = levels.find("solo-" + number).orElseThrow();
+		int cleared = 0;
+		for (Level each : levels.all().stream().filter(Level::needsAccount).toList()) {
 			assertThat(browser.play(each.id(), each.startingDesign())).as(each.id()).isZero();
 			assertThat(browser.play(each.id(), each.referenceDesigns().getFirst().design())).as(each.id()).isEqualTo(3);
 			browser.play(each.id(), each.referenceDesigns().getLast().design());
 			xp += 30;
-			assertThat(browser.profile()).startsWith(xp + " XP, level " + (1 + xp / 50) + ", " + (number - 5) + " cleared, ");
+			cleared++;
+			assertThat(browser.profile()).startsWith(xp + " XP, level " + (1 + xp / 50) + ", " + cleared + " cleared, ");
 		}
-		assertThat(browser.profile()).isEqualTo("150 XP, level 4, 5 cleared, 15 stars, [first-clear, three-stars]");
+		assertThat(browser.profile()).isEqualTo("270 XP, level 6, 9 cleared, 27 stars, [first-clear, three-stars]");
 		JsonNode progress = browser.ok("/api/profile", null).get("progress");
-		assertThat(progress.get("levels").asInt()).isEqualTo(10);
-		assertThat(progress.get("mostStars").asInt()).isEqualTo(30);
+		assertThat(progress.get("levels").asInt()).isEqualTo(14);
+		assertThat(progress.get("mostStars").asInt()).isEqualTo(42);
 
 		Browser other = new Browser();
 		other.signUp("other");

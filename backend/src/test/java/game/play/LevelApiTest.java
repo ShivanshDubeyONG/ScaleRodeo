@@ -87,7 +87,9 @@ class LevelApiTest {
 		web.perform(get("/api/levels"))
 			.andExpect(jsonPath("$[4].locked").value(false))
 			.andExpect(jsonPath("$[5].locked").value(true))
-			.andExpect(jsonPath("$[5].chapter").value(2));
+			.andExpect(jsonPath("$[5].chapter").value(2))
+			.andExpect(jsonPath("$[10].locked").value(true))
+			.andExpect(jsonPath("$[10].chapter").value(3));
 		web.perform(get("/api/levels").with(SignedIn.as(UUID.randomUUID()))).andExpect(jsonPath("$[5].locked").value(false));
 		for (Level each : levels.all()) {
 			String design = json.writeValueAsString(each.referenceDesigns().getFirst().design());
@@ -146,6 +148,18 @@ class LevelApiTest {
 			}
 			assertThat(json.readTree(view).get("flows")).hasSize(each.flows().size());
 		}
+	}
+
+	/** What the story tells anyway may be shown as a number. Nothing else about popular items is. */
+	@Test
+	void onlyWhatTheStoryTellsIsShownAboutChapterThree() throws Exception {
+		RequestPostProcessor player = SignedIn.as(UUID.randomUUID());
+		web.perform(get("/api/levels/solo-11").with(player)).andExpect(jsonPath("$.busiest.share").value(0.85))
+			.andExpect(jsonPath("$.busiest.leavesEvery").value(6))
+			.andExpect(jsonPath("$.move").isEmpty());
+		web.perform(get("/api/levels/solo-13").with(player)).andExpect(jsonPath("$.busiest").isEmpty());
+		web.perform(get("/api/levels/solo-15").with(player)).andExpect(jsonPath("$.move.records").value(40000));
+		web.perform(get("/api/levels/solo-3")).andExpect(jsonPath("$.busiest").isEmpty());
 	}
 
 	@Test

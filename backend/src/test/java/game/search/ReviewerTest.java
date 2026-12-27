@@ -87,14 +87,43 @@ class ReviewerTest {
 
 	/** The review of a weak start should lead to what the level teaches. Level 6 is below: it needs two components. */
 	@Test
-	void theComponentAChapterTwoLevelTeachesIsOnTheWayToAStrongerDesign() {
+	void theComponentALevelTeachesIsOnTheWayToAStrongerDesign() {
 		for (String[] taught : new String[][] { { "solo-7", "rate-limiter" }, { "solo-8", "event-stream" },
-				{ "solo-9", "waiting-room" }, { "solo-10", "fair-queue" } }) {
+				{ "solo-9", "waiting-room" }, { "solo-10", "fair-queue" },
+				{ "solo-11", "lease-cache" }, { "solo-12", "data-service" }, { "solo-13", "sharding" },
+				{ "solo-15", "checked-switch" } }) {
 			Level level = level(taught[0]);
 			Review review = review(level, level.startingDesign());
 			assertThat(review.stronger()).as(taught[0]).isNotNull();
 			assertThat(review.stronger().design().nodes()).as(taught[0]).anyMatch(node -> node.type().equals(taught[1]));
 		}
+	}
+
+	@Test
+	void troubleWithRecordsIsNamedForWhatItIs() {
+		assertThat(bottleneck("solo-12").components()).containsExactly("database-1");
+		assertThat(bottleneck("solo-15").reason()).isEqualTo(Reason.MISSING);
+		assertThat(bottleneck("solo-15").components()).containsExactly("database-3", "database-4");
+		// The first suggestion in Level 13 adds a database, and then records can be in either one.
+		Level level = level("solo-13");
+		Design two = review(level, level.startingDesign()).best().change().design();
+		assertThat(two.nodes()).filteredOn(node -> node.type().equals("database")).hasSize(2);
+		Design roomy = review(level, two).best().change().design();
+		assertThat(review(level, roomy).bottleneck().reason()).isEqualTo(Reason.ASTRAY);
+		assertThat(review(level, roomy).best().change().node()).isEqualTo("sharding-1");
+	}
+
+	/** A copy of one shard is a different choice from a copy of all of them. */
+	@Test
+	void aReplicaCanBeTriedBehindOneShard() {
+		Level level = level("solo-12");
+		assertThat(new Moves(components, level.complete()).from(level.startingDesign()))
+			.anyMatch(change -> change.kind() == Kind.ADD && change.connected()
+				.equals(List.of(new Link("database-1", "read-replica-1"), new Link("sharding-1", "read-replica-1"))));
+	}
+
+	private static Review.Bottleneck bottleneck(String id) {
+		return review(level(id), level(id).startingDesign()).bottleneck();
 	}
 
 	@Test
@@ -320,11 +349,12 @@ class ReviewerTest {
 
 	@Test
 	void aReviewTakesUnderASecond() {
-		Level level = level("solo-5");
-		for (Design design : designs(level)) {
-			long start = System.nanoTime();
-			review(level, design);
-			assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(1));
+		for (Level level : levels.all()) {
+			for (Design design : designs(level)) {
+				long start = System.nanoTime();
+				review(level, design);
+				assertThat(Duration.ofNanos(System.nanoTime() - start)).as(level.id()).isLessThan(Duration.ofSeconds(1));
+			}
 		}
 	}
 
