@@ -24,7 +24,17 @@ export interface ComponentSecond {
   line: { letIn: number; outOfTurn: number; gaveUp: number; longestSeconds: number } | null
   /** Which records a database behind sharding has. */
   shard: Shard | null
+  /** What it has numbered, in a level where every record needs its own number. */
+  ids: Ids | null
   state: State
+}
+
+export interface Ids {
+  /** The number an ID generator puts in front, null for a database that counts for itself. */
+  generator: number | null
+  last: number
+  /** Writes refused this second, because another database had handed out the same number. */
+  taken: number
 }
 
 export interface Shard {
@@ -104,6 +114,8 @@ export interface Rules {
   busiest?: { share: number; leavesEvery: number | null } | null
   /** Records that change databases during the test. */
   move?: { from: string[]; records: number; copyPerSecond: number; earlyAt: number } | null
+  /** Whether every write makes a record that needs its own number. */
+  uniqueIds?: boolean
   delayLimitMs: number
   target: number
   /** Missing where money is no object. */
@@ -174,7 +186,7 @@ export interface Review {
   bottleneck: {
     /** Empty if only the distance is to blame. */
     components: string[]
-    reason: 'DOWN' | 'OVERLOADED' | 'SLOW' | 'BEHIND' | 'FAR' | 'WAITED' | 'UNFAIR' | 'MISSING' | 'ASTRAY'
+    reason: 'DOWN' | 'OVERLOADED' | 'SLOW' | 'BEHIND' | 'FAR' | 'WAITED' | 'UNFAIR' | 'MISSING' | 'ASTRAY' | 'TAKEN'
     requests: number
     allRequests: number
     worstSecond: number

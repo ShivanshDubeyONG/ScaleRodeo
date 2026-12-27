@@ -1,5 +1,5 @@
 import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { Design, Rules, Second, Shard, State } from '../api.ts'
+import type { ComponentSecond, Design, Rules, Second, State } from '../api.ts'
 import { nodeName, STATES, whole } from '../names.ts'
 import { Character } from './characters.tsx'
 import { layout, plateWidth, type Point, tapPoints, USERS } from './layout.ts'
@@ -23,8 +23,8 @@ interface Props {
   offered: Rules['offered']
   /** The moment of a replay to show. */
   moment?: Second
-  /** What a shard shows about itself in a replay. */
-  badge?: (shard: Shard) => { text: string; bad: boolean } | undefined
+  /** What a component shows about itself in a replay. */
+  badge?: (component: ComponentSecond) => { text: string; bad: boolean } | undefined
   editing?: Editing
 }
 
@@ -199,7 +199,7 @@ function Drawing({ design, offered, moment, badge, editing, room }: Props & { ro
         const mark = node.id === source ? ' selected' : editing?.targets.includes(node.id) ? ' target' : ''
         const bar = size.label * 0.55
         const labelY = y + below
-        const note = second?.shard && badge?.(second.shard)
+        const note = second && badge?.(second)
         const noteWidth = note ? note.text.length * size.label * 0.56 + 14 : 0
         return (
           <g key={node.id} data-node={node.id} data-state={second?.state} className={`node${mark}`} {...press(node.id, label)}>

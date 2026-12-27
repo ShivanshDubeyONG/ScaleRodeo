@@ -1,4 +1,4 @@
-import type { Design, Kind, Part, Rules, Shard, State } from './api.ts'
+import type { ComponentSecond, Design, Ids, Kind, Part, Rules, Shard, State } from './api.ts'
 
 export const APP_NAME = 'Scale Rodeo'
 
@@ -23,6 +23,7 @@ const COMPONENTS: Record<string, string> = {
   'data-service': 'Data service',
   'early-switch': 'Early switch',
   'checked-switch': 'Checked switch',
+  'id-generator': 'ID generator',
 }
 
 /** What it does, in a few words. */
@@ -45,6 +46,7 @@ const ROLES: Record<string, string> = {
   'data-service': 'Sharding that asks once for everyone who wants the same thing',
   'early-switch': 'Sharding that moves to new databases on a fixed second, ready or not',
   'checked-switch': 'Sharding that moves to new databases once they have every record',
+  'id-generator': 'Gives every record a number nobody else has',
 }
 
 /** Solo chapters, by number. */
@@ -100,8 +102,13 @@ export const copied = (shard: Shard) => `${Math.floor(shard.copied * 100 + 1e-9)
 /** Record number r lives on shard r % of, so shard 2 of 3 has records 2, 5, 8 and so on. */
 export const recordsOf = ({ number, of }: Shard) => [number, number + of, number + 2 * of].join(', ')
 
-/** The one thing about a shard worth showing on the board itself. */
-export function shardBadge(rules: Pick<Rules, 'busiest' | 'move'>, shard: Shard): { text: string; bad: boolean } | undefined {
+/** The last number it handed out, such as 512, or 2-512 for the second ID generator. */
+export const lastId = ({ generator, last }: Ids) => (generator ? `${generator}-${whole(last)}` : whole(last))
+
+/** The one thing about a component worth showing on the board itself, if there is one. */
+export function badgeOf(rules: Pick<Rules, 'busiest' | 'move' | 'uniqueIds'>, { shard, ids }: ComponentSecond): { text: string; bad: boolean } | undefined {
+  if (ids) return { text: `No. ${lastId(ids)}`, bad: ids.taken >= 1 }
+  if (!shard || rules.uniqueIds) return undefined
   if (rules.move) return shard.copied < 1 ? { text: `${copied(shard)} copied`, bad: shard.inUse } : undefined
   if (rules.busiest) return shard.busiest > 0 ? { text: 'Busiest', bad: false } : undefined
   return { text: `${recordsOf(shard)}…`, bad: false }

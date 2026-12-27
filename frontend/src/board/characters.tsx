@@ -14,6 +14,7 @@ const FAMILIES: Record<string, Family> = {
   'checked-switch': 'traffic',
   'app-server': 'compute',
   worker: 'compute',
+  'id-generator': 'compute',
   database: 'storage',
   cache: 'storage',
   'lease-cache': 'storage',
@@ -497,6 +498,41 @@ const CheckedSwitch = sorter('#2f9e45', (state) => (
   </g>
 ))
 
+/** A clerk with a stamp. The counter on its chest goes one up each time, and the first digit is always its own. */
+const IdGenerator: Drawing = ({ state }) => {
+  const p = paint(state, { base: '#4C8DFF', shade: '#2F62D9', feet: '#1C3C8F', light: '#A9CBFF', hand: '#8DBBFF' })
+  const digit = (x: number, fill: string, d: string) => (
+    <>
+      <rect x={x} y={160} width={26} height={33} rx={5} fill={fill} strokeWidth={5} />
+      <path d={d} fill="none" strokeWidth={5} />
+    </>
+  )
+  return (
+    <>
+      <Smoke state={state} />
+      <Arm d="M64 150 Q36 154 38 184" fill={p.shade} />
+      <Arm d="M176 146 Q206 142 204 112" fill={p.shade} />
+      <Feet fill={p.feet} xs={[74, 132]} width={34} />
+      <path d="M56 104 Q56 52 120 52 Q184 52 184 104 V180 Q184 206 158 206 H82 Q56 206 56 180Z" fill={p.base} />
+      <path d="M59 154 H181 V180 Q181 203 158 203 H82 Q59 203 59 180Z" fill={p.shade} stroke="none" />
+      <path d="M58 84 Q120 58 182 84 V70 Q178 36 120 36 Q62 36 58 70Z" fill={gear(state, '#FFFFFF', OFF.light)} />
+      <path d="M44 92 Q120 56 196 92 Q176 106 120 98 Q64 106 44 92Z" fill={gear(state, '#38c172', OFF.feet)} />
+      <Eyes state={state} y={122} apart={25} size={[16, 18]} lid={p.shade} />
+      <Mouth state={state} y={147}><path d="M106 143 Q120 156 134 143" fill="none" /></Mouth>
+      {digit(77, gear(state, '#ffd02e', OFF.light), 'M88 170 l5 -3 V185')}
+      {digit(107, '#FFFFFF', 'M120 168 q-6 0 -6 8.5 q0 8.5 6 8.5 q6 0 6 -8.5 q0 -8.5 -6 -8.5Z')}
+      {digit(137, '#FFFFFF', 'M144 169 H156 L149 185')}
+      <Sweat state={state} x={66} y={112} />
+      <circle cx={38} cy={186} r={15} fill={p.hand} />
+      <path d="M204 100 V72" strokeWidth={19} />
+      <path d="M204 100 V72" stroke={gear(state, '#C98A4B', OFF.light)} strokeWidth={8} />
+      <rect x={178} y={50} width={52} height={24} rx={6} fill={gear(state, '#C98A4B', OFF.light)} />
+      <rect x={184} y={38} width={40} height={12} rx={3} fill={gear(state, '#e8453c', OFF.shade)} strokeWidth={5} />
+      <circle cx={204} cy={104} r={15} fill={p.hand} />
+    </>
+  )
+}
+
 const Queue: Drawing = ({ state }) => {
   const p = paint(state, { base: '#2ad1c9', shade: '#17aeb0', feet: '#0a5560', light: '#a5f3ee', hand: '#FFFFFF' })
   const suit = gear(state, '#0e8e95')
@@ -667,6 +703,7 @@ const DRAWINGS: Record<string, Drawing> = {
   'data-service': DataService,
   'early-switch': EarlySwitch,
   'checked-switch': CheckedSwitch,
+  'id-generator': IdGenerator,
   queue: Queue,
   'event-stream': EventStream,
   'rate-limiter': RateLimiter,

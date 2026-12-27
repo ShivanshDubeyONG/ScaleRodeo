@@ -5,11 +5,10 @@ import { componentName, holdsTasks, nodeName, whole } from '../names.ts'
 
 const GRADES: Record<Grade, string> = { GREAT: 'Great', GOOD: 'Good', MISTAKE: 'Mistake', BLUNDER: 'Blunder' }
 
-/** "read replica", but still "CDN". */
-function inSentence(type: string): string {
-  const name = componentName(type)
-  return name === name.toUpperCase() ? name : name.toLowerCase()
-}
+/** "read replica", but still "CDN" and "ID generator". */
+const inSentence = (type: string) => componentName(type).replace(/^[A-Z](?=[a-z])/, (first) => first.toLowerCase())
+
+const one = (name: string) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`
 
 function list(names: string[]): string {
   return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
@@ -28,7 +27,7 @@ function describe(change: Change, before: Design): { action: string; how: string
   }
   if (change.kind === 'SWAP') {
     const type = inSentence(change.design.nodes.find((node) => node.id === change.node)!.type)
-    return { action: `Swap ${name(change.replaced!)} for ${/^[aeiou]/.test(type) ? 'an' : 'a'} ${type}`, how: 'It takes over the same connections.' }
+    return { action: `Swap ${name(change.replaced!)} for ${one(type)}`, how: 'It takes over the same connections.' }
   }
   if (change.kind === 'REMOVE') return { action: `Remove ${name(change.node!)}`, how: connect }
   const action = { CONNECT: 'Add one connection', DISCONNECT: 'Remove one connection', MOVE: 'Move one connection' }[change.kind]
@@ -52,6 +51,7 @@ function Bottleneck({ review, design }: { review: Review; design: Design }) {
     UNFAIR: 'let people in before others who came earlier.',
     MISSING: 'took over before all of the records were copied. What was left behind is gone.',
     ASTRAY: 'were asked for records that another database has. Nothing here knows which one has what.',
+    TAKEN: 'hand out the same numbers, because each counts for itself. The second record with a number is refused.',
   }[found.reason]
   return (
     <>

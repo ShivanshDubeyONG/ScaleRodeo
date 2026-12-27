@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react'
 import type { Design, Overall, Rules, Second } from '../api.ts'
 import { Board } from '../board/Board.tsx'
 import { NodeCard } from '../board/PartCard.tsx'
-import { shardBadge, whole } from '../names.ts'
+import { badgeOf, whole } from '../names.ts'
 import { Side } from '../screens/Frame.tsx'
 import { stats } from '../screens/Results.tsx'
 import { describe, explain, worstOf } from './explain.ts'
@@ -69,7 +69,7 @@ export function Replay({ design, rules, result, from, news, onPick, hud, results
           design={design}
           offered={rules.offered}
           moment={moment}
-          badge={(shard) => shardBadge(rules, shard)}
+          badge={(component) => badgeOf(rules, component)}
           editing={{
             selection: picked ? { node: picked } : null,
             targets: [],

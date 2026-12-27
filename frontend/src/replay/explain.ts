@@ -1,6 +1,6 @@
 import type { ComponentSecond, Design, Rules, Second } from '../api.ts'
 import { answers } from '../board/PartCard.tsx'
-import { copied, holdsPeople, holdsTasks, nodeName, recordsOf, STATES, unitOf, whole } from '../names.ts'
+import { copied, lastId, holdsPeople, holdsTasks, nodeName, recordsOf, STATES, unitOf, whole } from '../names.ts'
 
 const unit = (c: ComponentSecond) => unitOf(c.type)
 const total = (some: ComponentSecond[], what: (c: ComponentSecond) => number) => some.reduce((sum, c) => sum + what(c), 0)
@@ -24,9 +24,11 @@ export function describe(design: Design, c: ComponentSecond, rules: Rules): stri
   const { line, shard } = c
   return [
     line ? `${start}, ${whole(line.letIn)} ${holdsPeople(c.type) ? 'get in' : 'are started'}.` : `${start}, it can handle ${whole(c.capacity)}.`,
-    shard && !rules.move && !rules.busiest && `It has records ${recordsOf(shard)} and so on.`,
+    shard && !rules.move && !rules.busiest && !rules.uniqueIds && `It has records ${recordsOf(shard)} and so on.`,
     shard && rules.busiest && shard.busiest >= 1 && `${whole(shard.busiest)} of them are for the busiest one.`,
     shard && rules.move && (shard.inUse ? shard.copied < 1 && `It has only ${copied(shard)} of its records.` : `It has ${copied(shard)} of its records and is still copying.`),
+    c.ids && `The last number it gave is ${lastId(c.ids)}.`,
+    c.ids && c.ids.taken >= 1 && `${whole(c.ids.taken)} were already taken.`,
     rules.busiest?.leavesEvery && c.hitShare !== null && `It had ${percent(c.hitShare)} of the answers.`,
     answers(c) && `Its delay is ${whole(c.delayMs)} ms.`,
     c.waiting >= 1 && (line && line.longestSeconds >= 1 ? `${whole(c.waiting)} wait, the first for ${seconds(line.longestSeconds)}.` : `${whole(c.waiting)} wait.`),
@@ -54,6 +56,14 @@ function wrongPlace(design: Design, moment: Second, rules: Rules): string | unde
   if (missing.length) return `${list(missing.map((c) => nodeName(design, c.id)))} took over with only ${copied(missing[0].shard!)} of the records. ${whole(moment.old)} reads asked for one that was left behind.`
   if (databases.length < 2 || databases[0].shard) return undefined
   return `${whole(moment.old)} reads asked a database that does not have the record. ${rules.offered.some((c) => c.type === 'sharding') ? 'Nothing here knows which one does.' : 'They need sharding in front.'}`
+}
+
+/** Several databases that each count for themselves. */
+function sameNumbers(design: Design, moment: Second): string | undefined {
+  const refusing = moment.components.filter((c) => c.ids && c.ids.taken >= 1)
+  if (!refusing.length) return undefined
+  const who = refusing.length > 2 ? `${refusing.length} databases` : list(refusing.map((c) => nodeName(design, c.id)))
+  return `${who} give out the same numbers. ${whole(total(refusing, (c) => c.ids!.taken))} writes are refused, because theirs is taken.`
 }
 
 /** How full these databases are together. */
@@ -93,6 +103,8 @@ export function explain(design: Design, moment: Second, rules: Rules): string {
   if (lostInLine) return without + lostInLine
   const stampeding = stampede(design, moment, rules)
   if (stampeding) return without + stampeding
+  const same = sameNumbers(design, moment)
+  if (same) return without + same
   const astray = wrongPlace(design, moment, rules)
   if (astray && worst.load <= 1) return without + astray
   if (holdsTasks(worst.type)) return `${name} is full. ${whole(worst.errors)} tasks were dropped.`
@@ -149,6 +161,7 @@ export function explain(design: Design, moment: Second, rules: Rules): string {
   if (down) return `${without}The rest are covering for it.`
   const cache = moment.components.find((c) => c.type === 'cache' && c.hitShare !== null)
   if (cache && cache.hitShare! < 0.5) return `${nodeName(design, cache.id)} had ${Math.round(cache.hitShare! * 100)}% of what it was asked for. The rest goes to the ${design.nodes.some((n) => n.type === 'read-replica') ? 'replicas' : 'database'}.`
+  if (rules.uniqueIds && shards.length > 1) return 'Everything is keeping up. Every record has a number of its own.'
   if (shards.length > 1) return `Everything is keeping up. ${shardLoads(design, shards, rules)}`
   return 'Everything is keeping up.'
 }
