@@ -7,7 +7,7 @@ export function Locked({ to }: { to: string }) {
       <section className="card locked">
         <Character type="rate-limiter" size={150} />
         <h1>You need an account</h1>
-        <p>Chapter 1 is open to everyone. The later chapters and Simulation need an account. It is free, and the stars you earned in this browser come with you when you sign up.</p>
+        <p>Chapter 1 is open to everyone. The later chapters, Daily Bug and Simulation need an account. It is free, and the stars you earned in this browser come with you when you sign up.</p>
         <div className="buttons">
           <a className="button" href={`#/sign-in?next=${to}`}>Sign in</a>
           <a className="button main" href={`#/sign-up?next=${to}`}>Sign up</a>

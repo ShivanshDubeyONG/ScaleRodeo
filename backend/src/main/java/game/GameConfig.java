@@ -1,6 +1,7 @@
 package game;
 
 import java.io.IOException;
+import java.time.Clock;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,6 +32,12 @@ class GameConfig {
 	@Bean
 	Engine engine(Components components, Balance balance) {
 		return new Engine(components, balance);
+	}
+
+	/** What day it is for everyone. */
+	@Bean
+	Clock clock() {
+		return Clock.systemUTC();
 	}
 
 	@Bean

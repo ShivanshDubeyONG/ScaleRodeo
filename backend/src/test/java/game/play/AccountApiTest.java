@@ -60,7 +60,7 @@ class AccountApiTest {
 
 	@BeforeEach
 	void clean() {
-		db.sql("truncate casual_match, attempt, account, guest").update();
+		db.sql("truncate daily_answer, casual_match, attempt, account, guest").update();
 		level = levels.find("solo-2").orElseThrow();
 		starting = level.startingDesign();
 		better = level.referenceDesigns().getLast().design();

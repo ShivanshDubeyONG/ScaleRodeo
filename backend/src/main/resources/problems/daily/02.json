@@ -1,0 +1,188 @@
+{
+  "problem": {
+    "id": "daily-2",
+    "number": 2,
+    "chapter": 1,
+    "needsAccount": true,
+    "title": "The day the cache was gone",
+    "story": "Pagelark shows recipes. A cache answers most reads, so the database has little to do and nobody has thought about it for months. At second 14 the cache stops for 18 seconds, and every read goes to the database.",
+    "goal": "Answer at least 95% of requests within 300 ms, and keep answering while the cache is gone.",
+    "seconds": 45,
+    "trafficVariation": 0.04,
+    "seed": 4102,
+    "flows": [
+      { "kind": "READ", "perSecond": 800, "from": 0, "to": 45 }
+    ],
+    "hiddenFlows": [],
+    "popular": {
+      "READ": { "share": 0.8, "items": 400 }
+    },
+    "queriesPerRead": 5,
+    "queriesPerWrite": 2,
+    "distanceMs": 0,
+    "maxLagSeconds": 2,
+    "maxWaitSeconds": 0,
+    "fairWithinSeconds": 0,
+    "failures": [
+      { "effect": "KILL", "type": "cache", "from": 14, "to": 32, "slowBy": 1 }
+    ],
+    "delayLimitMs": 300,
+    "target": 0.95,
+    "budget": 600,
+    "goodCost": 320,
+    "offered": ["load-balancer", "app-server", "cache", "database", "read-replica"],
+    "limits": { "database": 1 },
+    "startingDesign": {
+      "nodes": [
+        { "id": "load-balancer-1", "type": "load-balancer" },
+        { "id": "app-server-1", "type": "app-server" },
+        { "id": "app-server-2", "type": "app-server" },
+        { "id": "cache-1", "type": "cache" },
+        { "id": "database-1", "type": "database" }
+      ],
+      "links": [
+        { "from": "users", "to": "load-balancer-1" },
+        { "from": "load-balancer-1", "to": "app-server-1" },
+        { "from": "load-balancer-1", "to": "app-server-2" },
+        { "from": "app-server-1", "to": "cache-1" },
+        { "from": "app-server-1", "to": "database-1" },
+        { "from": "app-server-2", "to": "cache-1" },
+        { "from": "app-server-2", "to": "database-1" }
+      ]
+    },
+    "source": {
+      "title": "Caching challenges and strategies, by Jas Chhabra, Amazon Web Services",
+      "url": "https://aws.amazon.com/builders-library/caching-challenges-and-strategies/"
+    },
+    "lesson": "800 reads a second need 4,000 queries, and the database can do 3,000. It only kept up because the cache answered most of them. A second cache takes over when the first is gone. One replica does not help, because reads then go to the replica instead of the database, and it can do no more than the database could. More servers only ask faster.",
+    "simplified": "The article is about caches in general, not one outage. For a cache that is gone it prefers a small cache inside each server to fall back to, or a limit on what reaches the database, and it says to test with the cache turned off. Here the fallback is a second cache next to the first, because servers in the game have none of their own. The company, traffic, hit rate, capacities and prices are made up.",
+    "referenceDesigns": [
+      {
+        "name": "A second cache",
+        "design": {
+          "nodes": [
+            { "id": "load-balancer-1", "type": "load-balancer" },
+            { "id": "app-server-1", "type": "app-server" },
+            { "id": "app-server-2", "type": "app-server" },
+            { "id": "cache-1", "type": "cache" },
+            { "id": "cache-2", "type": "cache" },
+            { "id": "database-1", "type": "database" }
+          ],
+          "links": [
+            { "from": "users", "to": "load-balancer-1" },
+            { "from": "load-balancer-1", "to": "app-server-1" },
+            { "from": "load-balancer-1", "to": "app-server-2" },
+            { "from": "app-server-1", "to": "cache-1" },
+            { "from": "app-server-1", "to": "cache-2" },
+            { "from": "app-server-1", "to": "database-1" },
+            { "from": "app-server-2", "to": "cache-1" },
+            { "from": "app-server-2", "to": "cache-2" },
+            { "from": "app-server-2", "to": "database-1" }
+          ]
+        }
+      },
+      {
+        "name": "Two replicas and no cache",
+        "design": {
+          "nodes": [
+            { "id": "load-balancer-1", "type": "load-balancer" },
+            { "id": "app-server-1", "type": "app-server" },
+            { "id": "app-server-2", "type": "app-server" },
+            { "id": "database-1", "type": "database" },
+            { "id": "read-replica-1", "type": "read-replica" },
+            { "id": "read-replica-2", "type": "read-replica" }
+          ],
+          "links": [
+            { "from": "users", "to": "load-balancer-1" },
+            { "from": "load-balancer-1", "to": "app-server-1" },
+            { "from": "load-balancer-1", "to": "app-server-2" },
+            { "from": "app-server-1", "to": "database-1" },
+            { "from": "app-server-1", "to": "read-replica-1" },
+            { "from": "app-server-1", "to": "read-replica-2" },
+            { "from": "app-server-2", "to": "database-1" },
+            { "from": "app-server-2", "to": "read-replica-1" },
+            { "from": "app-server-2", "to": "read-replica-2" },
+            { "from": "database-1", "to": "read-replica-1" },
+            { "from": "database-1", "to": "read-replica-2" }
+          ]
+        }
+      }
+    ]
+  },
+  "options": [
+    {
+      "text": "Add a second cache",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "cache-2", "type": "cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "cache-2" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "cache-2" },
+          { "from": "app-server-2", "to": "database-1" }
+        ]
+      }
+    },
+    {
+      "text": "Add a read replica",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "database-1", "type": "database" },
+          { "id": "read-replica-1", "type": "read-replica" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "read-replica-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-2", "to": "read-replica-1" },
+          { "from": "database-1", "to": "read-replica-1" }
+        ]
+      }
+    },
+    {
+      "text": "Add a third app server",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "cache-1" },
+          { "from": "app-server-3", "to": "database-1" }
+        ]
+      }
+    }
+  ]
+}

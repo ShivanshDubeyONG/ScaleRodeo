@@ -109,6 +109,16 @@
 - **A match lost while away is shown in Casual** until the next match starts, instead of a list of old matches.
 - **Saved designs of other players as opponents wait for Phase 3,** as in `MVP.md`.
 
+## Daily Bug
+
+- **The engine decides which fix is best,** the one with the highest score. A file never says so, and two equally good fixes stop the server from starting.
+- **One day for everyone:** the date in UTC on the server, wherever the player is.
+- **The day is sent with the answer,** so an old tab cannot use up today's try.
+- **An answered puzzle is found by its id,** so nobody who has played sees another puzzle that day. A new file changes the order from then on.
+- **It gives a streak only.** No XP and no badge, because `MVP.md` lists nothing else for it.
+- **No clock on the screen.** The 60 seconds are how big a puzzle should be, not a limit.
+- **The broken board is shown breaking before the answer,** with its failures. They are the puzzle, not hidden traffic.
+
 ## Board
 
 - **The board lays itself out**, one step for each move that traffic can make: down on a phone, to the right on a wide screen. Connecting never moves anything, and there is nothing to drag.

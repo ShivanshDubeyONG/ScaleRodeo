@@ -248,6 +248,32 @@ export interface Match {
   result: MatchResult | null
 }
 
+/** The Daily Bug of one day, by the server's date in UTC. */
+export interface Daily {
+  day: string
+  /** Its starting design is the broken board. */
+  problem: Level
+  options: string[]
+  broken: TestResult
+  /** Days solved in a row. */
+  streak: number
+  /** Missing until this player has answered. */
+  outcome: DailyOutcome | null
+}
+
+export interface DailyOutcome {
+  /** Places in the list of options. */
+  choice: number
+  best: number
+  solved: boolean
+  /** Of each option. */
+  scores: number[]
+  /** The board with the best fix. */
+  fixed: TestResult & { design: Design }
+  lesson: string
+  source: FinalResult['source']
+}
+
 /** More than this would cover the board on a phone. */
 const SHOWN_ISSUES = 2
 
@@ -307,5 +333,7 @@ export const startMatch = () => call<{ match: string }>('/casual', {})
 export const getMatch = (id: string) => call<Match>(`/casual/${encodeURIComponent(id)}`)
 export const testInMatch = (id: string, design: Design) => call<TestResult>(`/casual/${encodeURIComponent(id)}/test`, design)
 export const submitInMatch = (id: string, design: Design) => call<Match>(`/casual/${encodeURIComponent(id)}/submit`, design)
+export const getDaily = () => call<Daily>('/daily')
+export const answerDaily = (day: string, option: number) => call<Daily>('/daily', { day, option })
 export const getSandbox = () => call<Sandbox>('/simulate')
 export const simulate = (design: Design, traffic: Traffic, events: GameEvent[]) => call<TestResult>('/simulate', { design, traffic, events })

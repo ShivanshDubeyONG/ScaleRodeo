@@ -26,6 +26,7 @@ export function LevelList() {
     }).catch(failed)
   }
 
+  const guest = account && !account.name
   const next = levels?.find((level) => !level.locked && level.bestStars === 0)
 
   return (
@@ -49,6 +50,14 @@ export function LevelList() {
             <i className="number"><Character type="load-balancer" size={48} /></i>
             <strong>Same case, same clock. The better design wins</strong>
             <span>1v1</span>
+          </a>
+        </section>
+        <section className="daily">
+          <h2 className="on-sky">Daily Bug</h2>
+          <a className={guest ? 'card level locked' : 'card level'} href="#/daily">
+            <i className="number"><Character type="app-server" state="DOWN" size={48} /></i>
+            <strong>One broken system a day. Find the best fix</strong>
+            <span>{guest ? <><Lock /> Locked</> : 'One try'}</span>
           </a>
         </section>
         <section className="solo">
@@ -76,10 +85,10 @@ export function LevelList() {
         </section>
         <section>
           <h2 className="on-sky">Simulation</h2>
-          <a className={account && !account.name ? 'card level locked' : 'card level'} href="#/simulate">
+          <a className={guest ? 'card level locked' : 'card level'} href="#/simulate">
             <i className="number"><Character type="database" state="STRUGGLING" size={48} /></i>
             <strong>Build your own system, then break it</strong>
-            <span>{account && !account.name ? <><Lock /> Locked</> : 'No budget'}</span>
+            <span>{guest ? <><Lock /> Locked</> : 'No budget'}</span>
           </a>
         </section>
       </div>

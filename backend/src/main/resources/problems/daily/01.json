@@ -1,0 +1,168 @@
+{
+  "problem": {
+    "id": "daily-1",
+    "number": 1,
+    "chapter": 1,
+    "needsAccount": true,
+    "title": "Two servers, then one",
+    "story": "Tallybird runs online surveys. Two servers share the work, each three quarters full. At second 12 one of them stops for 18 seconds. The load balancer notices and sends everything to the other one.",
+    "goal": "Answer at least 95% of requests within 300 ms, and keep answering while a server is gone.",
+    "seconds": 45,
+    "trafficVariation": 0.04,
+    "seed": 4101,
+    "flows": [
+      { "kind": "READ", "perSecond": 1500, "from": 0, "to": 45 }
+    ],
+    "hiddenFlows": [],
+    "popular": {},
+    "queriesPerRead": 1,
+    "queriesPerWrite": 2,
+    "distanceMs": 0,
+    "maxLagSeconds": 2,
+    "maxWaitSeconds": 0,
+    "fairWithinSeconds": 0,
+    "failures": [
+      { "effect": "KILL", "type": "app-server", "from": 12, "to": 30, "slowBy": 1 }
+    ],
+    "delayLimitMs": 300,
+    "target": 0.95,
+    "budget": 400,
+    "goodCost": 250,
+    "offered": ["load-balancer", "app-server", "cache", "database", "read-replica"],
+    "limits": { "database": 1 },
+    "startingDesign": {
+      "nodes": [
+        { "id": "load-balancer-1", "type": "load-balancer" },
+        { "id": "app-server-1", "type": "app-server" },
+        { "id": "app-server-2", "type": "app-server" },
+        { "id": "database-1", "type": "database" }
+      ],
+      "links": [
+        { "from": "users", "to": "load-balancer-1" },
+        { "from": "load-balancer-1", "to": "app-server-1" },
+        { "from": "load-balancer-1", "to": "app-server-2" },
+        { "from": "app-server-1", "to": "database-1" },
+        { "from": "app-server-2", "to": "database-1" }
+      ]
+    },
+    "source": {
+      "title": "Addressing Cascading Failures, by Mike Ulrich, Google SRE book",
+      "url": "https://sre.google/sre-book/addressing-cascading-failures/"
+    },
+    "lesson": "One server can do 1,000 requests a second and 1,500 arrive. When one of two is gone, the other gets all of it, falls behind, and people who try again make it worse. The database was never the problem, so neither a cache nor a replica helps. Have enough servers for the peak with one of them missing.",
+    "simplified": "The chapter is about groups of servers in different places that take over each other's traffic, and about crashes that spread from one to the next. It also covers turning requests away early, slower retries and testing under too much load. Here it is two servers in one place, one stops for a fixed time, and the other gets too much work but does not crash. The company, traffic, capacities and prices are made up.",
+    "referenceDesigns": [
+      {
+        "name": "Three servers",
+        "design": {
+          "nodes": [
+            { "id": "load-balancer-1", "type": "load-balancer" },
+            { "id": "app-server-1", "type": "app-server" },
+            { "id": "app-server-2", "type": "app-server" },
+            { "id": "app-server-3", "type": "app-server" },
+            { "id": "database-1", "type": "database" }
+          ],
+          "links": [
+            { "from": "users", "to": "load-balancer-1" },
+            { "from": "load-balancer-1", "to": "app-server-1" },
+            { "from": "load-balancer-1", "to": "app-server-2" },
+            { "from": "load-balancer-1", "to": "app-server-3" },
+            { "from": "app-server-1", "to": "database-1" },
+            { "from": "app-server-2", "to": "database-1" },
+            { "from": "app-server-3", "to": "database-1" }
+          ]
+        }
+      },
+      {
+        "name": "Four servers",
+        "design": {
+          "nodes": [
+            { "id": "load-balancer-1", "type": "load-balancer" },
+            { "id": "app-server-1", "type": "app-server" },
+            { "id": "app-server-2", "type": "app-server" },
+            { "id": "app-server-3", "type": "app-server" },
+            { "id": "app-server-4", "type": "app-server" },
+            { "id": "database-1", "type": "database" }
+          ],
+          "links": [
+            { "from": "users", "to": "load-balancer-1" },
+            { "from": "load-balancer-1", "to": "app-server-1" },
+            { "from": "load-balancer-1", "to": "app-server-2" },
+            { "from": "load-balancer-1", "to": "app-server-3" },
+            { "from": "load-balancer-1", "to": "app-server-4" },
+            { "from": "app-server-1", "to": "database-1" },
+            { "from": "app-server-2", "to": "database-1" },
+            { "from": "app-server-3", "to": "database-1" },
+            { "from": "app-server-4", "to": "database-1" }
+          ]
+        }
+      }
+    ]
+  },
+  "options": [
+    {
+      "text": "Add a cache",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "database-1" }
+        ]
+      }
+    },
+    {
+      "text": "Add a read replica",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "database-1", "type": "database" },
+          { "id": "read-replica-1", "type": "read-replica" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "read-replica-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-2", "to": "read-replica-1" },
+          { "from": "database-1", "to": "read-replica-1" }
+        ]
+      }
+    },
+    {
+      "text": "Add a third app server",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "database-1" }
+        ]
+      }
+    }
+  ]
+}

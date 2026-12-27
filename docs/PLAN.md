@@ -2,7 +2,7 @@
 
 Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. Later phases are planned when they arrive.
 
-- **Phase 2, "a reason to return":** being built. **Checkpoints 1 to 5 of 7 are finished.** Checkpoint 6 has not been started. See sections 11 to 18.
+- **Phase 2, "a reason to return":** being built. **Checkpoints 1 to 6 of 7 are finished.** Checkpoint 7 has not been started. See sections 11 to 19.
 - **Phase 1, "is it fun?":** built, approved on 2026-12-27 with the defaults in section 10. **Not passed yet:** the owner put off the 30-student playtest on 2026-12-27 and approved building Phase 2 before it. Its "Done when" in section 1 is unchanged and still open.
 
 # Phase 1
@@ -55,6 +55,7 @@ backend/src/main/resources/
   balance.json       score weights, star limits, review limits
   problems/solo/     one file per level, 01.json to 15.json so far
   problems/casual/   the cases of Casual, one file each
+  problems/daily/    the puzzles of Daily Bug, one file each
   problems/sandbox.json  traffic, caps and events of Simulation mode
 frontend/src/
   board/      SVG board and characters, tap to place, tap to connect, automatic layout
@@ -214,7 +215,7 @@ Each has a default that applies if you approve the plan as it is.
 2. **Score details.** `MVP.md` gives the 60/20/20 weights but not how points are earned. *Default: the rules in section 4.*
 3. **Solo limits.** `MVP.md` sets timers and test runs only for matches. *Default: no timer and unlimited test runs in Solo.*
 4. **Level 5 source.** The current link is a third-party summary mostly about splitting databases. *Default: use [Figma's own post](https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/), which covers adding read replicas and their limits.*
-5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.* See question 1 in section 18.
+5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.* See question 1 in section 19.
 6. **Design samples.** *Resolved: they are in `design/`, as a page and a PDF.*
 7. **Hosting.** *Default: choose after step 6. It must be free or very cheap, and must not sleep when idle. Anything paid is asked about first.* Chosen on 2026-12-27: Railway's 30-day trial, online since 2026-12-27. That address is the Phase 1 demo. The full launch is planned on Render, see checkpoint 7.
 
@@ -423,7 +424,44 @@ It is 1 until there are other opponents.
 - With two cases, a player who comes back knows the hidden part. More cases are only new JSON files.
 - In "Everyone is back" the untouched board still draws 15 of 60 matches, when the first bot finds nothing either.
 
-## 18. Phase 2 questions
+## 18. Checkpoint 6: Daily Bug
+
+One broken board a day, the same for everyone. A signed-in player watches it break, picks one of three fixes, and submits once. Then come the score of every fix, a short explanation with the source, the streak, and a Copy result button. It is meant to take about 60 seconds, with no clock.
+
+**The day** is the date in UTC on the server. The puzzles take turns by date, so December 27, 2026 has the first one, December 28 the second, and so on. The screen says when the next one comes in the player's own time.
+
+**The best fix** is the one with the highest score in the engine. It is not written in the file, and a puzzle with two equally good fixes is refused when the server starts.
+
+**Three puzzles so far,** each a file in `problems/daily/`. All three sources were read in full. Scores in brackets, the best fix in bold.
+
+| Puzzle | What is wrong | Fixes | Source |
+|---|---|---|---|
+| Two servers, then one | One of two servers stops, and the other cannot carry everything | cache (33), read replica (32), **third app server (99)** | [Google SRE book, Addressing Cascading Failures](https://sre.google/sre-book/addressing-cascading-failures/) |
+| The day the cache was gone | The only cache stops, and the database gets all the reads | **second cache (99)**, read replica (49), third app server (40) | [Amazon, Caching challenges and strategies](https://aws.amazon.com/builders-library/caching-challenges-and-strategies/) |
+| The line that only grows | More tasks come in than one worker can finish | event stream (48), **second worker (100)**, second app server (47) | [Amazon, Avoiding insurmountable queue backlogs](https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/) |
+
+What each puzzle leaves out of its source is in its file, under `simplified`. Companies and numbers are made up.
+
+**One try.** The table `daily_answer` has the account and the day as its key, so PostgreSQL refuses a second answer, also when two tabs send one at the same time. A wrong answer uses the try.
+
+**Streak:** days solved in a row. A wrong answer or a missed day ends it. It still shows until the end of the day after the last one solved.
+
+**Midnight:** the browser sends the day it was showing. If that day is over, nothing is saved and the player gets today's puzzle, with today's try still there.
+
+| Call | Does |
+|---|---|
+| `GET /api/daily` | Today's puzzle, how it breaks, the fixes and the streak. The scores, the best fix, the explanation and the source only after answering |
+| `POST /api/daily` | The one answer, with `day` and `option` |
+
+**Copied text** has the date, fixed or not, the streak and the address of the game. It names neither the puzzle nor the fix.
+
+**Verified on 2026-12-27,** together with the Casual fixes in section 17: 240 backend tests against PostgreSQL and the production build. For Daily Bug they cover the same puzzle for everyone on a date, a wrong answer, a repeat, eight answers at once, a missed day, midnight, and nothing given away before the answer. The 48 runs on the Solo levels and Simulation are the same as before. In a browser at 320, 390 and 1280 px, from signing in to the copied text, with a wrong answer, a second try, two tabs, a missed day, and a tab left open past midnight UTC. For the last two, the clock of a test server was moved. Also when the browser refuses to copy. Level 1, accounts, profile, Simulation and a whole Casual match still work. Phones were emulated. Not yet tried on a real phone, and not online.
+
+**Still open:**
+- With three puzzles, each comes back every third day, and a player who remembers it knows the answer. More puzzles are only new JSON files.
+- Nobody has timed the 60 seconds with real players yet.
+
+## 19. Phase 2 questions
 
 Each has a default that applies unless the owner says otherwise.
 
