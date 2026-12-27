@@ -387,8 +387,9 @@ i.failed { background: var(--failed); }
 /* A phone on its side: the panel goes next to the board. */
 @media (max-height: 500px) and (max-width: 959px) and (orientation: landscape) {
   .frame { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 312px; }
-  .hud { grid-column: 1 / -1; grid-template-columns: auto auto minmax(0, 1fr) auto; padding-block: 5px; }
-  .goal { grid-column: 3; grid-row: 1; justify-self: center; }
+  .hud { grid-column: 1 / -1; grid-template-columns: auto auto minmax(max-content, 1fr) auto; column-gap: 6px; padding: 5px 10px; }
+  .hud h1 { font-size: clamp(20px, 3.5vw, 28px); }
+  .goal { grid-column: 3; grid-row: 1; justify-self: center; padding-inline: 10px; font-size: clamp(13.5px, 2.2vw, 15px); }
   .frame > .panel { grid-column: 2; border-top: 0; border-left: 4px solid var(--ink); align-content: start; overflow-y: auto; }
   .frame.open > .side { grid-column: 1 / -1; grid-row: 2; }
 }
