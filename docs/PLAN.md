@@ -500,6 +500,8 @@ A session holds two plain texts, the guest id and the name. No password and no h
 
 ## 20. Checkpoint 7: launch
 
+**Put off by the owner on 2026-12-28.** Nothing is deployed, and the online checks at the end of this section wait for it. Phase 3 is built first, on this computer.
+
 Render Free runs the `Dockerfile`, and Neon Free has the database, both in Singapore. The steps, limits and settings are in `README.md`.
 
 **Verified here on 2026-12-28,** with the image from the `Dockerfile`, held to the 0.1 processor and 512 MB of Render Free:
@@ -509,7 +511,7 @@ Render Free runs the `Dockerfile`, and Neon Free has the database, both in Singa
 - **A new version:** behind HTTPS on this computer, a guest got 3 stars at Level 2, signed up and solved Daily Bug. In a new container, the same cookie opened the same account, stars and streak. Both cookies were `Secure`.
 - 246 backend tests against PostgreSQL.
 
-**Left to do online,** after the owner has pushed and deployed:
+**Put off with the launch,** to do online:
 - [ ] The first visit after 15 idle minutes, with the time it takes
 - [ ] `Secure` on both cookies
 - [ ] The same sign-in, stars and Daily Bug streak after a new deploy
