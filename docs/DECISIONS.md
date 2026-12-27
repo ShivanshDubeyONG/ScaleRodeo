@@ -144,6 +144,16 @@
 - **Fonts** are Bungee and Rubik, as in the samples, served by the app itself. Their licence is next to them.
 - **With reduced motion on**, nothing moves by itself. Colours, faces and load bars still show the state.
 
+## Ranked
+
+- **2026-12-28: Phase 3 starts before the launch.** The owner put off the launch and its online checks.
+- **Ranked is Casual with other rules,** in the same controller, screens and table. The table is still called `casual_match`, because renaming it would touch saved matches for no gain.
+- **The rating is a sum,** 800 plus the change saved with each match, and not a number of its own. The change is written by the statement that ends the match, so a repeated request cannot count twice.
+- **One match at a time over both modes,** so nobody can leave a losing Ranked match open and play on.
+- **A saved opponent is within 100 points, and never met twice,** because after one match the player has seen that design.
+- **A loss costs three quarters of what Elo says.** `MVP.md` only says that it costs less than a win gives. The other numbers are first values too, until the fairness check.
+- **Bots follow the Casual table.** At 800 points a bot is as strong as the first Casual bot.
+
 ## Release
 
 - **Host: Railway's trial**, from its own docs on 2026-12-27. It needs no card, does not sleep, keeps PostgreSQL on a volume, and gives 30 days or $5 of use, whichever ends first. App and database used about 230 MB here, which is about $2.30 a month. Once online they used about 370 MB, so expect $4 to $5 a month: the credit may only just last the 30 days.

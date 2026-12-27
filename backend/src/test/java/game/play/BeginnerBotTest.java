@@ -19,6 +19,7 @@ import game.engine.Result;
 import game.play.Verdict.Outcome;
 import game.problem.Cases;
 import game.problem.Level;
+import game.problem.Mode;
 import game.search.Bot;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -32,8 +33,11 @@ class BeginnerBotTest {
 				Stream.concat(start.links().stream(), links.stream()).toList());
 	}
 
-	/** One or two parts more than the starting board: a cache, and one more of what does the work. */
+	/** One or two parts more than the starting board: a CDN, or a cache and one more of what does the work. In Ranked, the first reference design. */
 	private static Design improved(Level level) {
+		if (level.id().startsWith("ranked-")) {
+			return level.referenceDesigns().getFirst().design();
+		}
 		Node cache = new Node("cache-1", "cache");
 		Link used = new Link("app-server-1", "cache-1");
 		return level.id().equals("casual-1")
@@ -52,7 +56,8 @@ class BeginnerBotTest {
 		Balance.Casual rules = balance.casual();
 		Engine engine = new Engine(components, balance);
 		Bot bot = new Bot(engine, components, balance);
-		for (Level level : new Cases(json, components).all()) {
+		Cases cases = new Cases(json, components);
+		for (Level level : Stream.of(Mode.values()).flatMap(mode -> cases.of(mode).stream()).toList()) {
 			List<Outcome[]> outcomes = LongStream.range(0, SEEDS).map(number -> number * 7919 + 13).mapToObj(seed -> {
 				Design theirs = bot.build(level.startingDesign(), level.known(), seed, rules.botFor(rules.startSkill()));
 				Result against = engine.run(theirs, level.complete(), seed);

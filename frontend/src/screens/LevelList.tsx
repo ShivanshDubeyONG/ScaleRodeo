@@ -52,6 +52,14 @@ export function LevelList() {
             <span>1v1</span>
           </a>
         </section>
+        <section>
+          <h2 className="on-sky">Ranked</h2>
+          <a className={guest ? 'card level locked' : 'card level'} href="#/ranked">
+            <i className="number"><Character type="cdn" size={48} /></i>
+            <strong>Win to raise your rating</strong>
+            <span>{guest ? <><Lock /> Locked</> : '1v1'}</span>
+          </a>
+        </section>
         <section className="daily">
           <h2 className="on-sky">Daily Bug</h2>
           <a className={guest ? 'card level locked' : 'card level'} href="#/daily">

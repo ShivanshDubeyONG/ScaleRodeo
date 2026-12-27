@@ -204,10 +204,21 @@ export interface FinalResult extends TestResult {
   source: { title: string; url: string }
 }
 
-/** What to know before a Casual match. */
+/** The two kinds of match, as they are in every address. */
+export type Mode = 'casual' | 'ranked'
+
+/** A match that is going on. */
+export interface OpenMatch {
+  match: string
+  mode: 'CASUAL' | 'RANKED'
+}
+
+export const addressOf = ({ match, mode }: OpenMatch) => `#/${mode.toLowerCase()}/${match}`
+
+/** What to know before a match. */
 export interface Lobby {
-  /** The match this player is in, if any. */
-  match: string | null
+  /** The match this player is in, in either mode, if any. */
+  open: OpenMatch | null
   /** The last one, if its time ran out. */
   missed: { id: string; opponent: string } | null
   readSeconds: number
@@ -215,6 +226,8 @@ export interface Lobby {
   tests: number
   /** Points between two scores up to which the cheaper design wins. */
   tieWithin: number
+  /** Only in Ranked. clearFirst is the Solo level that opens it, and missing once it has. */
+  standing: { rating: number; arena: number; clearFirst: { id: string; number: number } | null } | null
 }
 
 /** One of the two designs of a match, and how it did in the final test. */
@@ -234,6 +247,8 @@ export interface MatchResult {
   source: FinalResult['source']
   /** Earned with this match. */
   badge: string | null
+  /** Only in Ranked. */
+  rating: { before: number; after: number } | null
 }
 
 export interface Match {
@@ -242,7 +257,9 @@ export interface Match {
   /** Until this phase ends, by the clock of the server. */
   msLeft: number
   testsLeft: number
-  opponent: { name: string; status: 'READING' | 'BUILDING' | 'TESTING' | 'DONE' }
+  /** Both ratings are from when the match began, and only there in Ranked. */
+  rating: number | null
+  opponent: { name: string; status: 'READING' | 'BUILDING' | 'TESTING' | 'DONE'; rating: number | null }
   problem: Level
   /** Missing until the match is over. */
   result: MatchResult | null
@@ -328,11 +345,11 @@ export const getLevels = () => call<LevelSummary[]>('/levels')
 export const getLevel = (id: string) => call<Level>(`/levels/${encodeURIComponent(id)}`)
 export const testDesign = (id: string, design: Design) => call<TestResult>(`/levels/${encodeURIComponent(id)}/test`, design)
 export const submitDesign = (id: string, design: Design) => call<FinalResult>(`/levels/${encodeURIComponent(id)}/submit`, design)
-export const getLobby = () => call<Lobby>('/casual')
-export const startMatch = () => call<{ match: string }>('/casual', {})
-export const getMatch = (id: string) => call<Match>(`/casual/${encodeURIComponent(id)}`)
-export const testInMatch = (id: string, design: Design) => call<TestResult>(`/casual/${encodeURIComponent(id)}/test`, design)
-export const submitInMatch = (id: string, design: Design) => call<Match>(`/casual/${encodeURIComponent(id)}/submit`, design)
+export const getLobby = (mode: Mode) => call<Lobby>(`/${mode}`)
+export const startMatch = (mode: Mode) => call<OpenMatch>(`/${mode}`, {})
+export const getMatch = (mode: Mode, id: string) => call<Match>(`/${mode}/${encodeURIComponent(id)}`)
+export const testInMatch = (mode: Mode, id: string, design: Design) => call<TestResult>(`/${mode}/${encodeURIComponent(id)}/test`, design)
+export const submitInMatch = (mode: Mode, id: string, design: Design) => call<Match>(`/${mode}/${encodeURIComponent(id)}/submit`, design)
 export const getDaily = () => call<Daily>('/daily')
 export const answerDaily = (day: string, puzzle: string, option: number) => call<Daily>('/daily', { day, puzzle, option })
 export const getSandbox = () => call<Sandbox>('/simulate')

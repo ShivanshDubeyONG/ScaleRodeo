@@ -394,7 +394,7 @@ The small improvement is a cache and one more server in the first case, and one 
 
 **Hidden skill** starts at 300 and moves by 50 with a win or a loss, between 0 and 1000. It decides how many tries the next bot gets, and never leaves the server. All these numbers are in `balance.json`.
 
-**The server keeps the match,** in one table, `casual_match`: case, seed, both designs and scores, when building starts and ends, tests left, outcome, and what it did to the skill. Each change is one statement that checks and writes together, so two tabs cannot get a third test or end a match twice. A guest has one match at a time, and starting again goes back to it. A match belongs to the guest id, so signing up keeps it.
+**The server keeps the match,** in one table, `casual_match`: case, seed, both designs and scores, when building starts and ends, tests left, outcome, and what it did to the skill. Each change is one statement that checks and writes together, so two tabs cannot get a third test or end a match twice. A player has one match at a time, Casual or Ranked, and starting again goes back to it. A match belongs to the guest id, so signing up keeps it.
 
 **Coming back.** The browser keeps the board being built, for that match only, so closing the tab does not lose it. The clock runs on. If the time ran out while the player was away, Casual says so, with a link to the result, until the next match.
 
@@ -413,10 +413,10 @@ A match of someone else is "not found". Out of time is a loss, see `DECISIONS.md
 **Share of matches against bots,** for the operator:
 
 ```sql
-select count(bot_tries)::float / nullif(count(*), 0) from casual_match;
+select mode, count(bot_tries)::float / count(*) from casual_match group by mode;
 ```
 
-It is 1 until there are other opponents.
+In Casual it is 1 until there are other opponents.
 
 **Verified on 2026-12-27,** before the changes above: 219 backend tests against PostgreSQL and the production build. They cover a win, a loss and a draw, gaps of exactly 2 and 3 points, a deadline that passes, a third test, eight tests and eight submits at once, someone else's match, and the skill and badge counted once. Every second and every review of 48 runs on the Solo levels and Simulation, the same as before. In a browser, whole matches as a new guest at 320, 390 and 1280 px, with a reload while building, both cases, all three endings, the time running out, the opponent's design, and the badge in the profile after signing up. The guest homepage, Levels 1 and 14, accounts, profile and Simulation still work. Phones were emulated. Not yet tried on a real phone, and not online.
 
@@ -526,3 +526,66 @@ Each has a default that applies unless the owner says otherwise.
 2. **Signing in to an existing account with guest progress in the browser.** *Default: the two stay apart, because on a shared computer the guest may be someone else. The guest progress is there again after signing out.*
 3. **Casual gives chests** in `MVP.md`, but chests are Phase 3. *Default: Casual gives nothing but badges until then.*
 4. **Which badges, and how much XP.** *Resolved on 2026-12-27: the rules in section 14.* Badges from other modes come with those modes.
+
+# Phase 3
+
+Started on 2026-12-28, before the Phase 2 launch and the Phase 1 playtest, which the owner put off.
+
+## 22. Scope and build order
+
+Everything `MVP.md` lists for Phase 3, one checkpoint at a time. Each runs and passes its tests before the next.
+
+1. [x] **One Ranked match in Arena 1,** from start to end, with a rating. Section 23.
+2. [ ] More Ranked cases for Arena 1.
+3. [ ] Arenas 2 and 3, with their own cases, component picking from Arena 3, and leaving an arena only 50 points below its line.
+4. [ ] Chests, variants and boosters.
+5. [ ] Friends, challenge links and leaderboards, and the rating in the profile.
+6. [ ] The 55% fairness check and the phase check.
+
+*Done when:* ranked works with few players online, and the 55% fairness check passes.
+
+## 23. Checkpoint 1: one Ranked match in Arena 1
+
+It is the Casual match, with the same screens, clock, table and final test. Only this is different:
+
+- **Who can play:** an account with a star at Solo Level 5.
+- **Time:** 30 seconds to read, 3 minutes to build, 2 test runs.
+- **Opponent:** a design another player submitted in Ranked for the same case, from someone within 100 points, closest first, and never the same one twice. If there is none, a bot within 25 points of the player. Live opponents come in Phase 4.
+- **Rating:** starts at 800. The result shows it before and after.
+
+**The rating change** is Elo. Against an equal opponent:
+
+| | First 5 matches | After that |
+|---|---|---|
+| Win | +32 | +16 |
+| Loss | −24 | −12 |
+
+A loss costs three quarters of what Elo says, because `MVP.md` makes it cost less than a win in Arenas 1 to 3. Beating a stronger opponent gives more. The rating never goes below 0. Against a saved design, only the player's own rating moves. The numbers are in `balance.json`, under `ranked`.
+
+**Counted once.** The rating is 800 plus the changes saved with the player's matches. The change is written in the same statement that ends the match, and that statement only works while the match is open. A second submit is refused and the page then loads the result that is there.
+
+**The case.** It asks for 95% within 250 ms, for $420.
+
+| Case | Source, read in full | Start | References |
+|---|---|---|---|
+| Everyone looks it up | [Wikimedia's CDN up to 2018](https://diff.wikimedia.org/2020/10/14/wikimedias-cdn/) | 3 ($200) | 99 ($260) with a CDN, 97 ($260) with object storage and a third server |
+
+The first bot scores 72.5 on average over 60 fixed seeds. The untouched board wins none of the 60 matches, and adding a CDN wins 47.
+
+**Calls** are the ones in section 17, with `/api/ranked` for `/api/casual`. Without an account the answer is 401, and without the star at Level 5 starting a match is 409.
+
+**Verified on 2026-12-28:** 269 backend tests against PostgreSQL and the production build. In a browser at 390x844, 480x320 and 1280x800:
+- Phase 2: a guest got 3 stars at Level 2, signed up, still had them after a reload, and finished a Casual match against the first bot.
+- Ranked is closed to a guest, and to an account without the star at Level 5.
+- A match against a bot, left and resumed, with a test run and the rating change on the result.
+- The answer to the submit was cut off, the design was sent three more times and the page was reloaded. The rating changed once.
+- A second account met the first one's saved design and lost points. The first one's rating stayed the same.
+- At 390x844 and 1280x800, a match whose time ran out counted as one loss.
+
+Phones were emulated. A copy of the saved local data kept every attempt, guest and match after the new columns were added.
+
+**Still open:**
+- From 900 points a player still plays Arena 1, until Arena 2 exists.
+- There is one Ranked case, so whoever plays again knows its hidden part, and the rating says little yet.
+- Stronger bots are barely better on this case: 72.5 on average for the first one, 76.2 for the strongest.
+- The 55% fairness check has not been done.

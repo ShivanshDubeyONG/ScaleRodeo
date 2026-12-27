@@ -1,0 +1,106 @@
+{
+  "id": "ranked-1",
+  "number": 1,
+  "chapter": 1,
+  "needsAccount": true,
+  "title": "Everyone looks it up",
+  "story": "Quillpedia is a free encyclopedia. Its articles are short, but every one is full of pictures and maps, and the app servers hand out each of them. Nine in ten times people want the same few hundred. From second 20 something is all over the news, half the country looks it up, and the site crawls. Something here does work it should not have to.",
+  "goal": "Answer at least 95% of requests within 250 ms, pictures included.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 4101,
+  "flows": [
+    { "kind": "READ", "perSecond": 350, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 20, "from": 0, "to": 90 },
+    { "kind": "STATIC", "perSecond": 500, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 150, "from": 20, "to": 90 },
+    { "kind": "STATIC", "perSecond": 500, "from": 20, "to": 90 }
+  ],
+  "hiddenFlows": [
+    { "kind": "STATIC", "perSecond": 300, "from": 40, "to": 48 }
+  ],
+  "popular": { "STATIC": { "share": 0.9, "items": 400 } },
+  "queriesPerRead": 2,
+  "queriesPerWrite": 2,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "app-server", "from": 62, "to": 76, "slowBy": 1 }
+  ],
+  "delayLimitMs": 250,
+  "target": 0.95,
+  "budget": 420,
+  "goodCost": 260,
+  "offered": ["cdn", "load-balancer", "app-server", "cache", "database", "object-storage"],
+  "limits": { "database": 1 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-2", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Wikimedia's CDN up to 2018: Varnish and IPSec, by Emanuele Rocca, The Wikimedia Foundation",
+    "url": "https://diff.wikimedia.org/2020/10/14/wikimedias-cdn/"
+  },
+  "lesson": "When everyone wants the same files, the servers should not hand them out again every time. A CDN keeps copies and answers most of those requests itself, so the servers keep their strength for the pages. Moving the files to object storage takes the heavy part off the servers too. Then every picture still passes through them, so you need one more server to carry a rush or the loss of one.",
+  "simplified": "Wikimedia runs a CDN of its own in several data centres around the world. It keeps whole pages, in memory and on disk, and on a normal day it answers over 90% of the read requests, so they never reach the main servers. The article is about replacing the software inside that CDN, not about adding one. Here the CDN is one component that keeps only files, everyone is equally close to it, and every page is still made by a server. The object storage, the news rush and the lost server are our additions. The company, traffic, limits, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "A CDN in front",
+      "design": {
+        "nodes": [
+          { "id": "cdn-1", "type": "cdn" },
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "cdn-1" },
+          { "from": "cdn-1", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "database-1" }
+        ]
+      }
+    },
+    {
+      "name": "Files in object storage and a third server",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "database-1", "type": "database" },
+          { "id": "object-storage-1", "type": "object-storage" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "object-storage-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-2", "to": "object-storage-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "app-server-3", "to": "object-storage-1" }
+        ]
+      }
+    }
+  ]
+}

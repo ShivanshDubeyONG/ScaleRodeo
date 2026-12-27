@@ -1,12 +1,13 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
-import { type Design, getMatch, type Match, type MatchResult, startMatch, submitInMatch, testInMatch, type TestResult } from '../api.ts'
+import { addressOf, type Design, getMatch, type Match, type MatchResult, type Mode, SignInNeeded, startMatch, submitInMatch, testInMatch, type TestResult } from '../api.ts'
 import { Board } from '../board/Board.tsx'
 import { cost } from '../board/edit.ts'
 import { Editor, Parts } from '../board/Editor.tsx'
-import { inPlainNames } from '../names.ts'
+import { inPlainNames, MODES } from '../names.ts'
 import { Replay } from '../replay/Replay.tsx'
 import { Hud, Side } from './Frame.tsx'
 import { Brief, goal, Waiting } from './LevelScreen.tsx'
+import { Locked } from './Locked.tsx'
 import { percent, Results } from './Results.tsx'
 import { headlineOf, Versus } from './Versus.tsx'
 
@@ -21,11 +22,12 @@ const saveDraft = (id: string, design: Design) => localStorage.setItem(draftOf(i
 const savedDraft = (id: string): Design | undefined => JSON.parse(localStorage.getItem(draftOf(id)) ?? 'null') ?? undefined
 
 /** One match, from reading the case to who won. The server decides which phase it is in and what is left. */
-export function MatchScreen({ id }: { id: string }) {
+export function MatchScreen({ mode, id }: { mode: Mode; id: string }) {
   const [match, setMatch] = useState<Match>()
   const [endsAt, setEndsAt] = useState(0)
   const [now, setNow] = useState(Date.now())
   const [error, setError] = useState('')
+  const [locked, setLocked] = useState(false)
 
   const update = useCallback((latest: Match) => {
     // Over is over: an answer that was still on its way must not bring the board back.
@@ -33,10 +35,10 @@ export function MatchScreen({ id }: { id: string }) {
     setEndsAt(Date.now() + latest.msLeft)
     setNow(Date.now())
   }, [])
-  const refresh = useCallback(() => getMatch(id).then(update), [id, update])
+  const refresh = useCallback(() => getMatch(mode, id).then(update), [mode, id, update])
 
   useEffect(() => {
-    refresh().catch((e: Error) => setError(e.message))
+    refresh().catch((e: Error) => (e instanceof SignInNeeded ? setLocked(true) : setError(e.message)))
   }, [refresh])
 
   const over = match?.phase === 'OVER'
@@ -59,13 +61,14 @@ export function MatchScreen({ id }: { id: string }) {
     }
   }, [!match, over, timeIsUp, refresh])
 
+  if (locked) return <Locked to={mode} />
   if (!match) return <Waiting error={error} />
-  if (match.result) return <Over match={match} result={match.result} />
+  if (match.result) return <Over mode={mode} match={match} result={match.result} />
   const left = Math.max(0, Math.ceil((endsAt - now) / 1000))
   const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
   return match.phase === 'READ'
     ? <Reading match={match} clock={clock} />
-    : <Building match={match} clock={clock} onMatch={update} refresh={refresh} />
+    : <Building mode={mode} match={match} clock={clock} onMatch={update} refresh={refresh} />
 }
 
 interface TopProps {
@@ -96,7 +99,7 @@ function Top({ match, title, label, design, open, onToggle }: TopProps) {
 
 function Reading({ match, clock }: { match: Match; clock: string }) {
   const [open, setOpen] = useState(true)
-  const { problem } = match
+  const { problem, rating, opponent } = match
   return (
     <main className={open ? 'frame open' : 'frame'}>
       <Top match={match} title={clock} label={`${clock} left to read`} design={problem.startingDesign} open={open} onToggle={() => setOpen(!open)} />
@@ -105,19 +108,20 @@ function Reading({ match, clock }: { match: Match; clock: string }) {
         <Brief level={problem} />
         <Parts rules={problem} />
       </Side>
-      <div className="panel"><p className="note">Read the case first. This is the board you both start with. Building starts in {clock}.</p></div>
+      <div className="panel"><p className="note">{rating !== null && `You (${rating}) against ${opponent.name} (${opponent.rating}). `}Read the case first. This is the board you both start with. Building starts in {clock}.</p></div>
     </main>
   )
 }
 
 interface BuildingProps {
+  mode: Mode
   match: Match
   clock: string
   onMatch: (match: Match) => void
   refresh: () => Promise<void>
 }
 
-function Building({ match, clock, onMatch, refresh }: BuildingProps) {
+function Building({ mode, match, clock, onMatch, refresh }: BuildingProps) {
   const { id, problem, testsLeft } = match
   const [design, setDesign] = useState<Design>(() => savedDraft(id) ?? problem.startingDesign)
   const [run, setRun] = useState<{ number: number; design: Design; result: TestResult }>()
@@ -145,12 +149,12 @@ function Building({ match, clock, onMatch, refresh }: BuildingProps) {
     }
   }
   const test = () => send(async () => {
-    const result = await testInMatch(id, design)
+    const result = await testInMatch(mode, id, design)
     await refresh().catch(() => undefined) // for the number of tests left
     setRun({ number: (run?.number ?? 0) + 1, design, result })
     show(true)
   })
-  const submit = () => send(async () => onMatch(await submitInMatch(id, design)))
+  const submit = () => send(async () => onMatch(await submitInMatch(mode, id, design)))
 
   function show(replay: boolean) {
     setWatching(replay)
@@ -211,7 +215,7 @@ function Building({ match, clock, onMatch, refresh }: BuildingProps) {
   )
 }
 
-function Over({ match, result }: { match: Match; result: MatchResult }) {
+function Over({ mode, match, result }: { mode: Mode; match: Match; result: MatchResult }) {
   const { problem, opponent } = match
   const { you } = result
   const [theirs, setTheirs] = useState(!you)
@@ -225,7 +229,7 @@ function Over({ match, result }: { match: Match; result: MatchResult }) {
 
   function again() {
     setBusy(true)
-    startMatch().then((next) => (location.hash = `#/casual/${next.match}`), (e: Error) => {
+    startMatch(mode).then((next) => (location.hash = addressOf(next)), (e: Error) => {
       setError(e.message)
       setBusy(false)
     })
@@ -247,8 +251,8 @@ function Over({ match, result }: { match: Match; result: MatchResult }) {
   )
   const top = (title: ReactNode, label?: string): ReactNode => (
     <Hud
-      place="Casual"
-      to="#/casual"
+      place={MODES[mode]}
+      to={`#/${mode}`}
       title={title}
       label={label}
       right={<b>{theirs ? `${opponent.name}'s design` : 'Your design'}</b>}

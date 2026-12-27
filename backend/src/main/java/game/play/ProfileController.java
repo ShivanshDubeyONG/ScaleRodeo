@@ -44,7 +44,7 @@ class ProfileController {
 				.body(new Rejection(List.of(new Issue("signed_out", "Sign in to see your profile."))));
 		}
 		Progress progress = Progress.of(balance.progress(), levels.all(), attempts.best(player.get().guestId()),
-				matches.wins(player.get().guestId()));
+				matches.casualWins(player.get().guestId()));
 		return ResponseEntity.ok(new ProfileView(player.get().name(), progress));
 	}
 }

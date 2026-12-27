@@ -1,4 +1,4 @@
-import type { ComponentSecond, Design, Ids, Kind, Part, Rules, Shard, State } from './api.ts'
+import type { ComponentSecond, Design, Ids, Kind, Mode, Part, Rules, Shard, State } from './api.ts'
 
 export const APP_NAME = 'Scale Rodeo'
 
@@ -48,6 +48,8 @@ const ROLES: Record<string, string> = {
   'checked-switch': 'Sharding that moves to new databases once they have every record',
   'id-generator': 'Gives every record a number nobody else has',
 }
+
+export const MODES: Record<Mode, string> = { casual: 'Casual', ranked: 'Ranked' }
 
 /** Solo chapters, by number. */
 export const CHAPTERS: Record<number, string> = { 1: 'First users', 2: 'Traffic spikes', 3: 'Growing data' }

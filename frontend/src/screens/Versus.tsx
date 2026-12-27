@@ -60,12 +60,13 @@ interface Props {
 
 /** Who won, why, and both designs next to each other. */
 export function Versus({ result, name, error, other }: Props) {
-  const { you, opponent, badge } = result
+  const { you, opponent, badge, rating } = result
   return (
     <div className="versus">
       <h2>{headlineOf(result, name)}</h2>
       {error && <p className="bad" role="alert">{error}</p>}
       <p>{why(result, name)}</p>
+      {rating && <RatingChange {...rating} />}
       {badge && <Earned badge={badge} />}
       <table>
         <thead>
@@ -84,6 +85,16 @@ export function Versus({ result, name, error, other }: Props) {
       </table>
       {other}
     </div>
+  )
+}
+
+function RatingChange({ before, after }: { before: number; after: number }) {
+  const change = after - before
+  return (
+    <p className="rating">
+      Rating <strong>{before} → {after}</strong>
+      <b className={change < 0 ? 'bad' : change > 0 ? 'ok' : ''}>{change < 0 ? `−${-change}` : `+${change}`}</b>
+    </p>
   )
 }
 

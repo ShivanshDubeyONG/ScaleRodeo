@@ -18,10 +18,11 @@ import game.engine.Result.State;
  * @param review limits for match review
  * @param progress what Solo stars are worth. The engine does not use it
  * @param casual rules of a Casual match. The engine does not use them
+ * @param ranked what is different in a Ranked match. The engine does not use it
  */
 public record Balance(int goalPoints, int costPoints, int failurePoints, double goalFloor, List<Integer> stars,
 		double busyAt, double strugglingAt, double slowestAt, double timeoutMs, double retryShare, double upShare,
-		Review review, Progress progress, Casual casual) {
+		Review review, Progress progress, Casual casual, Ranked ranked) {
 
 	/**
 	 * @param bigChange score change that makes a component great or a blunder, instead of good or a mistake
@@ -65,6 +66,26 @@ public record Balance(int goalPoints, int costPoints, int failurePoints, double 
 		public BotLevel botFor(int skill) {
 			return bots.stream().filter(bot -> skill >= bot.fromSkill()).reduce((weaker, stronger) -> stronger).orElseThrow();
 		}
+	}
+
+	/**
+	 * @param afterLevel number of the Solo level that opens Ranked with its first star
+	 * @param most what a win against someone far stronger adds to the rating
+	 * @param fastMost the same in the first {@code fastMatches} matches, so a rating finds its place sooner
+	 * @param savedWithin furthest a saved opponent's rating may be from the player's
+	 * @param botWithin furthest a bot's rating may be from the player's
+	 * @param arenas lowest first
+	 */
+	public record Ranked(int afterLevel, int startRating, int most, int fastMost, int fastMatches, int savedWithin, int botWithin,
+			List<Arena> arenas) {
+
+		public Arena arenaOf(int rating) {
+			return arenas.stream().filter(arena -> rating >= arena.fromRating()).reduce((lower, higher) -> higher).orElseThrow();
+		}
+	}
+
+	/** @param lossShare how much of what a loss would cost it does cost, so active players climb */
+	public record Arena(int number, int fromRating, int buildSeconds, double lossShare) {
 	}
 
 	/**

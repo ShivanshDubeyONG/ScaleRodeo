@@ -25,7 +25,7 @@ create table if not exists account (
 
 create unique index if not exists account_name on account (lower(name));
 
--- One Casual match. The server keeps the time and the tests. A player's hidden skill is where everyone starts plus all
+-- One match. The server keeps the time and the tests. A player's hidden skill is where everyone starts plus all
 -- of their skill changes, so it cannot count a match twice. bot_tries is null when the opponent is not a bot.
 create table if not exists casual_match (
     id uuid primary key,
@@ -52,6 +52,15 @@ create index if not exists casual_match_guest on casual_match (guest_id);
 
 -- One match at a time, also from two tabs at once.
 create unique index if not exists casual_match_open on casual_match (guest_id) where outcome is null;
+
+-- Ranked matches live in the same table, whose name is older than they are. A rating is where everyone starts plus all of
+-- the player's rating changes. rating and opponent_rating are from when the match began, and empty for Casual.
+-- saved_from is the match a saved opponent's design was played in.
+alter table casual_match add column if not exists mode text not null default 'CASUAL';
+alter table casual_match add column if not exists rating int;
+alter table casual_match add column if not exists opponent_rating int;
+alter table casual_match add column if not exists rating_change int not null default 0;
+alter table casual_match add column if not exists saved_from uuid references casual_match (id);
 
 -- The Daily Bug of each day. The first request of the day writes it, so a new version with more puzzles does not change it.
 create table if not exists daily_puzzle (

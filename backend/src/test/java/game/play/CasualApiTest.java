@@ -32,6 +32,7 @@ import game.engine.Engine;
 import game.engine.Result;
 import game.problem.Cases;
 import game.problem.Level;
+import game.problem.Mode;
 import jakarta.servlet.http.Cookie;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -102,7 +103,7 @@ class CasualApiTest {
 	}
 
 	private Level caseOf(String id) {
-		return cases.find(db.sql("select case_id from casual_match where id = ?::uuid").param(id).query(String.class).single()).orElseThrow();
+		return cases.find(Mode.CASUAL, db.sql("select case_id from casual_match where id = ?::uuid").param(id).query(String.class).single()).orElseThrow();
 	}
 
 	private String reference(String id) {
@@ -151,7 +152,7 @@ class CasualApiTest {
 
 	@Test
 	void aGuestWhoNeverPlayedCanStart() throws Exception {
-		web.perform(get("/api/casual")).andExpect(status().isOk()).andExpect(jsonPath("$.match").isEmpty());
+		web.perform(get("/api/casual")).andExpect(status().isOk()).andExpect(jsonPath("$.open").isEmpty());
 		assertThat(db.sql("select count(*) from guest").query(Integer.class).single()).isZero();
 		JsonNode match = show(start());
 		assertThat(match.get("phase").asString()).isEqualTo("READ");
@@ -159,7 +160,7 @@ class CasualApiTest {
 		assertThat(match.get("testsLeft").asInt()).isEqualTo(2);
 		assertThat(match.get("opponent").get("name").asString()).isIn(balance.casual().names());
 		assertThat(match.get("opponent").get("status").asString()).isEqualTo("READING");
-		assertThat(match.get("problem").get("title").asString()).isEqualTo(cases.all().getFirst().title());
+		assertThat(match.get("problem").get("title").asString()).isEqualTo(cases.of(Mode.CASUAL).getFirst().title());
 	}
 
 	@Test
@@ -199,7 +200,7 @@ class CasualApiTest {
 		db.sql("update casual_match set ends_at = now() + interval '100 seconds'").update();
 		read(send("/" + id + "/test", reference(id), player));
 		assertThat(start()).isEqualTo(id);
-		web.perform(get("/api/casual").cookie(player)).andExpect(jsonPath("$.match").value(id));
+		web.perform(get("/api/casual").cookie(player)).andExpect(jsonPath("$.open.match").value(id));
 		JsonNode match = show(id);
 		assertThat(match.get("phase").asString()).isEqualTo("BUILD");
 		assertThat(match.get("msLeft").asLong()).isBetween(90_000L, 100_000L);
@@ -239,7 +240,7 @@ class CasualApiTest {
 		db.sql("update casual_match set opponent_score = 0").update();
 		assertThat(atOnce("/" + id + "/submit", reference(id))).isEqualTo(Map.of(200, 1L, 409, 7L));
 		assertThat(matches.skill(guest())).isEqualTo(balance.casual().startSkill() + balance.casual().skillStep());
-		assertThat(matches.wins(guest())).isEqualTo(1);
+		assertThat(matches.casualWins(guest())).isEqualTo(1);
 		send("/" + id + "/submit", reference(id), player).andExpect(status().isConflict()).andExpect(jsonPath("$.issues[0].code").value("over"));
 		send("/" + id + "/test", reference(id), player).andExpect(status().isConflict());
 		show(id);
@@ -277,7 +278,7 @@ class CasualApiTest {
 			assertThat(match.get("result").get("opponent").get("design").get("nodes").size()).isPositive();
 		}
 		assertThat(matches.skill(guest())).isEqualTo(balance.casual().startSkill() - balance.casual().skillStep());
-		web.perform(get("/api/casual").cookie(player)).andExpect(jsonPath("$.match").isEmpty());
+		web.perform(get("/api/casual").cookie(player)).andExpect(jsonPath("$.open").isEmpty());
 		assertThat(start()).isNotEqualTo(id);
 	}
 
@@ -288,7 +289,7 @@ class CasualApiTest {
 		runOutOfTime();
 		for (int visit = 0; visit < 2; visit++) {
 			JsonNode lobby = lobby();
-			assertThat(lobby.get("match").isNull()).isTrue();
+			assertThat(lobby.get("open").isNull()).isTrue();
 			assertThat(lobby.get("missed").get("id").asString()).isEqualTo(id);
 		}
 		assertThat(matches.skill(guest())).isEqualTo(balance.casual().startSkill() - balance.casual().skillStep());
@@ -328,7 +329,7 @@ class CasualApiTest {
 		for (String side : List.of("you", "opponent")) {
 			Design design = json.treeToValue(result.get(side).get("design"), Design.class);
 			Result again = engine.run(design, level.complete(), seed(id));
-			assertThat(result.get(side)).isEqualTo(json.valueToTree(CasualController.Side.of(design, again)));
+			assertThat(result.get(side)).isEqualTo(json.valueToTree(MatchController.Side.of(design, again)));
 		}
 		assertThat(result.get("opponent").get("score").get("total").asInt())
 			.isEqualTo(db.sql("select opponent_score from casual_match").query(Integer.class).single());
@@ -357,7 +358,7 @@ class CasualApiTest {
 			titles.add(show(start()).get("problem").get("title").asString());
 			runOutOfTime();
 		}
-		assertThat(titles).containsExactly(cases.all().get(0).title(), cases.all().get(1).title(), cases.all().get(0).title());
+		assertThat(titles).containsExactly(cases.of(Mode.CASUAL).get(0).title(), cases.of(Mode.CASUAL).get(1).title(), cases.of(Mode.CASUAL).get(0).title());
 	}
 
 	@Test
@@ -374,6 +375,6 @@ class CasualApiTest {
 	void aCaseCannotBeTriedAsASoloLevel() throws Exception {
 		web.perform(get("/api/levels/casual-1")).andExpect(status().isNotFound());
 		web.perform(post("/api/levels/casual-1/submit").contentType(MediaType.APPLICATION_JSON)
-			.content(json.writeValueAsString(cases.all().getFirst().startingDesign()))).andExpect(status().isNotFound());
+			.content(json.writeValueAsString(cases.of(Mode.CASUAL).getFirst().startingDesign()))).andExpect(status().isNotFound());
 	}
 }

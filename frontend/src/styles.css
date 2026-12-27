@@ -149,6 +149,10 @@ i.number { background: #ffe1d8; }
 .lobby { display: grid; gap: 12px; }
 .lobby .cast { margin: 0; }
 .lobby ol { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; }
+.standing { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+.standing strong { grid-area: 1 / 2 / 3; font: 400 44px/1 Bungee, sans-serif; }
+.versus .rating { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 10px; }
+.versus .rating strong { font: 400 24px/1.1 Bungee, sans-serif; }
 .versus h2 { font: 400 26px/1.1 Bungee, sans-serif; }
 .versus .earned .tag { background: var(--yellow); }
 .versus .earned a { display: inline-block; padding: 6px 0; font-weight: 700; }
@@ -454,8 +458,8 @@ i.failed { background: var(--failed); }
   .player { grid-template-columns: 56px 1fr; }
   .legend { font-size: 14px; gap: 14px; }
   .scrub { height: 62px; }
-  .lists { grid-template: auto auto 1fr / 1.3fr 1fr; padding-top: 32px; }
-  .solo { grid-column: 1; grid-row: 1 / 4; }
+  .lists { grid-template: auto auto auto 1fr / 1.3fr 1fr; padding-top: 32px; }
+  .solo { grid-column: 1; grid-row: 1 / 5; }
   .scene { padding-top: 40px; }
   .cast svg { flex-basis: 150px; }
 }

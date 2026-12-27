@@ -41,5 +41,17 @@
     "doneTo": 0.9,
     "testingSeconds": 12,
     "names": ["Mira", "Theo", "Anouk", "Ravi", "Lena", "Kofi", "Sana", "Jonas", "Ines", "Tariq", "Yuki", "Bram"]
+  },
+  "ranked": {
+    "afterLevel": 5,
+    "startRating": 800,
+    "most": 32,
+    "fastMost": 64,
+    "fastMatches": 5,
+    "savedWithin": 100,
+    "botWithin": 25,
+    "arenas": [
+      { "number": 1, "fromRating": 0, "buildSeconds": 180, "lossShare": 0.75 }
+    ]
   }
 }

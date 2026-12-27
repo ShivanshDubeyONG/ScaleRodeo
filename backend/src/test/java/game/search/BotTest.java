@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.LongStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -18,9 +19,10 @@ import game.engine.DesignCheck;
 import game.engine.Engine;
 import game.problem.Cases;
 import game.problem.Level;
+import game.problem.Mode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** The bots of a Casual match, on the real cases with the real balance numbers. */
+/** The bots of Casual and Ranked matches, on the real cases with the real balance numbers. */
 class BotTest {
 
 	private static final int SEEDS = 60;
@@ -42,7 +44,8 @@ class BotTest {
 		balance = json.readValue(new ClassPathResource("balance.json").getContentAsByteArray(), Balance.class);
 		engine = new Engine(components, balance);
 		bot = new Bot(engine, components, balance);
-		cases = new Cases(json, components).all();
+		Cases both = new Cases(json, components);
+		cases = Stream.of(Mode.values()).flatMap(mode -> both.of(mode).stream()).toList();
 	}
 
 	private static Design build(Level level, long seed, BotLevel strength) {

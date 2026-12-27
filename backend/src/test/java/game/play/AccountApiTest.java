@@ -214,7 +214,7 @@ class AccountApiTest {
 		Browser browser = new Browser();
 		String id = browser.ok("/api/casual", Map.of()).get("match").asString();
 		browser.signUp("asha");
-		assertThat(browser.ok("/api/casual", null).get("match").asString()).isEqualTo(id);
+		assertThat(browser.ok("/api/casual", null).get("open").get("match").asString()).isEqualTo(id);
 		assertThat(browser.ok("/api/casual/" + id, null).get("phase").asString()).isEqualTo("READ");
 		db.sql("update casual_match set outcome = 'WIN', finished_at = now()").update();
 		assertThat(browser.profile()).isEqualTo("0 XP, level 1, 0 cleared, 0 stars, [first-casual-win]");
