@@ -18,7 +18,7 @@ interface Props {
   design: Design
   rules: Rules
   result: { timeline: Second[]; overall: Overall }
-  /** Start here and wait, instead of playing from the beginning. */
+  /** Start here and wait, instead of playing from the beginning. A device that asks for less motion always waits. */
   from?: number
   /** Shown until the player plays on or picks something. */
   news?: { text: string; failed: boolean }
@@ -36,7 +36,7 @@ interface Props {
 export function Replay({ design, rules, result, from, news, onPick, hud, results, sideButtons, buttons }: Props) {
   const { timeline } = result
   const [at, setAt] = useState(from ?? 0)
-  const [playing, setPlaying] = useState(from === undefined)
+  const [playing, setPlaying] = useState(() => from === undefined && !matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [picked, setPicked] = useState<string>()
   const last = timeline.length - 1
 
