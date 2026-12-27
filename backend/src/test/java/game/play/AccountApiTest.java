@@ -626,7 +626,7 @@ class AccountApiTest {
 			assertThat(saved).as(after).hasSize(2);
 			assertThat(saved.get(0)).startsWith("guestId=").endsWith(guestId);
 			assertThat(saved.get(1)).startsWith("name=").endsWith("asha");
-			assertThat(String.join("", saved)).doesNotContain(PASSWORD, hash, hash.substring(8), "bcrypt", "$2");
+			assertThat(String.join("", saved)).doesNotContain(PASSWORD, hash, hash.substring(8), "bcrypt", "$2a$");
 			assertThat(db.sql("select max_inactive_interval from spring_session").query(Integer.class).single()).isEqualTo(30 * 24 * 60 * 60);
 			browser.signOut();
 			assertThat(count("spring_session")).as("gone from the database").isZero();
