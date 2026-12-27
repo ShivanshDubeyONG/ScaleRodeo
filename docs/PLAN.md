@@ -428,7 +428,7 @@ It is 1 until there are other opponents.
 
 One broken board a day, the same for everyone. A signed-in player watches it break, picks one of three fixes, and submits once. Then come the score of every fix, a short explanation with the source, the streak, and a Copy result button. It is meant to take about 60 seconds, with no clock.
 
-**The day** is the date in UTC on the server. The puzzles take turns by date, so December 27, 2026 has the first one, December 28 the second, and so on. The screen says when the next one comes in the player's own time.
+**The day** is the date in UTC on the server. The puzzles take turns by date, so December 27, 2026 has the first one, December 28 the second, and so on. The first request of a day writes its puzzle in the table `daily_puzzle`, so a new version with more puzzles does not change it. The screen says when the next one comes in the player's own time.
 
 **The best fix** is the one with the highest score in the engine. It is not written in the file, and a puzzle with two equally good fixes is refused when the server starts.
 
@@ -446,12 +446,12 @@ What each puzzle leaves out of its source is in its file, under `simplified`. Co
 
 **Streak:** days solved in a row. A wrong answer or a missed day ends it. It still shows until the end of the day after the last one solved.
 
-**Midnight:** the browser sends the day it was showing. If that day is over, nothing is saved and the player gets today's puzzle, with today's try still there.
+**Midnight:** the browser sends the day it was showing. If that day is over, nothing is saved and the player gets today's puzzle, with today's try still there. It sends the puzzle too, and one that is not today's is refused the same way.
 
 | Call | Does |
 |---|---|
 | `GET /api/daily` | Today's puzzle, how it breaks, the fixes and the streak. The scores, the best fix, the explanation and the source only after answering |
-| `POST /api/daily` | The one answer, with `day` and `option` |
+| `POST /api/daily` | The one answer, with `day`, `puzzle` and `option` |
 
 **Copied text** has the date, fixed or not, the streak and the address of the game. It names neither the puzzle nor the fix.
 
@@ -459,7 +459,10 @@ What each puzzle leaves out of its source is in its file, under `simplified`. Co
 
 **Still open:**
 - With three puzzles, each comes back every third day, and a player who remembers it knows the answer. More puzzles are only new JSON files.
+- A new puzzle file changes whose turn it is from the next day on, so that day can get the same puzzle as the day before.
 - Nobody has timed the 60 seconds with real players yet.
+
+**Four fixes after an audit,** verified on 2026-12-28 with 248 backend tests against PostgreSQL and the production build in a browser: the puzzle of a day stays the same when puzzles are added, tested with a fourth one that exists only in the tests. On a phone on its side, the goal no longer covers the title and the stars, at 568×320 on all 15 levels. In Casual, the way out is "‹ Home" during a match and "‹ Casual", to the lobby, after it. Replays wait for Play on a device that asks for less motion. Phones were emulated.
 
 ## 19. Account hardening
 
