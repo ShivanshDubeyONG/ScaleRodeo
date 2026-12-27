@@ -44,12 +44,12 @@ export function DailyScreen() {
     setBusy(true)
     setError('')
     try {
-      show(await answerDaily(day, picked!))
+      show(await answerDaily(day, problem.id, picked!))
     } catch (e) {
       failed(e as Error)
-      // Another tab may have answered, or a new day has begun. If neither, the pick stays.
+      // Another tab may have answered, a new day has begun, or this is not the puzzle of the day. If none of these, the pick stays.
       const now = await getDaily().catch(() => undefined)
-      if (now && (now.outcome || now.day !== day)) show(now)
+      if (now && (now.outcome || now.day !== day || now.problem.id !== problem.id)) show(now)
     } finally {
       setBusy(false)
     }
@@ -75,7 +75,7 @@ export function DailyScreen() {
   return (
     <main className={open ? 'frame open' : 'frame'}>
       <Replay
-        key={`${day} ${!!outcome} ${watched}`}
+        key={`${day} ${problem.id} ${!!outcome} ${watched}`}
         design={played.design}
         rules={problem}
         result={played}

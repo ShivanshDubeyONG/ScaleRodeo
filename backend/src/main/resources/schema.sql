@@ -53,6 +53,12 @@ create index if not exists casual_match_guest on casual_match (guest_id);
 -- One match at a time, also from two tabs at once.
 create unique index if not exists casual_match_open on casual_match (guest_id) where outcome is null;
 
+-- The Daily Bug of each day. The first request of the day writes it, so a new version with more puzzles does not change it.
+create table if not exists daily_puzzle (
+    day date primary key,
+    puzzle_id text not null
+);
+
 -- One answer to Daily Bug for each account and day. The key refuses a second one, also from two tabs at once.
 create table if not exists daily_answer (
     guest_id uuid not null references account (guest_id),

@@ -334,6 +334,6 @@ export const getMatch = (id: string) => call<Match>(`/casual/${encodeURIComponen
 export const testInMatch = (id: string, design: Design) => call<TestResult>(`/casual/${encodeURIComponent(id)}/test`, design)
 export const submitInMatch = (id: string, design: Design) => call<Match>(`/casual/${encodeURIComponent(id)}/submit`, design)
 export const getDaily = () => call<Daily>('/daily')
-export const answerDaily = (day: string, option: number) => call<Daily>('/daily', { day, option })
+export const answerDaily = (day: string, puzzle: string, option: number) => call<Daily>('/daily', { day, puzzle, option })
 export const getSandbox = () => call<Sandbox>('/simulate')
 export const simulate = (design: Design, traffic: Traffic, events: GameEvent[]) => call<TestResult>('/simulate', { design, traffic, events })

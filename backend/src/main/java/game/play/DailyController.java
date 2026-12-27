@@ -36,8 +36,11 @@ import game.problem.Level;
 @RequestMapping("/api/daily")
 class DailyController {
 
-	/** @param day the day the player was looking at */
-	record Choice(LocalDate day, Integer option) {
+	/**
+	 * @param day the day the player was looking at
+	 * @param puzzle the id of the puzzle the player was looking at
+	 */
+	record Choice(LocalDate day, String puzzle, Integer option) {
 	}
 
 	record Fixed(Design design, Overall overall, List<Second> timeline) {
@@ -84,7 +87,10 @@ class DailyController {
 		if (!today.equals(choice.day())) {
 			return refuse(HttpStatus.CONFLICT, "new_day", "That puzzle's day is over, so nothing was sent. This is today's.");
 		}
-		DailyBug bug = bugs.on(today);
+		DailyBug bug = on(today);
+		if (!bug.problem().id().equals(choice.puzzle())) {
+			return refuse(HttpStatus.CONFLICT, "other_puzzle", "That is not today's puzzle, so nothing was sent. This is today's.");
+		}
 		if (choice.option() == null || choice.option() < 0 || choice.option() >= bug.options().size()) {
 			return refuse(HttpStatus.UNPROCESSABLE_CONTENT, "bad_option", "Pick one of the fixes.");
 		}
@@ -99,10 +105,14 @@ class DailyController {
 		return Guests.signedIn().orElseThrow().guestId();
 	}
 
+	/** The puzzle of this day, the same for everyone from the first request on. */
+	private DailyBug on(LocalDate day) {
+		return bugs.find(answers.puzzleOf(day, bugs.turn(day).problem().id())).orElseThrow();
+	}
+
 	private DailyView view(UUID account, LocalDate day) {
 		Optional<DailyAnswer> answer = answers.find(account, day);
-		// The one that was answered, also if new files have changed whose turn it is.
-		DailyBug bug = answer.map(given -> bugs.find(given.puzzleId()).orElseThrow()).orElseGet(() -> bugs.on(day));
+		DailyBug bug = answer.map(given -> bugs.find(given.puzzleId()).orElseThrow()).orElseGet(() -> on(day));
 		Result broken = run(bug, bug.problem().startingDesign());
 		return new DailyView(day, LevelView.of(bug.problem(), components, null), bug.options().stream().map(Fix::text).toList(),
 				new TestResult(broken.overall(), broken.timeline()), answers.streak(account, day),

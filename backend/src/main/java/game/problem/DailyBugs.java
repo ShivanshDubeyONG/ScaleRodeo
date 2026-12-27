@@ -7,8 +7,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
-import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Component;
 
 import game.engine.Components;
@@ -42,9 +42,10 @@ public class DailyBugs {
 
 	private final List<DailyBug> bugs;
 
-	public DailyBugs(JsonMapper json, Components components, Engine engine) throws IOException {
+	public DailyBugs(JsonMapper json, Components components, Engine engine, @Value("classpath:problems/daily/*.json") Resource[] files)
+			throws IOException {
 		List<DailyBug> found = new ArrayList<>();
-		for (Resource resource : new PathMatchingResourcePatternResolver().getResources("classpath:problems/daily/*.json")) {
+		for (Resource resource : files) {
 			File file = json.readValue(resource.getContentAsByteArray(), File.class);
 			Level problem = file.problem();
 			List<String> problems = new ArrayList<>(Levels.check(problem, components));
@@ -71,8 +72,8 @@ public class DailyBugs {
 		return bugs;
 	}
 
-	/** They take turns, so everyone gets the same one on the same day. */
-	public DailyBug on(LocalDate day) {
+	/** Whose turn it is. A new file changes the turns, so the first request of a day writes this down for everyone. */
+	public DailyBug turn(LocalDate day) {
 		return bugs.get((int) Math.floorMod(day.toEpochDay(), (long) bugs.size()));
 	}
 

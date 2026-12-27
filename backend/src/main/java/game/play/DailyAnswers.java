@@ -8,7 +8,10 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** The daily_answer table. Its key is the account and the date, so PostgreSQL itself refuses a second answer. */
+/**
+ * The tables daily_puzzle and daily_answer. The keys are the date, and the account and the date, so PostgreSQL itself refuses a
+ * second puzzle for a day and a second answer.
+ */
 @Repository
 class DailyAnswers {
 
@@ -20,6 +23,27 @@ class DailyAnswers {
 
 	DailyAnswers(JdbcClient db) {
 		this.db = db;
+	}
+
+	/**
+	 * The id of the puzzle of this day. The first one to ask fixes it.
+	 *
+	 * @param turn the puzzle to fix, unless someone has answered another one on that day already
+	 */
+	String puzzleOf(LocalDate day, String turn) {
+		return fixed(day).orElseGet(() -> {
+			db.sql("""
+					insert into daily_puzzle (day, puzzle_id)
+					values (?, coalesce((select puzzle_id from daily_answer where day = ? order by created_at limit 1), ?))
+					on conflict (day) do nothing""")
+				.params(day, day, turn)
+				.update();
+			return fixed(day).orElseThrow();
+		});
+	}
+
+	private Optional<String> fixed(LocalDate day) {
+		return db.sql("select puzzle_id from daily_puzzle where day = ?").param(day).query(String.class).optional();
 	}
 
 	Optional<DailyAnswer> find(UUID account, LocalDate day) {

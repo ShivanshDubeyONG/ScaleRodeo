@@ -8,6 +8,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
 import game.engine.Balance;
 import game.engine.Components;
@@ -31,7 +32,8 @@ class DailyBugsTest {
 		JsonMapper json = new JsonMapper();
 		components = json.readValue(new ClassPathResource("components.json").getContentAsByteArray(), Components.class);
 		engine = new Engine(components, json.readValue(new ClassPathResource("balance.json").getContentAsByteArray(), Balance.class));
-		bugs = new DailyBugs(json, components, engine);
+		bugs = new DailyBugs(json, components, engine,
+				new PathMatchingResourcePatternResolver().getResources("classpath:problems/daily/*.json"));
 	}
 
 	private static Result run(DailyBug bug, Design design) {
@@ -90,10 +92,10 @@ class DailyBugsTest {
 	@Test
 	void theyTakeTurnsByDate() {
 		LocalDate day = LocalDate.of(2026, 12, 30);
-		List<String> week = day.datesUntil(day.plusDays(7)).map(each -> bugs.on(each).problem().id()).toList();
+		List<String> week = day.datesUntil(day.plusDays(7)).map(each -> bugs.turn(each).problem().id()).toList();
 		assertThat(week.subList(0, 3)).doesNotHaveDuplicates();
 		assertThat(week.subList(3, 6)).isEqualTo(week.subList(0, 3));
-		assertThat(bugs.on(day)).isEqualTo(bugs.on(day));
-		assertThat(bugs.on(LocalDate.of(1969, 12, 31))).isNotNull();
+		assertThat(bugs.turn(day)).isEqualTo(bugs.turn(day));
+		assertThat(bugs.turn(LocalDate.of(1969, 12, 31))).isNotNull();
 	}
 }

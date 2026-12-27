@@ -117,8 +117,9 @@
 
 - **The engine decides which fix is best,** the one with the highest score. A file never says so, and two equally good fixes stop the server from starting.
 - **One day for everyone:** the date in UTC on the server, wherever the player is.
-- **The day is sent with the answer,** so an old tab cannot use up today's try.
-- **An answered puzzle is found by its id,** so nobody who has played sees another puzzle that day. A new file changes the order from then on.
+- **The first request of a day writes down its puzzle,** so adding puzzles changes the turns from the next day on, never today. The file of a puzzle that was used has to stay.
+- **The day and the puzzle are sent with the answer,** so an old tab cannot use up today's try.
+- **An answered puzzle is found by its id,** so nobody who has played sees another puzzle that day.
 - **It gives a streak only.** No XP and no badge, because `MVP.md` lists nothing else for it.
 - **No clock on the screen.** The 60 seconds are how big a puzzle should be, not a limit.
 - **The broken board is shown breaking before the answer,** with its failures. They are the puzzle, not hidden traffic.
