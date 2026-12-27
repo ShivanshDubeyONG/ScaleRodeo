@@ -1,4 +1,4 @@
-import type { Design, Kind, State } from './api.ts'
+import type { Design, Kind, Part, State } from './api.ts'
 
 export const APP_NAME = 'Scale Rodeo'
 
@@ -13,6 +13,10 @@ const COMPONENTS: Record<string, string> = {
   'read-replica': 'Read replica',
   queue: 'Queue',
   worker: 'Worker',
+  'event-stream': 'Event stream',
+  'rate-limiter': 'Rate limiter',
+  'waiting-room': 'Waiting room',
+  'fair-queue': 'Fair queue',
 }
 
 /** What it does, in a few words. */
@@ -26,7 +30,14 @@ const ROLES: Record<string, string> = {
   'read-replica': 'A copy of the database, only for reading',
   queue: 'Makes everyone wait their turn',
   worker: 'Does the slow jobs from the queue',
+  'event-stream': 'A queue on disk, with room for far more',
+  'rate-limiter': 'Throws out extra requests',
+  'waiting-room': 'People wait outside, and anyone may be next',
+  'fair-queue': 'People wait outside, first come, first served',
 }
+
+/** Solo chapters, by number. */
+export const CHAPTERS: Record<number, string> = { 1: 'First users', 2: 'Traffic spikes' }
 
 /** What each badge is called, what it is for, and who is on it. */
 export const BADGES: Record<string, { name: string; meaning: string; character: string }> = {
@@ -55,11 +66,22 @@ export function componentName(type: string): string {
 
 export const roleOf = (type: string) => ROLES[type] ?? ''
 
+export const holdsTasks = (type: string) => type === 'queue' || type === 'event-stream'
+export const holdsPeople = (type: string) => type === 'waiting-room' || type === 'fair-queue'
+
 /** A read can take many queries, so a database has its own unit. */
 export const unitOf = (type: string) =>
-  type === 'database' || type === 'read-replica' ? 'queries' : type === 'queue' || type === 'worker' ? 'tasks' : 'requests'
+  type === 'database' || type === 'read-replica' ? 'queries' : holdsTasks(type) || type === 'worker' ? 'tasks' : 'requests'
 
 export const whole = (n: number) => Math.round(n).toLocaleString('en')
+
+/** The number that matters most about a component, such as "8,000 requests/s". */
+export function abilityOf(part: Part): string {
+  if (holdsTasks(part.type)) return `Room for ${whole(part.holds)} tasks`
+  if (holdsPeople(part.type)) return `Lets in ${whole(part.admits)}/s`
+  if (part.type === 'rate-limiter') return `${whole(part.admits)}/s for each caller`
+  return `${whole(part.capacity)} ${unitOf(part.type)}/s`
+}
 
 /** "App server", or "App server 2" when the design has more than one. The number comes from the id, so it never changes. */
 export function nodeName(design: Design, id: string): string {
@@ -71,8 +93,7 @@ export function nodeName(design: Design, id: string): string {
 
 /** The server only knows ids and types, so its messages get their display names here. */
 export function inPlainNames(design: Design, message: string): string {
-  let text = message
-  for (const node of design.nodes) text = text.replaceAll(new RegExp(`\\b${node.id}\\b`, 'g'), nodeName(design, node.id))
-  for (const type of Object.keys(COMPONENTS)) text = text.replaceAll(new RegExp(`\\b${type}\\b`, 'g'), componentName(type))
-  return text
+  // All in one go and the longest first, because one id can be part of another, like queue and fair-queue.
+  const ids = [...design.nodes.map((node) => node.id), ...Object.keys(COMPONENTS)].sort((a, b) => b.length - a.length)
+  return message.replaceAll(new RegExp(`\\b(${ids.join('|')})\\b`, 'g'), (id) => nodeName(design, id))
 }

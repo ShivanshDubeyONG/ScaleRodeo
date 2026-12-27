@@ -1,10 +1,11 @@
 import { type ReactNode, useEffect, useState } from 'react'
-import { type Design, type GameEvent, getSandbox, type Kind, type Sandbox, simulate, type TestResult, type Traffic } from '../api.ts'
+import { type Design, type GameEvent, getSandbox, type Kind, type Sandbox, SignInNeeded, simulate, type TestResult, type Traffic } from '../api.ts'
 import { Editor } from '../board/Editor.tsx'
 import { inPlainNames, KINDS, nodeName, whole } from '../names.ts'
 import { Replay } from '../replay/Replay.tsx'
 import { Hud } from './Frame.tsx'
 import { Waiting } from './LevelScreen.tsx'
+import { Locked } from './Locked.tsx'
 import { percent, Results } from './Results.tsx'
 import { workload } from './workload.ts'
 
@@ -43,6 +44,7 @@ export function SimulationScreen() {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [locked, setLocked] = useState(false)
 
   useEffect(() => {
     getSandbox().then(
@@ -50,10 +52,11 @@ export function SimulationScreen() {
         setRules(loaded)
         setTyped(Object.fromEntries(KIND_ORDER.map((kind) => [kind, String(loaded.traffic[kind].start)])) as Record<Kind, string>)
       },
-      (e: Error) => setError(e.message),
+      (e: Error) => (e instanceof SignInNeeded ? setLocked(true) : setError(e.message)),
     )
   }, [])
 
+  if (locked) return <Locked to="simulate" />
   if (!rules || !typed) return <Waiting error={error} />
 
   async function start(sent: Pick<Run, 'design' | 'traffic' | 'events' | 'from' | 'note'>) {
@@ -64,6 +67,7 @@ export function SimulationScreen() {
       setRun((before) => ({ ...sent, number: (before?.number ?? 0) + 1, result }))
       show(true)
     } catch (e) {
+      if (e instanceof SignInNeeded) return setLocked(true) // signed out in the meantime
       setError(inPlainNames(sent.design, (e as Error).message))
     } finally {
       setBusy(false)

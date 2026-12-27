@@ -3,7 +3,7 @@ import type { State } from '../api.ts'
 
 const INK = '#10264A'
 
-export type Family = 'traffic' | 'compute' | 'storage' | 'messaging'
+export type Family = 'traffic' | 'compute' | 'storage' | 'messaging' | 'protection'
 
 const FAMILIES: Record<string, Family> = {
   cdn: 'traffic',
@@ -15,6 +15,10 @@ const FAMILIES: Record<string, Family> = {
   'read-replica': 'storage',
   'object-storage': 'storage',
   queue: 'messaging',
+  'event-stream': 'messaging',
+  'rate-limiter': 'protection',
+  'waiting-room': 'protection',
+  'fair-queue': 'protection',
 }
 
 export const familyOf = (type: string): Family => FAMILIES[type] ?? 'compute'
@@ -433,6 +437,135 @@ const Queue: Drawing = ({ state }) => {
   )
 }
 
+/** An old tape recorder: it writes everything down, so it can keep a lot. */
+const EventStream: Drawing = ({ state }) => {
+  const p = paint(state, { base: '#2ad1c9', shade: '#17aeb0', feet: '#0a5560', light: '#a5f3ee', hand: '#FFFFFF' })
+  const reel = (cx: number) => (
+    <>
+      <circle cx={cx} cy={58} r={31} fill={gear(state, '#0e8e95')} />
+      <circle cx={cx} cy={58} r={18} fill={p.light} strokeWidth={5} />
+      <circle cx={cx} cy={58} r={4} fill={INK} stroke="none" />
+      <path d={`M${cx} 45 v5 M${cx - 12} 65 l4 -3 M${cx + 12} 65 l-4 -3`} strokeWidth={5} />
+    </>
+  )
+  return (
+    <>
+      <g transform="translate(0 -8)"><Smoke state={state} /></g>
+      <Arm d="M54 146 Q28 150 30 178" fill={p.shade} />
+      <Arm d="M186 146 Q212 150 210 178" fill={p.shade} />
+      <Feet fill={p.feet} xs={[74, 134]} />
+      {reel(80)}
+      {reel(160)}
+      <rect x={46} y={80} width={148} height={126} rx={22} fill={p.base} />
+      <path d="M50 164 H190 V184 Q190 202 172 202 H68 Q50 202 50 184Z" fill={p.shade} stroke="none" />
+      <rect x={66} y={170} width={108} height={22} rx={6} fill={gear(state, '#ffe06a', OFF.light)} strokeWidth={6} />
+      <path d="M84 176 v10 M102 176 v10 M120 176 v10 M138 176 v10 M156 176 v10" strokeWidth={5} />
+      <Eyes state={state} y={116} apart={26} size={[16, 19]} lid={p.shade} />
+      <Mouth state={state} y={144}><path d="M104 142 Q120 158 136 142" fill="none" /></Mouth>
+      <Sweat state={state} x={180} y={96} />
+      <circle cx={30} cy={182} r={15} fill={p.hand} />
+      <circle cx={210} cy={182} r={15} fill={p.hand} />
+    </>
+  )
+}
+
+const PINK: Paint = { base: '#ff8fb3', shade: '#ee5486', feet: '#1b2a55', light: '#ffd3e0', hand: '#ff8fb3' }
+
+/** The bouncer from the samples. His frown is his happy face, and trouble makes him lose the sunglasses. */
+const RateLimiter: Drawing = ({ state }) => {
+  const p = paint(state, PINK)
+  const suit = gear(state, '#2b3f78')
+  const sleeve = gear(state, '#4a66ab', OFF.base)
+  const calm = state === 'IDLE' || state === 'BUSY'
+  return (
+    <>
+      <Smoke state={state} />
+      <Feet fill={p.feet} xs={[74, 126]} width={40} />
+      <path d="M120 92 Q152 90 176 98 Q212 108 208 150 Q204 202 120 202 Q36 202 32 150 Q28 108 64 98 Q88 90 120 92Z" fill={suit} />
+      <path d="M110 106 H130 L128 118 L135 138 L120 152 L105 138 L112 118Z" fill={gear(state, '#ff5f95', OFF.light)} strokeWidth={6} />
+      <rect x={76} y={26} width={88} height={82} rx={34} fill={p.base} />
+      <path d="M80 78 Q120 92 160 78 Q158 104 130 104 H110 Q82 104 80 78Z" fill={p.shade} stroke="none" />
+      {calm ? (
+        <>
+          <path d="M70 52 H170 L164 76 Q146 86 128 74 Q120 68 112 74 Q94 86 76 76Z" fill={INK} />
+          <path d="M88 62 h12 M138 62 h12" stroke="#7cc8ff" strokeWidth={7} />
+          <path d="M106 95 Q120 84 134 95" fill="none" />
+        </>
+      ) : (
+        <>
+          <Eyes state={state} y={64} apart={20} size={[13, 14]} lid={p.shade} />
+          <path d="M106 96 Q120 86 134 96" fill="none" />
+        </>
+      )}
+      <path d="M46 122 Q38 164 74 168 L148 172" fill="none" strokeWidth={41} />
+      <path d="M46 122 Q38 164 74 168 L148 172" fill="none" stroke={sleeve} strokeWidth={28} />
+      <path d="M194 122 Q202 160 162 160 L98 148" fill="none" strokeWidth={41} />
+      <path d="M194 122 Q202 160 162 160 L98 148" fill="none" stroke={sleeve} strokeWidth={28} />
+      <circle cx={90} cy={147} r={16} fill={p.hand} />
+      <Sweat state={state} x={174} y={46} />
+    </>
+  )
+}
+
+/** A doorman behind a velvet rope. */
+const WaitingRoom: Drawing = ({ state }) => {
+  const p = paint(state, PINK)
+  const gold = gear(state, '#ffd02e', OFF.light)
+  const post = (x: number) => (
+    <>
+      <path d={`M${x} 214 V150`} strokeWidth={18} />
+      <path d={`M${x} 214 V150`} stroke={gold} strokeWidth={7} />
+      <circle cx={x} cy={144} r={13} fill={gold} strokeWidth={6} />
+    </>
+  )
+  return (
+    <>
+      <Smoke state={state} />
+      <Feet fill={p.feet} xs={[78, 130]} />
+      <path d="M58 118 Q58 58 120 58 Q182 58 182 118 V184 Q182 206 160 206 H80 Q58 206 58 184Z" fill={p.base} />
+      <path d="M61 160 H179 V184 Q179 203 160 203 H80 Q61 203 61 184Z" fill={p.shade} stroke="none" />
+      <path d="M78 64 Q78 30 120 30 Q162 30 162 64 Q120 50 78 64Z" fill={gear(state, '#2b3f78')} />
+      <path d="M78 62 Q120 48 162 62" fill="none" stroke={gold} strokeWidth={6} />
+      <Eyes state={state} y={106} apart={23} size={[16, 19]} lid={p.shade} />
+      <Mouth state={state} y={138}><path d="M104 134 Q120 152 136 134Z" fill="#6B1F3C" strokeWidth={6} /></Mouth>
+      <Sweat state={state} x={174} y={84} />
+      <path d="M36 158 Q120 212 204 158" fill="none" strokeWidth={21} />
+      <path d="M36 158 Q120 212 204 158" fill="none" stroke={gear(state, '#c42c5e', OFF.feet)} strokeWidth={9} />
+      {post(34)}
+      {post(206)}
+    </>
+  )
+}
+
+/** A ticket machine: everyone gets a number, and numbers are called in order. */
+const FairQueue: Drawing = ({ state }) => {
+  const p = paint(state, PINK)
+  const number = { stroke: 'none', textAnchor: 'middle' as const, fontFamily: 'Bungee, sans-serif' }
+  return (
+    <>
+      <g transform="translate(0 -6)"><Smoke state={state} /></g>
+      <Arm d="M62 146 Q34 150 34 178" fill={p.shade} />
+      <Arm d="M178 142 Q206 142 208 112" fill={p.shade} />
+      <Feet fill={p.feet} xs={[78, 130]} />
+      <rect x={58} y={64} width={124} height={142} rx={24} fill={p.base} />
+      <path d="M61 162 H179 V182 Q179 203 158 203 H82 Q61 203 61 182Z" fill={p.shade} stroke="none" />
+      <rect x={72} y={28} width={96} height={46} rx={11} fill={gear(state, '#2b3f78')} />
+      <text x={120} y={62} fontSize={30} fill={gear(state, '#ffd02e', OFF.light)} {...number}>1 2 3</text>
+      <Eyes state={state} y={112} apart={24} size={[16, 19]} lid={p.shade} />
+      <Mouth state={state} y={143}><path d="M102 140 Q120 158 138 140" fill="none" /></Mouth>
+      <Sweat state={state} x={70} y={84} />
+      <path d="M94 176 H146" strokeWidth={11} />
+      <path d="M102 178 h36 v20 l-6 -5 l-6 5 l-6 -5 l-6 5 l-6 -5 l-6 5Z" fill="#FFFFFF" strokeWidth={5} />
+      <g transform="rotate(8 208 74)">
+        <rect x={184} y={46} width={48} height={50} rx={7} fill="#FFFFFF" />
+        <text x={208} y={83} fontSize={32} fill={INK} {...number}>1</text>
+      </g>
+      <circle cx={208} cy={108} r={15} fill={p.hand} />
+      <circle cx={34} cy={182} r={15} fill={p.hand} />
+    </>
+  )
+}
+
 const DRAWINGS: Record<string, Drawing> = {
   cdn: Cdn,
   'load-balancer': LoadBalancer,
@@ -443,6 +576,10 @@ const DRAWINGS: Record<string, Drawing> = {
   'object-storage': ObjectStorage,
   cache: Cache,
   queue: Queue,
+  'event-stream': EventStream,
+  'rate-limiter': RateLimiter,
+  'waiting-room': WaitingRoom,
+  'fair-queue': FairQueue,
 }
 
 interface Props {

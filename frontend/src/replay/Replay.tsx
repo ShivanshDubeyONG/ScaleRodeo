@@ -10,8 +10,9 @@ import { describe, explain, worstOf } from './explain.ts'
 const MS_PER_SECOND = 350
 const CHART = { width: 360, height: 40 }
 
-const PART_NAMES = { good: 'Good', late: 'Late', old: 'Old', failed: 'Failed' }
+const PART_NAMES = { good: 'Good', late: 'Late', old: 'Old', unfair: 'Out of turn', failed: 'Failed', limited: 'Turned away' }
 const PARTS = Object.keys(PART_NAMES) as (keyof typeof PART_NAMES)[]
+const ALWAYS: string[] = ['good', 'late', 'failed']
 
 interface Props {
   design: Design
@@ -50,7 +51,10 @@ export function Replay({ design, rules, result, from, news, onPick, hud, results
   }, [at, last])
 
   const moment = timeline[at]
-  const parts = PARTS.filter((part) => part !== 'old' || timeline.some((s) => s.old > 0))
+  const parts = PARTS.filter((part) => ALWAYS.includes(part) || timeline.some((s) => s[part] > 0))
+  // Where people or tasks wait for their turn, waiting is shown next to being lost, because it is not the same.
+  const lines = moment.components.filter((c) => c.line)
+  const nameOf = (part: keyof typeof PART_NAMES) => (part === 'failed' && lines.length ? 'Lost' : PART_NAMES[part])
   const looking = moment.components.find((c) => c.id === picked)
   const fresh = news && (news.failed || (!playing && !picked && at === (from ?? 0)))
   const words = fresh ? news.text : looking ? describe(design, looking) : explain(design, moment, rules)
@@ -100,7 +104,8 @@ export function Replay({ design, rules, result, from, news, onPick, hud, results
           </button>
           <div className="track-box">
             <div className="legend">
-              {parts.map((part) => <span key={part}><i className={part} /> {PART_NAMES[part]} {whole(moment[part])}</span>)}
+              {parts.map((part) => <span key={part}><i className={part} /> {nameOf(part)} {whole(moment[part])}</span>)}
+              {lines.length > 0 && <span><i /> Waiting {whole(lines.reduce((sum, c) => sum + c.waiting, 0))}</span>}
             </div>
             <div className="scrub">
               <Chart timeline={timeline} at={at} />
@@ -132,7 +137,7 @@ export function Replay({ design, rules, result, from, news, onPick, hud, results
 
 /** One bar per second, split into good, late, out of date and failed. The slider on top of it picks the second. */
 function Chart({ timeline, at }: { timeline: Second[]; at: number }) {
-  const tallest = Math.max(...timeline.map((s) => s.good + s.late + s.old + s.failed))
+  const tallest = Math.max(...timeline.map((s) => PARTS.reduce((sum, part) => sum + s[part], 0)))
   const step = CHART.width / timeline.length
   const scale = (CHART.height - 3) / tallest
 

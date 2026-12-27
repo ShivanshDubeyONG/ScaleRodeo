@@ -1,10 +1,11 @@
 import { type ReactNode, useEffect, useState } from 'react'
-import { type Design, type FinalResult, getLevel, type Level, submitDesign, testDesign, type TestResult } from '../api.ts'
+import { type Design, type FinalResult, getLevel, type Level, SignInNeeded, submitDesign, testDesign, type TestResult } from '../api.ts'
 import { cost } from '../board/edit.ts'
 import { Editor } from '../board/Editor.tsx'
 import { inPlainNames, whole } from '../names.ts'
 import { Replay } from '../replay/Replay.tsx'
 import { Hud } from './Frame.tsx'
+import { Locked } from './Locked.tsx'
 import { percent, Results } from './Results.tsx'
 import { Stars } from './Stars.tsx'
 import { workload } from './workload.ts'
@@ -21,6 +22,7 @@ export function LevelScreen({ id }: { id: string }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [locked, setLocked] = useState(false)
 
   useEffect(() => {
     getLevel(id).then(
@@ -29,10 +31,11 @@ export function LevelScreen({ id }: { id: string }) {
         setDesign(loaded.startingDesign)
         setOpen(loaded.bestScore === null) // the story comes first
       },
-      (e: Error) => setError(e.message),
+      (e: Error) => (e instanceof SignInNeeded ? setLocked(true) : setError(e.message)),
     )
   }, [id])
 
+  if (locked) return <Locked to={id} />
   if (!level || !design) return <Waiting error={error} />
 
   async function start(send: typeof testDesign | typeof submitDesign) {
@@ -45,6 +48,7 @@ export function LevelScreen({ id }: { id: string }) {
       show(true)
       if ('score' in result) setLevel(await getLevel(id))
     } catch (e) {
+      if (e instanceof SignInNeeded) return setLocked(true) // signed out in the meantime
       show(false)
       setError(inPlainNames(sent, (e as Error).message))
     } finally {

@@ -18,6 +18,10 @@ export interface ComponentSecond {
   hitShare: number | null
   /** How far a replica is behind its database. */
   behindSeconds: number | null
+  /** What a rate limiter turned away on purpose. */
+  limited: number | null
+  /** What happened in a line with a time limit. */
+  line: { letIn: number; outOfTurn: number; gaveUp: number; longestSeconds: number } | null
   state: State
 }
 
@@ -30,6 +34,10 @@ export interface Second {
   /** Answered by a replica that was too far behind. */
   old: number
   failed: number
+  /** Answered in time, but let in out of turn. */
+  unfair: number
+  /** Turned away on purpose. Not part of the score. */
+  limited: number
   delayMs: number
   failure: boolean
   components: ComponentSecond[]
@@ -41,35 +49,54 @@ export interface Overall {
   failureGoodShare: number | null
   p99DelayMs: number | null
   uptime: number
+  longestWaitSeconds: number | null
   cost: number
 }
 
 export interface LevelSummary {
   id: string
   number: number
+  chapter: number
+  /** Whether this player has to sign in first. */
+  locked: boolean
   title: string
   bestScore: number | null
   bestStars: number
+}
+
+export interface Part {
+  type: string
+  cost: number
+  capacity: number
+  delayMs: number
+  /** Items or tasks it has room for. */
+  holds: number
+  /** What it lets through each second: from each caller for a rate limiter, from everyone for a waiting room. */
+  admits: number
+  connectsTo: string[]
 }
 
 /** What the board, the replay and the results need to know, in Solo and in Simulation. */
 export interface Rules {
   seconds: number
   queriesPerRead: number
+  queriesPerWrite: number
   /** Extra delay for files that do not come from a CDN. */
   distanceMs: number
+  /** How long a task or a person may wait in line, 0 for no limit. */
+  maxWaitSeconds: number
   delayLimitMs: number
   target: number
   /** Missing where money is no object. */
   budget?: number
-  offered: { type: string; cost: number; capacity: number; delayMs: number; connectsTo: string[] }[]
+  offered: Part[]
   /** Most of a component type this level allows, for types it limits. */
   limits: Record<string, number>
   /** Component types that Users may connect to. */
   entryPoints: string[]
 }
 
-export interface Level extends LevelSummary, Rules {
+export interface Level extends Omit<LevelSummary, 'chapter' | 'locked'>, Rules {
   story: string
   goal: string
   flows: { kind: string; perSecond: number; from: number; to: number }[]
@@ -105,9 +132,11 @@ export interface TestResult {
 }
 
 export interface Change {
-  kind: 'REMOVE' | 'ADD' | 'DISCONNECT' | 'CONNECT' | 'MOVE'
+  kind: 'REMOVE' | 'ADD' | 'SWAP' | 'DISCONNECT' | 'CONNECT' | 'MOVE'
   /** The component that was added or removed. */
   node: string | null
+  /** Added together with it, or for a swap, the one it replaced. */
+  other: string | null
   connected: Design['links']
   disconnected: Design['links']
   /** The board after this change. */
@@ -126,7 +155,7 @@ export interface Review {
   bottleneck: {
     /** Empty if only the distance is to blame. */
     components: string[]
-    reason: 'DOWN' | 'OVERLOADED' | 'SLOW' | 'BEHIND' | 'FAR'
+    reason: 'DOWN' | 'OVERLOADED' | 'SLOW' | 'BEHIND' | 'FAR' | 'WAITED' | 'UNFAIR'
     requests: number
     allRequests: number
     worstSecond: number
@@ -147,6 +176,9 @@ export interface FinalResult extends TestResult {
 /** More than this would cover the board on a phone. */
 const SHOWN_ISSUES = 2
 
+/** Only players with an account may do this. */
+export class SignInNeeded extends Error {}
+
 async function call<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(
     `/api${path}`,
@@ -154,8 +186,9 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   )
   if (!response.ok) {
     const refusal = await response.json().catch(() => null)
-    const issues: { message: string }[] = refusal?.issues ?? []
+    const issues: { code: string; message: string }[] = refusal?.issues ?? []
     if (!issues.length) throw new Error('The server did not answer. Try again.')
+    if (issues[0].code === 'sign_in') throw new SignInNeeded(issues[0].message)
     const more = issues.length - SHOWN_ISSUES
     throw new Error(issues.slice(0, SHOWN_ISSUES).map((issue) => issue.message).join(' ') + (more > 0 ? ` Then ${more} more to fix.` : ''))
   }

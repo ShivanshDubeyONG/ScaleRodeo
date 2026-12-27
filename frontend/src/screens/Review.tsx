@@ -1,7 +1,7 @@
 import type { Change, Design, Grade, Review, Rules } from '../api.ts'
 import { Board } from '../board/Board.tsx'
 import { Character } from '../board/characters.tsx'
-import { componentName, nodeName, whole } from '../names.ts'
+import { componentName, holdsTasks, nodeName, whole } from '../names.ts'
 
 const GRADES: Record<Grade, string> = { GREAT: 'Great', GOOD: 'Good', MISTAKE: 'Mistake', BLUNDER: 'Blunder' }
 
@@ -23,8 +23,13 @@ function describe(change: Change, before: Design): { action: string; how: string
   const connect = change.connected.length ? `Connect ${links(change.connected)}.` : ''
   const remove = change.disconnected.length ? `Remove the connection ${links(change.disconnected)}.` : ''
   if (change.kind === 'ADD') {
-    const type = change.design.nodes.find((node) => node.id === change.node)!.type
-    return { action: `Add one ${inSentence(type)}`, how: `${connect} ${remove}`.trim() }
+    const added = [change.node, change.other].filter((id) => id !== null)
+      .map((id) => `one ${inSentence(change.design.nodes.find((node) => node.id === id)!.type)}`)
+    return { action: `Add ${list(added)}`, how: `${connect} ${remove}`.trim() }
+  }
+  if (change.kind === 'SWAP') {
+    const type = inSentence(change.design.nodes.find((node) => node.id === change.node)!.type)
+    return { action: `Swap ${name(change.other!)} for ${/^[aeiou]/.test(type) ? 'an' : 'a'} ${type}`, how: 'It takes over the same connections.' }
   }
   if (change.kind === 'REMOVE') return { action: `Remove ${name(change.node!)}`, how: connect }
   const action = { CONNECT: 'Add one connection', DISCONNECT: 'Remove one connection', MOVE: 'Move one connection' }[change.kind]
@@ -34,6 +39,7 @@ function describe(change: Change, before: Design): { action: string; how: string
 function Bottleneck({ review, design }: { review: Review; design: Design }) {
   const found = review.bottleneck
   if (!found) return <p><strong>None.</strong> Requests were answered well from start to end.</p>
+  const queue = design.nodes.some((node) => node.id === found.components[0] && holdsTasks(node.type))
   const names = list(found.components.map((id) => nodeName(design, id)))
   const [caused, all] = [whole(found.requests), whole(found.allRequests)]
   const share = caused === all ? `all ${all}` : `${caused} of the ${all}`
@@ -43,6 +49,8 @@ function Bottleneck({ review, design }: { review: Review; design: Design }) {
     SLOW: 'took too long to answer.',
     BEHIND: 'fell behind copying writes, so answers were out of date.',
     FAR: 'Files that were not on a CDN had to travel far.',
+    WAITED: queue ? 'kept tasks waiting too long. Only workers empty it.' : 'kept people waiting too long. Some gave up or never got in.',
+    UNFAIR: 'let people in before others who came earlier.',
   }[found.reason]
   return (
     <>
@@ -51,7 +59,7 @@ function Bottleneck({ review, design }: { review: Review; design: Design }) {
         {found.startedBy && ` It started when ${nodeName(design, found.startedBy)} went down.`}
       </p>
       <p className="how">
-        Caused {share} requests that failed, came late or were out of date. Worst at second {found.worstSecond + 1}.
+        Caused {share} requests that {found.reason === 'UNFAIR' || found.reason === 'WAITED' ? 'went wrong' : 'failed, came late or were out of date'}. Worst at second {found.worstSecond + 1}.
       </p>
     </>
   )

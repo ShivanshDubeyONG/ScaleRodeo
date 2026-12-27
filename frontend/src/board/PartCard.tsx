@@ -1,5 +1,5 @@
 import type { ComponentSecond, Design, Rules } from '../api.ts'
-import { componentName, nodeName, roleOf, STATES, unitOf, whole } from '../names.ts'
+import { abilityOf, componentName, holdsPeople, holdsTasks, nodeName, roleOf, STATES, whole } from '../names.ts'
 import { Character, familyOf } from './characters.tsx'
 
 /** What a component is and what it can take, before anything runs. */
@@ -10,7 +10,7 @@ export function PartCard({ part }: { part: Rules['offered'][number] }) {
       <div>
         <strong>{componentName(part.type)}</strong>
         <p>{roleOf(part.type)}</p>
-        <b>{whole(part.capacity)} {unitOf(part.type)}/s, ${part.cost}</b>
+        <b>{abilityOf(part)}, ${part.cost}</b>
       </div>
     </li>
   )
@@ -32,9 +32,15 @@ export function NodeCard({ design, rules, id, second }: { design: Design; rules:
       </div>
       <dl>
         {second && <Row name="Receiving" value={`${whole(second.received)}/s`} bad={second.received > second.capacity} />}
-        <Row name="Can handle" value={`${whole(second?.capacity ?? part.capacity)}/s`} />
+        {holdsPeople(type) ? <Row name="Lets in" value={`${whole(second?.line?.letIn ?? part.admits)}/s`} />
+          : holdsTasks(type) ? <Row name="Room for" value={`${whole(part.holds)} tasks`} />
+          : type === 'rate-limiter' ? <Row name="Each caller may send" value={`${whole(part.admits)}/s`} />
+          : <Row name="Can handle" value={`${whole(second?.capacity ?? part.capacity)}/s`} />}
         {second && second.waiting >= 1 && <Row name="Waiting" value={whole(second.waiting)} />}
-        {second && second.errors >= 1 && <Row name="Failed" value={`${whole(second.errors)}/s`} bad />}
+        {second?.line && second.line.longestSeconds >= 1 && <Row name="Longest wait" value={`${second.line.longestSeconds} s`} />}
+        {second?.line && second.line.outOfTurn >= 1 && <Row name="Out of turn" value={`${whole(second.line.outOfTurn)}/s`} bad />}
+        {second?.limited != null && <Row name="Turned away" value={`${whole(second.limited)}/s`} />}
+        {second && second.errors >= 1 && <Row name={second.line ? 'Lost' : 'Failed'} value={`${whole(second.errors)}/s`} bad />}
         <Row name="Cost" value={`$${part.cost}`} />
       </dl>
     </section>

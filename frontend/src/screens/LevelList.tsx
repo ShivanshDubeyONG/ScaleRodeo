@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { getAccount, getLevels, signOut, type Account, type LevelSummary } from '../api.ts'
 import { Character } from '../board/characters.tsx'
-import { APP_NAME } from '../names.ts'
+import { APP_NAME, CHAPTERS } from '../names.ts'
+import { Lock } from './Locked.tsx'
 import { Stars } from './Stars.tsx'
 
 export function LevelList() {
@@ -43,22 +44,33 @@ export function LevelList() {
         <section>
           <h2 className="on-sky">Solo</h2>
           {error && <p className="card error" role="alert">{error}</p>}
-          {levels?.map((level) => (
-            <a key={level.id} className="card level" href={`#/${level.id}`}>
-              <b className="number">{level.number}</b>
-              <strong>{level.title}</strong>
-              {level.bestScore === null
-                ? <span>New</span>
-                : <span><Stars count={level.bestStars} /> Best {level.bestScore}</span>}
-            </a>
-          ))}
+          {levels && [...new Set(levels.map((level) => level.chapter))].map((chapter) => {
+            const own = levels.filter((level) => level.chapter === chapter)
+            return (
+              <div key={chapter} className="chapter">
+                <h3 className="on-sky">Chapter {chapter}: {CHAPTERS[chapter]}</h3>
+                {own.some((level) => level.locked) && <p className="on-sky">Sign up or sign in to play these.</p>}
+                {own.map((level) => (
+                  <a key={level.id} className={level.locked ? 'card level locked' : 'card level'} href={`#/${level.id}`}>
+                    <b className="number">{level.number}</b>
+                    <strong>{level.title}</strong>
+                    {level.locked
+                      ? <span><Lock /> Locked</span>
+                      : level.bestScore === null
+                        ? <span>New</span>
+                        : <span><Stars count={level.bestStars} /> Best {level.bestScore}</span>}
+                  </a>
+                ))}
+              </div>
+            )
+          })}
         </section>
         <section>
           <h2 className="on-sky">Simulation</h2>
-          <a className="card level" href="#/simulate">
+          <a className={account && !account.name ? 'card level locked' : 'card level'} href="#/simulate">
             <i className="number"><Character type="database" state="STRUGGLING" size={48} /></i>
             <strong>Build anything, then break it</strong>
-            <span>No budget</span>
+            <span>{account && !account.name ? <><Lock /> Locked</> : 'No budget'}</span>
           </a>
         </section>
       </div>

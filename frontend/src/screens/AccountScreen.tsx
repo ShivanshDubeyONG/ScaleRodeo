@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { signIn, signUp } from '../api.ts'
 
-/** Signing up or in. Both end at the levels, which then show the account's progress. */
-export function AccountScreen({ creating }: { creating: boolean }) {
+/** Signing up or in. Both end at what the player was after, or else at the levels, which then show the account's progress. */
+export function AccountScreen({ creating, next }: { creating: boolean; next: string }) {
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -14,7 +14,7 @@ export function AccountScreen({ creating }: { creating: boolean }) {
     setBusy(true)
     setError('')
     const answer = creating ? signUp(name.trim(), password) : signIn(name.trim(), password)
-    answer.then(() => { location.hash = '#/' }, (e: Error) => {
+    answer.then(() => { location.hash = `#/${next}` }, (e: Error) => {
       setError(e.message)
       setBusy(false)
     })
@@ -42,7 +42,7 @@ export function AccountScreen({ creating }: { creating: boolean }) {
           {error && <p className="bad" role="alert">{error}</p>}
           <button className="main" disabled={busy}>{action}</button>
         </form>
-        <a className="switch" href={creating ? '#/sign-in' : '#/sign-up'}>
+        <a className="switch" href={`#/${creating ? 'sign-in' : 'sign-up'}${next && `?next=${next}`}`}>
           {creating ? 'Already have an account? Sign in' : 'New here? Sign up'}
         </a>
       </div>

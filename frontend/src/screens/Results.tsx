@@ -24,6 +24,12 @@ export function stats(rules: Rules, overall: Overall): Stat[] {
       note: `limit ${rules.delayLimitMs} ms`,
       bad: (overall.p99DelayMs ?? 0) > rules.delayLimitMs,
     },
+    ...(overall.longestWaitSeconds === null ? [] : [{
+      name: 'Longest wait',
+      value: `${overall.longestWaitSeconds} s`,
+      note: `limit ${rules.maxWaitSeconds} s`,
+      bad: overall.longestWaitSeconds >= rules.maxWaitSeconds,
+    }]),
     { name: 'Uptime', value: percent(overall.uptime) },
     ...(overall.failureGoodShare === null ? [] : [{ name: 'Good, during failures', value: percent(overall.failureGoodShare) }]),
     { name: 'Cost', value: `$${overall.cost}`, note: rules.budget ? `budget $${rules.budget}` : undefined },

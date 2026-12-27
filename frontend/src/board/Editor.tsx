@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react'
 import type { Design, Rules } from '../api.ts'
 import { Side } from '../screens/Frame.tsx'
-import { componentName, nodeName, unitOf, whole } from '../names.ts'
+import { abilityOf, componentName, nodeName } from '../names.ts'
 import { Board, type Selection } from './Board.tsx'
 import { Character, familyOf } from './characters.tsx'
 import { add, atLimit, connect, type Edit, removeLink, removeNode, targets } from './edit.ts'
@@ -60,7 +60,7 @@ export function Editor({ rules, design, start, busy, problem, onChange, onTouch,
     if (source) return apply(connect(rules, design, source, id))
     setSelection({ node: id })
     const part = rules.offered.find((c) => c.type === design.nodes.find((n) => n.id === id)?.type)
-    const name = `${nodeName(design, id)}${part ? ` handles ${whole(part.capacity)} ${unitOf(part.type)}/s` : ' selected'}.`
+    const name = `${nodeName(design, id)}${part ? `: ${abilityOf(part)}` : ' selected'}.`
     say(`${name} ${targets(rules, design, id).length ? 'Tap a yellow spot to connect to it.' : 'Nothing new here to connect it to.'}`)
   }
 
