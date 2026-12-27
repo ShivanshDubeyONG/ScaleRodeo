@@ -100,6 +100,19 @@ final class Bottlenecks {
 			add(unfair.getFirst().type(), Reason.UNFAIR, unfair, now, now.unfair());
 		}
 		if (now.old() > 0) {
+			List<ComponentSecond> missing = now.components()
+				.stream()
+				.filter(c -> c.shard() != null && c.shard().inUse() && c.shard().copied() < 1)
+				.toList();
+			if (!missing.isEmpty()) {
+				add(missing.getFirst().type(), Reason.MISSING, missing, now, now.old());
+				return;
+			}
+			List<ComponentSecond> databases = now.components().stream().filter(c -> role(c) == Role.DATABASE).toList();
+			if (databases.size() > 1 && databases.getFirst().shard() == null) {
+				add(databases.getFirst().type(), Reason.ASTRAY, databases, now, now.old());
+				return;
+			}
 			List<ComponentSecond> behind = now.components()
 				.stream()
 				.filter(c -> c.behindSeconds() != null && c.behindSeconds() > problem.maxLagSeconds())

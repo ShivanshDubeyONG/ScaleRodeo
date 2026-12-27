@@ -14,6 +14,7 @@ import game.engine.Design.Link;
 import game.engine.Design.Node;
 import game.engine.DesignCheck;
 import game.engine.Problem;
+import game.engine.Role;
 import game.search.Change.Kind;
 
 /** Every single change to a design that leaves something the player could have submitted. */
@@ -134,6 +135,24 @@ final class Moves {
 			}
 			all.add(change(Kind.ADD, node.id(), nodes, design.links(), added, List.of()));
 		}
+
+		// Behind one database of several, for a copy of only that shard.
+		for (Node database : design.nodes()) {
+			if (role(type) == Role.REPLICA && role(database.type()) == Role.DATABASE) {
+				List<Link> added = new ArrayList<>(List.of(new Link(database.id(), node.id())));
+				design.nodes()
+					.stream()
+					.filter(sharder -> role(sharder.type()) == Role.SHARDER && design.links().contains(new Link(sharder.id(), database.id())))
+					.forEach(sharder -> added.add(new Link(sharder.id(), node.id())));
+				if (added.size() > 1) {
+					all.add(change(Kind.ADD, node.id(), nodes, design.links(), added, List.of()));
+				}
+			}
+		}
+	}
+
+	private Role role(String type) {
+		return components.find(type).role();
 	}
 
 	/** Puts another component that does the same job in this one's place, such as a queue with more room. */
