@@ -2,7 +2,7 @@
 
 Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. Later phases are planned when they arrive.
 
-- **Phase 2, "a reason to return":** being built. **Checkpoints 1 to 4 of 7 are finished.** Checkpoint 5 has not been started. See sections 11 to 17.
+- **Phase 2, "a reason to return":** being built. **Checkpoints 1 to 5 of 7 are finished.** Checkpoint 6 has not been started. See sections 11 to 18.
 - **Phase 1, "is it fun?":** built, approved on 2026-12-27 with the defaults in section 10. **Not passed yet:** the owner put off the 30-student playtest on 2026-12-27 and approved building Phase 2 before it. Its "Done when" in section 1 is unchanged and still open.
 
 # Phase 1
@@ -47,18 +47,19 @@ Details `HANDOFF.md` left open:
 ```
 backend/src/main/java/game/
   engine/     simulation and scoring. Plain Java: no Spring, database or web code
-  search/     change one thing, rerun, compare. Used by review now, bots in Phase 2. Plain Java
+  search/     change one thing, rerun, compare. Used by the review and the bots. Plain Java
   problem/    loads and checks problem files
   play/       web endpoints, design validation, saving attempts
 backend/src/main/resources/
   components.json    capacity, delay, cost, failure and allowed connections per component
   balance.json       score weights, star limits, review limits
   problems/solo/     one file per level, 01.json to 15.json so far
+  problems/casual/   the cases of Casual, one file each
   problems/sandbox.json  traffic, caps and events of Simulation mode
 frontend/src/
   board/      SVG board and characters, tap to place, tap to connect, automatic layout
   replay/     plays the timeline the server returns
-  screens/    level list, level, result and review, Simulation
+  screens/    level list, level, result and review, Casual, Simulation
   names.ts    app, chapter and level names shown to players
 playtest/
   counts.sql  what the playtest is judged by
@@ -213,7 +214,7 @@ Each has a default that applies if you approve the plan as it is.
 2. **Score details.** `MVP.md` gives the 60/20/20 weights but not how points are earned. *Default: the rules in section 4.*
 3. **Solo limits.** `MVP.md` sets timers and test runs only for matches. *Default: no timer and unlimited test runs in Solo.*
 4. **Level 5 source.** The current link is a third-party summary mostly about splitting databases. *Default: use [Figma's own post](https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/), which covers adding read replicas and their limits.*
-5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.* See question 1 in section 17.
+5. **Simulation mode login.** `MVP.md` says login is required, but Phase 1 has none. *Default: open to everyone now, login from Phase 2.* See question 1 in section 18.
 6. **Design samples.** *Resolved: they are in `design/`, as a page and a PDF.*
 7. **Hosting.** *Default: choose after step 6. It must be free or very cheap, and must not sleep when idle. Anything paid is asked about first.* Chosen on 2026-12-27: Railway's 30-day trial, online since 2026-12-27. That address is the Phase 1 demo. The full launch is planned on Render, see checkpoint 7.
 
@@ -352,7 +353,62 @@ What each level leaves out of its source is in its JSON file, under `simplified`
 
 **Level 14, verified on 2026-12-27:** 188 backend tests against PostgreSQL and the production build. Every second and every review of 48 runs, all starts and references of the other fourteen levels and seven of Simulation, the same as before. In a browser at 320, 390 and 1280 px, from the start design through both references to the review. The list goes from 13 to 14 to 15, a guest cannot read, test or submit Level 14, and its three stars gave 30 XP once.
 
-## 17. Phase 2 questions
+## 17. Checkpoint 5: Casual against bots
+
+One player against one opponent, on the same case with the same budget, parts and seed. Guests can play, and nothing has to be cleared first.
+
+**A match.** 30 seconds to read, 5 minutes to build with 2 test runs, then the final test. While building, the player sees the opponent's name and whether it is reading, building, testing or done, nothing more. After submitting come both scores, what decided it, the opponent's design to watch, and the usual review.
+
+**Who wins.** The higher score. When the scores are 2 points apart or less, the cheaper design. For the same cost, a draw.
+
+**Two cases so far,** in turns. They are not Solo levels. Costs in brackets.
+
+| Case | Asks for | Source, read in full | Start | References |
+|---|---|---|---|---|
+| Everyone is back | 95% within 200 ms, for $540 | [Slack, Flannel](https://slack.engineering/flannel-an-application-level-edge-cache-to-make-slack-scale/) | 0 ($160) | 90 ($290) with a cache, 87 ($450) with three replicas |
+| The pile from last night | 98% within 1 second, tasks within 25, for $560 | [GitHub, October 21 analysis](https://github.blog/2018-10-30-oct21-post-incident-analysis/) | 7 ($200) | 96 ($370) with an event stream, 93 ($410) with a queue |
+
+What each case leaves out of its source is in its JSON file, under `simplified`.
+
+**The bot** is the search and the engine that are already there. It starts from the same board, tries one or two changes at a time and keeps what scores better. It only searches with what a player may know, so the hidden part of the final test surprises both. The same seed gives the same design. Average score in the final test over 60 fixed seeds:
+
+| Tries | 1 | 3 | 8 | 20 | 50 |
+|---|---|---|---|---|---|
+| Hidden skill from | 0 | 200 | 400 | 600 | 800 |
+| Everyone is back | 1 | 11 | 25 | 33 | 56 |
+| The pile from last night | 36 | 57 | 76 | 88 | 95 |
+
+**Hidden skill** starts at 300 and moves by 50 with a win or a loss, between 0 and 1000. It decides how many tries the next bot gets, and never leaves the server. All these numbers are in `balance.json`.
+
+**The server keeps the match,** in one table, `casual_match`: case, seed, both designs and scores, when building starts and ends, tests left, outcome, and what it did to the skill. Each change is one statement that checks and writes together, so two tabs cannot get a third test or end a match twice. A guest has one match at a time, and starting again goes back to it. A match belongs to the guest id, so signing up keeps it.
+
+| Call | Does |
+|---|---|
+| `GET /api/casual` | The rules, and the match this player is in |
+| `POST /api/casual` | Starts a match, or goes on with the open one |
+| `GET /api/casual/{id}` | The match. The result only once it is over |
+| `POST /api/casual/{id}/test` | One of the two practice runs |
+| `POST /api/casual/{id}/submit` | The final test |
+
+A match of someone else is "not found". Out of time is a loss, see `DECISIONS.md`.
+
+**Rewards:** one badge, First Casual win. No XP and no chests.
+
+**Share of matches against bots,** for the operator:
+
+```sql
+select count(bot_tries)::float / nullif(count(*), 0) from casual_match;
+```
+
+It is 1 until there are other opponents.
+
+**Verified on 2026-12-27:** 219 backend tests against PostgreSQL and the production build. They cover a win, a loss and a draw, gaps of exactly 2 and 3 points, a deadline that passes, a third test, eight tests and eight submits at once, someone else's match, and the skill and badge counted once. Every second and every review of 48 runs on the Solo levels and Simulation, the same as before. In a browser, whole matches as a new guest at 320, 390 and 1280 px, with a reload while building, both cases, all three endings, the time running out, the opponent's design, and the badge in the profile after signing up. The guest homepage, Levels 1 and 14, accounts, profile and Simulation still work. Phones were emulated. Not yet tried on a real phone, and not online.
+
+**Still open:**
+- With two cases, a player who comes back knows the hidden part. More cases are only new JSON files.
+- The first opponents are weak in "Everyone is back". Even the starting board can win there, when both score about 0 and it is cheaper.
+
+## 18. Phase 2 questions
 
 Each has a default that applies unless the owner says otherwise.
 

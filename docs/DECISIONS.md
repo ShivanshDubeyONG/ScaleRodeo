@@ -93,6 +93,19 @@
 - **Records an early switch left behind are gone for the whole test.** They count as "old" answers, like those of a replica that is behind.
 - **A replay of a board with sharding opens at its databases,** because on a phone they start out of sight.
 
+## Casual
+
+- **Out of time is a loss,** also when the opponent did badly. The plan did not say, and a player who never submitted has no design to compare.
+- **The clock runs on while a player is away.** Coming back goes on with the match. We read the 30 seconds to reconnect in `MVP.md` as meant for live matches, in Phase 4, where someone is waiting.
+- **Nothing runs in the background.** A match that ran out of time is ended the next time its player opens Casual or the match.
+- **The result comes right after submitting,** even if the opponent still seemed to be building. Its design is ready from the start, so waiting would be for show. When it looks busy or done comes from the seed.
+- **A bot searches only with what players know.** Otherwise it would be ready for failures that nobody could see coming.
+- **Hidden skill is the sum of what each match did to it,** never a number of its own, so it cannot count a match twice.
+- **A test run is only used up by a board that can run.**
+- **Cases take turns,** so nobody gets the same one twice in a row.
+- **The board being built is kept in the browser tab.** The match, the clock and the tests left are kept by the server.
+- **Saved designs of other players as opponents wait for Phase 3,** as in `MVP.md`.
+
 ## Board
 
 - **The board lays itself out**, one step for each move that traffic can make: down on a phone, to the right on a wide screen. Connecting never moves anything, and there is nothing to drag.
@@ -107,7 +120,7 @@
 ## Look
 
 - **Colours, sizes, scenery and five of the characters** come straight from the samples in `design/`. CDN, worker, read replica and object storage are new drawings in the same style.
-- **Not taken from the samples:** the match timer, rival, arena, limited tests and cache variants. They belong to later phases. The rate limiter came with Level 7. The clock in the bar shows the second of the replay instead.
+- **Not taken from the samples:** arena, ranks and cache variants. They belong to later phases. The match timer, rival and limited tests came with Casual. The rate limiter came with Level 7. The clock in the bar shows the second of the replay instead.
 - **On a phone the white bar opens the story, traffic or results** over the board. On a wide screen they are always beside it.
 - **Simulation has nine parts**, too many for one row on a phone, so there the tray folds away.
 - **Fonts** are Bungee and Rubik, as in the samples, served by the app itself. Their licence is next to them.
