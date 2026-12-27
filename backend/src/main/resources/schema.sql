@@ -24,3 +24,31 @@ create table if not exists account (
 );
 
 create unique index if not exists account_name on account (lower(name));
+
+-- One Casual match. The server keeps the time and the tests. A player's hidden skill is where everyone starts plus all
+-- of their skill changes, so it cannot count a match twice. bot_tries is null when the opponent is not a bot.
+create table if not exists casual_match (
+    id uuid primary key,
+    guest_id uuid not null references guest (id),
+    case_id text not null,
+    seed bigint not null,
+    build_at timestamptz not null,
+    ends_at timestamptz not null,
+    tests_left int not null check (tests_left >= 0),
+    opponent text not null,
+    opponent_design jsonb not null,
+    opponent_score int not null,
+    opponent_cost int not null,
+    bot_tries int,
+    design jsonb,
+    score int,
+    cost int,
+    outcome text,
+    skill_change int not null default 0,
+    finished_at timestamptz
+);
+
+create index if not exists casual_match_guest on casual_match (guest_id);
+
+-- One match at a time, also from two tabs at once.
+create unique index if not exists casual_match_open on casual_match (guest_id) where outcome is null;

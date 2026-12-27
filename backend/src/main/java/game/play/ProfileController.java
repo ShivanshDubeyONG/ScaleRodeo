@@ -25,11 +25,14 @@ class ProfileController {
 
 	private final Levels levels;
 
+	private final Matches matches;
+
 	private final Balance balance;
 
-	ProfileController(Attempts attempts, Levels levels, Balance balance) {
+	ProfileController(Attempts attempts, Levels levels, Matches matches, Balance balance) {
 		this.attempts = attempts;
 		this.levels = levels;
+		this.matches = matches;
 		this.balance = balance;
 	}
 
@@ -40,7 +43,8 @@ class ProfileController {
 			return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
 				.body(new Rejection(List.of(new Issue("signed_out", "Sign in to see your profile."))));
 		}
-		Progress progress = Progress.of(balance.progress(), levels.all(), attempts.best(account.get().guestId()));
+		Progress progress = Progress.of(balance.progress(), levels.all(), attempts.best(account.get().guestId()),
+				matches.wins(account.get().guestId()));
 		return ResponseEntity.ok(new ProfileView(account.get().name(), progress));
 	}
 }

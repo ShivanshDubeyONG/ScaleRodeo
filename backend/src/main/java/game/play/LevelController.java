@@ -18,8 +18,6 @@ import game.engine.Components;
 import game.engine.Design;
 import game.engine.DesignCheck;
 import game.engine.Engine;
-import game.engine.InvalidDesignException;
-import game.engine.InvalidDesignException.Issue;
 import game.engine.Problem;
 import game.engine.Problem.Flow;
 import game.engine.Problem.Kind;
@@ -54,6 +52,22 @@ class LevelController {
 			double queriesPerRead, double queriesPerWrite, double distanceMs, int maxWaitSeconds, int fairWithinSeconds,
 			Popular busiest, Move move, boolean uniqueIds, double delayLimitMs, double target, int budget, int goodCost, List<Component> offered, Map<String, Integer> limits,
 			List<String> entryPoints, Design startingDesign, Integer bestScore, int bestStars) {
+
+		/** @param own the player's best result, null if there is none */
+		static LevelView of(Level level, Components components, Best own) {
+			return new LevelView(level.id(), level.number(), level.title(), level.story(), level.goal(), level.seconds(),
+					level.flows(), level.queriesPerRead(), level.queriesPerWrite(), level.distanceMs(), level.maxWaitSeconds(), level.fairWithinSeconds(),
+					busiest(level), level.move(), level.known().uniqueIds(), level.delayLimitMs(), level.target(), level.budget(), level.goodCost(),
+					level.offered().stream().map(components::find).toList(), level.limits(),
+					components.entryPoints(), level.startingDesign(),
+					own == null ? null : own.score(), own == null ? 0 : own.stars());
+		}
+
+		/** One item that many ask for is part of the story, so the player may see it. Otherwise null. */
+		private static Popular busiest(Level level) {
+			Popular popular = level.popular().get(Kind.READ);
+			return popular != null && popular.items() == 1 ? popular : null;
+		}
 	}
 
 	/** No score: it would leave out the hidden parts and mislead. */
@@ -100,14 +114,7 @@ class LevelController {
 
 	@GetMapping("/{id}")
 	LevelView show(@PathVariable String id, HttpServletRequest request) {
-		Level level = level(id);
-		Best own = best(request).get(id);
-		return new LevelView(level.id(), level.number(), level.title(), level.story(), level.goal(), level.seconds(),
-				level.flows(), level.queriesPerRead(), level.queriesPerWrite(), level.distanceMs(), level.maxWaitSeconds(), level.fairWithinSeconds(),
-				busiest(level), level.move(), level.known().uniqueIds(), level.delayLimitMs(), level.target(), level.budget(), level.goodCost(),
-				level.offered().stream().map(components::find).toList(), level.limits(),
-				components.entryPoints(), level.startingDesign(),
-				own == null ? null : own.score(), own == null ? 0 : own.stars());
+		return LevelView.of(level(id), components, best(request).get(id));
 	}
 
 	@PostMapping("/{id}/test")
@@ -131,10 +138,7 @@ class LevelController {
 	}
 
 	private Result run(Design design, Problem problem, long seed) {
-		List<Issue> issues = DesignCheck.all(design, problem, components);
-		if (!issues.isEmpty()) {
-			throw new InvalidDesignException(issues);
-		}
+		DesignCheck.require(design, problem, components);
 		return engine.run(design, problem, seed);
 	}
 
@@ -145,12 +149,6 @@ class LevelController {
 			Guests.mustBeSignedIn();
 		}
 		return level;
-	}
-
-	/** One item that many ask for is part of the story, so the player may see it. Otherwise null. */
-	private static Popular busiest(Level level) {
-		Popular popular = level.popular().get(Kind.READ);
-		return popular != null && popular.items() == 1 ? popular : null;
 	}
 
 	private Map<String, Best> best(HttpServletRequest request) {
