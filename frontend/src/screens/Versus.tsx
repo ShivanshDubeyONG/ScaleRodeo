@@ -54,12 +54,14 @@ interface Props {
   result: MatchResult
   name: string
   error: string
+  /** The Supply Crate, if this match earned one. */
+  crate: ReactNode
   /** The button to look at the other design. */
   other: ReactNode
 }
 
 /** Who won, why, and both designs next to each other. */
-export function Versus({ result, name, error, other }: Props) {
+export function Versus({ result, name, error, crate, other }: Props) {
   const { you, opponent, badge, rating } = result
   return (
     <div className="versus">
@@ -68,6 +70,7 @@ export function Versus({ result, name, error, other }: Props) {
       <p>{why(result, name)}</p>
       {rating && <RatingChange {...rating} />}
       {badge && <Earned badge={badge} />}
+      {crate}
       <table>
         <thead>
           <tr><td /><th scope="col">You</th><th scope="col">{name}</th></tr>

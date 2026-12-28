@@ -221,6 +221,8 @@ export interface Lobby {
   open: OpenMatch | null
   /** The last one, if its time ran out. */
   missed: { id: string; opponent: string } | null
+  /** The match with a Supply Crate that is still closed, if there is one. */
+  crate: OpenMatch | null
   readSeconds: number
   /** Components to pick before building, 0 if the case comes with them. */
   picks: number
@@ -248,6 +250,12 @@ export interface Played extends TestResult {
   score: FinalResult['score']
 }
 
+/** What a player may pick in place of a basic part. */
+export interface Variant {
+  part: Part
+  insteadOf: string
+}
+
 export interface MatchResult {
   outcome: 'WIN' | 'LOSS' | 'DRAW'
   reason: 'SCORE' | 'COST' | 'EVEN' | 'TIME'
@@ -259,6 +267,8 @@ export interface MatchResult {
   source: FinalResult['source']
   /** Earned with this match. */
   badge: string | null
+  /** Earned with this match. What was in it is missing while it is closed. */
+  crate: { variant: Variant | null } | null
   /** Only in Ranked. */
   rating: { before: number; after: number; arenaBefore: number; arenaAfter: number } | null
 }
@@ -272,7 +282,7 @@ export interface Match {
   /** Both ratings are from when the match began, and only there in Ranked. */
   rating: number | null
   /** Only in arenas where players pick components. The opponent's picks stay secret. */
-  picking: { most: number; from: string[]; picks: string[] } | null
+  picking: { most: number; from: string[]; picks: string[]; variant: Variant | null } | null
   opponent: { name: string; status: 'READING' | 'PICKING' | 'BUILDING' | 'TESTING' | 'DONE'; rating: number | null }
   problem: Level
   /** Missing until the match is over. */
@@ -424,6 +434,7 @@ export const getLobby = (mode: Mode) => call<Lobby>(`/${mode}`)
 export const startMatch = (mode: Mode) => call<OpenMatch>(`/${mode}`, {})
 export const getMatch = (mode: Mode, id: string) => call<Match>(`/${mode}/${encodeURIComponent(id)}`)
 export const pickInMatch = (mode: Mode, id: string, picks: string[]) => call<Match>(`/${mode}/${encodeURIComponent(id)}/pick`, { picks })
+export const openCrate = (mode: Mode, id: string) => call<Match>(`/${mode}/${encodeURIComponent(id)}/crate`, {})
 export const testInMatch = (mode: Mode, id: string, design: Design) => call<TestResult>(`/${mode}/${encodeURIComponent(id)}/test`, design)
 export const submitInMatch = (mode: Mode, id: string, design: Design) => call<Match>(`/${mode}/${encodeURIComponent(id)}/submit`, design)
 export const getDaily = () => call<Daily>('/daily')

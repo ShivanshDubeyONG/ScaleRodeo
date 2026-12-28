@@ -199,11 +199,22 @@ i.number { background: #ffe1d8; }
 .pool [aria-pressed='true'] { background: var(--yellow); outline: 4px solid #fff; }
 .pool [aria-pressed='true']::after { content: ''; position: absolute; right: 11px; bottom: 8px; width: 7px; height: 13px; border: solid var(--ink); border-width: 0 4px 4px 0; transform: rotate(45deg); }
 .count { font-size: 17px; }
+.variants { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 6px 0; }
+.variants button { width: 100%; min-height: 48px; padding: 3px 6px; display: grid; align-content: center; font-size: 15px; line-height: 1.15; }
+.variants small { font-size: 13px; font-weight: 500; }
+.variants [aria-pressed='true'] { background: var(--yellow); }
 .versus .rating { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 10px; }
 .versus .rating strong { font: 400 24px/1.1 Bungee, sans-serif; }
 .versus h2 { font: 400 26px/1.1 Bungee, sans-serif; overflow-wrap: anywhere; }
 .versus .earned .tag { background: var(--yellow); }
 .versus .earned a { display: inline-block; padding: 6px 0; font-weight: 700; }
+.crate { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 4px 12px; margin-top: 12px; padding: 10px; background: #e8eef7; border: 3px solid var(--ink); border-radius: 14px; }
+.crate h3 { font: 400 19px/1.1 Bungee, sans-serif; margin: 4px 0; }
+.crate p { font-size: 15px; line-height: 1.3; }
+.crate p + p { margin-top: 5px; }
+.crate .tag { background: var(--yellow); }
+.crate a { display: inline-block; padding: 8px 0 2px; font-weight: 700; }
+.crate button { margin-top: 8px; }
 .versus table { width: 100%; margin: 10px 0 12px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .versus th { font-size: 15px; font-weight: 400; text-align: left; }
 .versus thead th[scope='col'] { font-weight: 700; text-align: right; padding-left: 10px; overflow-wrap: anywhere; }

@@ -44,6 +44,12 @@ export function LobbyScreen({ mode }: { mode: Mode }) {
             <a className="button" href={`#/${mode}/${lobby.missed.id}`}>See the result</a>
           </section>
         )}
+        {lobby?.crate && (
+          <section className="card missed" role="status">
+            <p><strong>Your Supply Crate is still closed.</strong> You earned it with your first win.</p>
+            <a className="button" href={addressOf(lobby.crate)}>Go and open it</a>
+          </section>
+        )}
         {lobby?.standing && (
           <section className="card standing">
             <h2>Arena {lobby.standing.arena}</h2>

@@ -4,13 +4,14 @@ import { Board } from '../board/Board.tsx'
 import { Character, familyOf } from '../board/characters.tsx'
 import { cost } from '../board/edit.ts'
 import { Editor, Parts } from '../board/Editor.tsx'
-import { componentName, inPlainNames, MODES } from '../names.ts'
+import { componentName, inPlainNames, MODES, whole } from '../names.ts'
 import { Replay } from '../replay/Replay.tsx'
 import { ChallengeFriend } from './ChallengeScreen.tsx'
 import { Hud, Side } from './Frame.tsx'
 import { Brief, goal, Waiting } from './LevelScreen.tsx'
 import { Locked } from './Locked.tsx'
 import { percent, Results } from './Results.tsx'
+import { SupplyCrate } from './SupplyCrate.tsx'
 import { headlineOf, Versus } from './Versus.tsx'
 
 /** How often to ask what the opponent is doing. It also puts the clock right. */
@@ -128,7 +129,7 @@ interface PickingProps {
 /** Every tap is saved at once, so there is nothing to confirm and nothing to lose. */
 function Picking({ mode, match, picking, clock, refresh }: PickingProps) {
   const { id, problem } = match
-  const { most, from } = picking
+  const { most, from, variant } = picking
   const [picks, setPicks] = useState(picking.picks)
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
@@ -136,8 +137,17 @@ function Picking({ mode, match, picking, clock, refresh }: PickingProps) {
   const saving = useRef<Promise<unknown>>(Promise.resolve())
   const free = problem.offered.filter((part) => !from.includes(part.type))
 
+  /** What is picked for this tile: the part on it, or this player's variant of it. */
+  const chosen = (type: string) => picks.find((each) => each === type || (type === variant?.insteadOf && each === variant.part.type))
+  const partOf = (type: string) => (type === variant?.part.type ? variant.part : problem.offered.find((part) => part.type === type)!)
+  const choice = variant && chosen(variant.insteadOf)
+
   function toggle(type: string) {
-    const next = picks.includes(type) ? picks.filter((each) => each !== type) : [...picks, type]
+    const picked = chosen(type)
+    save(picked ? picks.filter((each) => each !== picked) : [...picks, type])
+  }
+
+  function save(next: string[]) {
     setPicks(next)
     setError('')
     saving.current = saving.current.then(() => pickInMatch(mode, id, next)).catch((e: Error) => {
@@ -152,13 +162,14 @@ function Picking({ mode, match, picking, clock, refresh }: PickingProps) {
       <div className="stage pool">
         <ul>
           {from.map((type) => {
-            const picked = picks.includes(type)
+            const picked = !!chosen(type)
+            const shown = partOf(chosen(type) ?? type)
             return (
               <li key={type}>
                 <button type="button" className={familyOf(type)} aria-pressed={picked} disabled={!picked && picks.length === most} onClick={() => toggle(type)}>
-                  <i className="art"><Character type={type} size={52} /></i>
-                  <span>{componentName(type)}</span>
-                  <small>${problem.offered.find((part) => part.type === type)?.cost}</small>
+                  <i className="art"><Character type={shown.type} size={52} /></i>
+                  <span>{componentName(shown.type)}</span>
+                  <small>${shown.cost}</small>
                 </button>
               </li>
             )
@@ -171,6 +182,16 @@ function Picking({ mode, match, picking, clock, refresh }: PickingProps) {
       </Side>
       <div className="panel">
         <p className="count" role="status"><strong>{picks.length} of {most} picked.</strong> {picks.length < most ? 'The rest is drawn for you.' : 'Tap one to take it back.'}</p>
+        {variant && choice && (
+          <div className="variants" role="group" aria-label={`Which ${componentName(variant.insteadOf).toLowerCase()}`}>
+            {[variant.insteadOf, variant.part.type].map(partOf).map((part) => (
+              <button key={part.type} type="button" aria-pressed={choice === part.type} onClick={() => save(picks.map((each) => (each === choice ? part.type : each)))}>
+                <span>{componentName(part.type)}, ${part.cost}</span>
+                <small>Room for {whole(part.holds)} items</small>
+              </button>
+            ))}
+          </div>
+        )}
         <p className={error ? 'note failed' : 'note'}>{error || `You also have ${free.map((part) => `the ${componentName(part.type).toLowerCase()}`).join(' and ')}. ${match.opponent.name} cannot see your picks. Building starts in ${clock}.`}</p>
       </div>
     </main>
@@ -289,6 +310,7 @@ function Over({ mode, match, result }: { mode: Mode; match: Match; result: Match
   const [watched, setWatched] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [crate, setCrate] = useState(result.crate)
   const played = theirs || !you ? result.opponent : you
 
   function again() {
@@ -306,6 +328,7 @@ function Over({ mode, match, result }: { mode: Mode; match: Match; result: Match
       result={result}
       name={opponent.name}
       error={error}
+      crate={crate && <SupplyCrate mode={mode} id={match.id} variant={crate.variant} onOpen={(variant) => setCrate({ variant })} />}
       other={you && (
         <>
           <button type="button" onClick={() => { setTheirs(!theirs); setOpen(false) }}>

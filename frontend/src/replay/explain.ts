@@ -1,6 +1,6 @@
 import type { ComponentSecond, Design, Rules, Second } from '../api.ts'
 import { answers } from '../board/PartCard.tsx'
-import { copied, lastId, holdsPeople, holdsTasks, nodeName, recordsOf, STATES, unitOf, whole } from '../names.ts'
+import { copied, lastId, holdsPeople, holdsTasks, isCache, nodeName, recordsOf, STATES, unitOf, whole } from '../names.ts'
 
 const unit = (c: ComponentSecond) => unitOf(c.type)
 const total = (some: ComponentSecond[], what: (c: ComponentSecond) => number) => some.reduce((sum, c) => sum + what(c), 0)
@@ -112,7 +112,7 @@ export function explain(design: Design, moment: Second, rules: Rules): string {
     // A server waiting on something slow has room for less, so the slow one is the real problem.
     const normal = rules.offered.find((c) => c.type === worst.type)?.capacity ?? worst.capacity
     const slowest = moment.components
-      .filter((c) => ['database', 'nosql-database', 'read-replica', 'cache', 'object-storage'].includes(c.type))
+      .filter((c) => isCache(c.type) || ['database', 'nosql-database', 'read-replica', 'object-storage'].includes(c.type))
       .sort((a, b) => b.delayMs - a.delayMs)[0]
     const stuck = worst.type === 'app-server' && worst.capacity < normal * 0.9 && slowest?.delayMs > 100
     const arrive = `${whole(worst.received)} ${unit(worst)} arrive, it can handle ${whole(worst.capacity)}.`
@@ -162,7 +162,7 @@ export function explain(design: Design, moment: Second, rules: Rules): string {
     const alone = !moment.components.some((c) => c.type === down.type && c.state !== 'DOWN')
     return without + (alone && moment.failed >= 1 ? `Nothing else can do its work, so ${whole(moment.failed)} requests fail.` : 'The rest are covering for it.')
   }
-  const cache = moment.components.find((c) => c.type === 'cache' && c.hitShare !== null)
+  const cache = moment.components.find((c) => isCache(c.type) && c.hitShare !== null)
   if (cache && cache.hitShare! < 0.5) return `${nodeName(design, cache.id)} had ${Math.round(cache.hitShare! * 100)}% of what it was asked for. The rest goes to the ${design.nodes.some((n) => n.type === 'read-replica') ? 'replicas' : 'database'}.`
   if (rules.uniqueIds && shards.length > 1) return 'Everything is keeping up. Every record has a number of its own.'
   if (shards.length > 1) return `Everything is keeping up. ${shardLoads(design, shards, rules)}`

@@ -18,6 +18,7 @@ const FAMILIES: Record<string, Family> = {
   database: 'storage',
   'nosql-database': 'storage',
   cache: 'storage',
+  'big-cache': 'storage',
   'lease-cache': 'storage',
   'read-replica': 'storage',
   'object-storage': 'storage',
@@ -445,6 +446,20 @@ const Cache: Drawing = ({ state }) => {
   )
 }
 
+/** The cache with a full bag on each side. */
+const BigCache: Drawing = ({ state }) => (
+  <>
+    {[4, 172].map((x) => (
+      <g key={x}>
+        <rect x={x + 8} y={62} width={32} height={32} rx={7} fill={gear(state, '#5CE1FF', OFF.light)} transform={`rotate(${x === 4 ? -10 : 10} ${x + 24} 78)`} />
+        <rect x={x} y={88} width={64} height={92} rx={14} fill={gear(state, '#2f7bff')} />
+        <path d={`M${x + 4} 112 H${x + 60}`} fill="none" strokeWidth={6} />
+      </g>
+    ))}
+    <Cache state={state} />
+  </>
+)
+
 /** The cache with one ticket to give out: whoever has it fetches, the others wait. */
 const LeaseCache: Drawing = ({ state }) => (
   <>
@@ -756,6 +771,7 @@ const DRAWINGS: Record<string, Drawing> = {
   'read-replica': ReadReplica,
   'object-storage': ObjectStorage,
   cache: Cache,
+  'big-cache': BigCache,
   'lease-cache': LeaseCache,
   sharding: Sharding,
   'data-service': DataService,

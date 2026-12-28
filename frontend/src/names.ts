@@ -9,6 +9,7 @@ const COMPONENTS: Record<string, string> = {
   'nosql-database': 'NoSQL database',
   'load-balancer': 'Load balancer',
   cache: 'Cache',
+  'big-cache': 'Big Cache',
   cdn: 'CDN',
   'object-storage': 'Object storage',
   'read-replica': 'Read replica',
@@ -35,6 +36,7 @@ const ROLES: Record<string, string> = {
   'nosql-database': 'Add more of them and they share the work. Each read counts as two',
   'load-balancer': 'Sends requests to a free server',
   cache: 'Tiny and quick, remembers what is popular',
+  'big-cache': 'A cache with room for far more',
   cdn: 'Keeps copies of files close to the users',
   'object-storage': 'Holds big files for little money',
   'read-replica': 'A copy of the database, only for reading',
@@ -92,6 +94,8 @@ export const holdsTasks = (type: string) => type === 'queue' || type === 'event-
 export const holdsPeople = (type: string) => type === 'waiting-room' || type === 'fair-queue'
 
 export const limitsCallers = (type: string) => type === 'rate-limiter' || type === 'api-gateway'
+/** Not the lease cache, which only the levels about it have. */
+export const isCache = (type: string) => type === 'cache' || type === 'big-cache'
 export const isDatabase = (type: string) => type === 'database' || type === 'nosql-database'
 
 /** A read can take many queries, so a database has its own unit. */
@@ -105,7 +109,8 @@ export function abilityOf(part: Part): string {
   if (holdsTasks(part.type)) return `Room for ${whole(part.holds)} tasks`
   if (holdsPeople(part.type)) return `Lets in ${whole(part.admits)}/s`
   if (limitsCallers(part.type)) return `${whole(part.admits)}/s for each caller`
-  return `${whole(part.capacity)} ${unitOf(part.type)}/s`
+  const ability = `${whole(part.capacity)} ${unitOf(part.type)}/s`
+  return isCache(part.type) ? `${ability}, room for ${whole(part.holds)} items` : ability
 }
 
 /** Never rounded up to 100%, because the last records matter too. */
