@@ -5,6 +5,9 @@ import { Hills } from '../board/Scenery.tsx'
 import { APP_NAME, CHAPTERS } from '../names.ts'
 import { Lock } from './Locked.tsx'
 import { Stars } from './Stars.tsx'
+import { WideHome } from './WideHome.tsx'
+
+const WIDE = matchMedia('(min-width: 960px)')
 
 export function LevelList() {
   const [levels, setLevels] = useState<LevelSummary[]>()
@@ -12,6 +15,7 @@ export function LevelList() {
   /** Requests and challenges from friends that wait for an answer. */
   const [waiting, setWaiting] = useState(0)
   const [error, setError] = useState('')
+  const [wide, setWide] = useState(WIDE.matches)
   const failed = (e: Error) => setError(e.message)
 
   useEffect(() => {
@@ -20,6 +24,12 @@ export function LevelList() {
       if (found.name) getFriends().then(({ players, challenges }) => setWaiting(players.filter((each) => each.relation === 'RECEIVED').length + challenges.length), () => undefined)
     }, failed)
     getLevels().then(setLevels, failed)
+  }, [])
+
+  useEffect(() => {
+    const update = () => setWide(WIDE.matches)
+    WIDE.addEventListener('change', update)
+    return () => WIDE.removeEventListener('change', update)
   }, [])
 
   /** The levels are asked for again, so nothing of this account stays on the screen. */
@@ -31,6 +41,8 @@ export function LevelList() {
       return getLevels().then(setLevels)
     }).catch(failed)
   }
+
+  if (wide) return <WideHome levels={levels} account={account} waiting={waiting} error={error} leave={leave} />
 
   const guest = account && !account.name
   const next = levels?.find((level) => !level.locked && level.bestStars === 0)
