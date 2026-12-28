@@ -1,6 +1,6 @@
 # Scale Rodeo
 
-A 1v1 system design game. Right now: Solo Levels 1 to 15, where you build, test and submit your own designs, then get a review of what to change. In Casual you get 5 minutes to build a better system than a bot. In Ranked you get 3 minutes, and the result moves your rating. It needs an account and a star at Level 5. Daily Bug is one broken system a day, with one try to pick the best fix. Play Casual and Levels 1 to 5 as a guest, or sign up for the rest and to keep your progress, XP and badges. In Simulation, which also needs an account, you set the traffic, build your own system and break it while it runs. See [the plan](docs/PLAN.md) for what comes next.
+A 1v1 system design game. Right now: Solo Levels 1 to 15, where you build, test and submit your own designs, then get a review of what to change. In Casual you get 5 minutes to build a better system than a bot. In Ranked you get 3 to 7 minutes, and the result moves your rating through three arenas. In the third you pick your own parts. It needs an account and a star at Level 5. Daily Bug is one broken system a day, with one try to pick the best fix. Play Casual and Levels 1 to 5 as a guest, or sign up for the rest and to keep your progress, XP and badges. In Simulation, which also needs an account, you set the traffic, build your own system and break it while it runs. See [the plan](docs/PLAN.md) for what comes next.
 
 Needs Java 25, Node 22 and PostgreSQL 18. Commands are for PowerShell, from the project folder.
 

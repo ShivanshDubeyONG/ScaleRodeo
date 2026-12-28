@@ -157,6 +157,11 @@
 - **The case from longest ago comes next,** and not the number of matches played, because that gave the same case again whenever cases were added.
 - **The two new cases have a tighter budget, $340,** so a player has to find the weak spot and cannot pay for every fix at once.
 - **"Adding it all up again" has enough visible traffic for two servers.** With less, the strongest bot saved money on a server, failed the hidden rush and was worse than the weakest. It also starts with one server too many, so a stronger bot has something to improve.
+- **An arena is left at exactly 50 points below its line,** so 850 drops and 851 stays. Every match keeps its arena, because the rating alone cannot say whether someone with 870 is on the way up or down.
+- **Missing picks are drawn when the time is up,** as in Clash Royale, so nobody builds with two parts because of a slow connection.
+- **NoSQL database and API gateway came with Arena 3,** because `MVP.md` unlocks them there and the pool needs about ten parts. A NoSQL read counts as two, or it would be better than the database at everything.
+- **Bots belong to an arena.** The new ones can add a queue with its worker as one idea and see progress below a score of 1. Arena 1 keeps its search, because its calibration was finished.
+- **A bot picks before it builds,** with less thinking than it builds with, and does not change its picks afterwards. A player cannot either.
 
 ## Release
 

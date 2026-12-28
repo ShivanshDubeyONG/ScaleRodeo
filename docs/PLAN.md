@@ -538,7 +538,7 @@ Everything `MVP.md` lists for Phase 3, one checkpoint at a time. Each runs and p
 1. [x] **One Ranked match in Arena 1,** from start to end, with a rating. Section 23.
 2. [x] **Two more Ranked cases for Arena 1,** taking turns with the first. Section 24.
 3. [x] **Ranked bots that fit their rating.** Section 25.
-4. [ ] Arenas 2 and 3, with their own cases, component picking from Arena 3, and leaving an arena only 50 points below its line.
+4. [x] **Arenas 2 and 3,** with their own cases, component picking from Arena 3, and leaving an arena only 50 points below its line. Section 26.
 5. [ ] Chests, variants and boosters.
 6. [ ] Friends, challenge links and leaderboards, and the rating in the profile.
 7. [ ] The 55% fairness check and the phase check.
@@ -586,7 +586,7 @@ The first bot scores 72.5 on average over 60 fixed seeds. The untouched board wi
 Phones were emulated. A copy of the saved local data kept every attempt, guest and match after the new columns were added.
 
 **Still open:**
-- From 900 points a player still plays Arena 1, until Arena 2 exists.
+- From 900 points a player still played Arena 1. Section 26 changed that.
 - Stronger bots were barely better on this case. Section 25 changed that.
 - The 55% fairness check has not been done.
 
@@ -682,3 +682,51 @@ The same with 60 other seeds, which were not used to find the cause:
 - On "Adding it all up again" bots from 700 points are nearly alike.
 - At 1200 a bot still misses the goal of "More players than planned" in 22 of 60 matches.
 - The 55% check, equal bots with and without a full collection, has not been done. It is its own checkpoint, after the items exist.
+
+## 26. Checkpoint 4: Arenas 2 and 3
+
+| Arena | Opens at | Left at | Build | Parts |
+|---|---|---|---|---|
+| 1 | 0 | never | 3 minutes | 6, all given |
+| 2 | 900 | 850 | 5 minutes | 9, all given |
+| 3 | 1050 | 1000 | 7 minutes | 12: app server, database and 4 picks out of 10 |
+
+**Up and down.** Reaching a line opens the arena for the next match. Someone in Arena 2 stays there with 851 and drops with 850, and then needs 900 again. The match keeps the arena it was played in, and the result says when the next one is somewhere else. Matches from before this checkpoint count as Arena 1.
+
+**The cases.** Both ask for 95% within 300 ms, for at most $500. The sources were read in full.
+
+| Arena | Case | Source | Start | References, over 50 seeds |
+|---|---|---|---|---|
+| 2 | Seen by everyone, later | [Flickr, 2008](https://code.flickr.net/2008/09/26/flickr-engineers-do-it-offline/) | The front of a photo site, nothing for slow tasks. 0 | Queue, 3 workers and a cache, $420: 95 to 99. With a read replica instead, $440: 97 |
+| 3 | Every word, forever | [Discord, 2017](https://discord.com/blog/how-discord-stores-billions-of-messages) | Empty board | API gateway, 5 servers, 2 NoSQL databases, $410: 98 to 99. Rate limiter, load balancer, 5 servers, cache, 1 database, $385: 99 |
+
+**Two new parts,** which `MVP.md` lists for Arena 3. They are data for the same engine:
+- **NoSQL database:** several of them share all the work, writes too. Each read counts as two.
+- **API gateway:** a rate limiter that also notices when a server is down.
+
+**Picking** comes after reading and takes 30 seconds. Every tap is saved, so a reload keeps the picks and the clock. When the time is up, missing picks are drawn at random, the same after every reload. From then on only the picks and the two free parts can be built, tested or submitted. The opponent's picks are not in any answer before the result.
+
+**The call:** `POST /api/ranked/{id}/pick` with `{"picks": [...]}`. Too many, twice the same or not on offer is 422. Before or after picking it is 409.
+
+**Bots** get the same 4 picks, budget and visible traffic, and choose their picks before they build. The two new arenas have bots of their own, because the search from Arena 1 found almost nothing here: a queue and its worker cannot be added one at a time, and a half-built system scores 0 however much it helps. These bots may add such a pair as one idea, and with equal scores they prefer the design that answers more requests. Arena 1 and Casual bots score exactly as before.
+
+Median score of the bot, then its matches with the goal met, out of 60:
+
+| Rating | Arena 2 | | Rating | Arena 3 |
+|---|---|---|---|---|
+| 860 | 48.5, 3 | | 1010 | 60.5, 11 |
+| 900 | 63.5, 3 | | 1050 | 70, 12 |
+| 1100 | 85.5, 9 | | 1200 | 73, 19 |
+| 1300 | 90, 13 | | 1400 | 75, 23 |
+
+**Verified on 2026-12-28:** 301 backend tests against PostgreSQL in one clean run, and the production build. In a browser:
+- **At 390x844, 320x568, 480x320 and 1280x800:** the lines 899, 900, 1049 and 1050 in the lobby, both cases built by hand to 95 or more, a reload while picking and while building, the result that opens Arena 2 and the one that drops to Arena 1, and a saved opponent in both arenas. A bot came where nobody had played yet.
+- **At 390x844** reading, picking and building also followed each other on the real clock.
+- **The pick screen** also at 360x740 and 844x390.
+
+Phones were emulated. A copy of the saved local data kept every account, attempt, guest and match after the new columns were added.
+
+**Still open:**
+- Each new arena has one case, so it comes every time. A second one makes them take turns without a code change.
+- For a player who hands in the untouched Arena 2 board, the review cannot suggest a queue, because it tries one part at a time.
+- The 55% fairness check has not been done.
