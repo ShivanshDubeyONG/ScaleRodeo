@@ -85,5 +85,6 @@
       }
     ]
   },
+  "crate": { "gives": "big-cache", "insteadOf": "cache" },
   "social": { "boardRows": 50, "recentMatches": 10 }
 }

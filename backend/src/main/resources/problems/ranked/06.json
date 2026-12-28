@@ -1,0 +1,116 @@
+{
+  "id": "ranked-6",
+  "number": 6,
+  "chapter": 3,
+  "needsAccount": true,
+  "title": "Five days of logs",
+  "story": "Copperlog keeps the logs of many small apps in blocks. When something breaks, engineers look back over the last five days, so 4 of 5 reads are for one of the same 25,000 blocks. The rest are for older ones that hardly anyone opens twice. Every read takes 3 queries. There is no system yet, only an empty board. At second 30 a new group of customers moves in, and the reads double.",
+  "goal": "Answer at least 95% of requests within 300 ms, on a system you build from nothing.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 4506,
+  "flows": [
+    { "kind": "READ", "perSecond": 700, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 150, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 700, "from": 30, "to": 90 }
+  ],
+  "hiddenFlows": [
+    { "kind": "READ", "perSecond": 150, "from": 50, "to": 58 }
+  ],
+  "popular": {
+    "READ": { "share": 0.8, "items": 25000 }
+  },
+  "queriesPerRead": 3,
+  "queriesPerWrite": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "app-server", "from": 68, "to": 78, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 480,
+  "goodCost": 380,
+  "offered": ["app-server", "database", "rate-limiter", "api-gateway", "load-balancer", "cdn", "cache", "nosql-database", "read-replica", "object-storage", "queue", "worker"],
+  "limits": { "database": 1 },
+  "startingDesign": {
+    "nodes": [],
+    "links": []
+  },
+  "source": {
+    "title": "How we scaled Grafana Cloud Logs' memcached cluster to 50TB and improved reliability, by Danny Kopping, Grafana Labs",
+    "url": "https://grafana.com/blog/how-we-scaled-grafana-cloud-logs-memcached-cluster-to-50tb-and-improved-reliability"
+  },
+  "lesson": "A cache only helps as far as it has room. If people keep opening more blocks than fit, most reads go past it to the database, and the money for the cache is close to wasted. Then there are two ways out: a cache with room for all of them, or no cache and copies of the database, because nearly all of the work here is reading. Before you add a cache, ask how much people really come back to.",
+  "simplified": "Grafana keeps compressed chunks of log lines in object storage, with a memcached cluster in front. The caches were too small. In its busiest cell people asked for chunks up to five days old, and the cache had room for 4 to 5 hours' worth. With local SSDs behind the memory it grew from 1.2 TB to about 50 TB for about the same money, and asked object storage for 65% less. Here the blocks are in a database, and a cache has room for a number of blocks and not for bytes. More room costs more, because there are no disks to put behind the memory, and so no slower answers from them either. The article gives no figures for reads and writes a second. The share of popular blocks, the queries for each read, the new customers and the lost server are our additions. The company, traffic, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Load balancer and two read replicas, no cache",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "database-1", "type": "database" },
+          { "id": "read-replica-1", "type": "read-replica" },
+          { "id": "read-replica-2", "type": "read-replica" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "read-replica-1" },
+          { "from": "app-server-1", "to": "read-replica-2" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-2", "to": "read-replica-1" },
+          { "from": "app-server-2", "to": "read-replica-2" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "app-server-3", "to": "read-replica-1" },
+          { "from": "app-server-3", "to": "read-replica-2" },
+          { "from": "database-1", "to": "read-replica-1" },
+          { "from": "database-1", "to": "read-replica-2" }
+        ]
+      }
+    },
+    {
+      "name": "Load balancer, cache and two read replicas",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "database-1", "type": "database" },
+          { "id": "read-replica-1", "type": "read-replica" },
+          { "id": "read-replica-2", "type": "read-replica" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "read-replica-1" },
+          { "from": "app-server-1", "to": "read-replica-2" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-2", "to": "read-replica-1" },
+          { "from": "app-server-2", "to": "read-replica-2" },
+          { "from": "app-server-3", "to": "cache-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "app-server-3", "to": "read-replica-1" },
+          { "from": "app-server-3", "to": "read-replica-2" },
+          { "from": "database-1", "to": "read-replica-1" },
+          { "from": "database-1", "to": "read-replica-2" }
+        ]
+      }
+    }
+  ]
+}

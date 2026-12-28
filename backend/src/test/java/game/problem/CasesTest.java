@@ -1,6 +1,7 @@
 package game.problem;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +17,7 @@ import game.engine.Design;
 import game.engine.Design.Link;
 import game.engine.Design.Node;
 import game.engine.Engine;
+import game.engine.Problem.Kind;
 import game.engine.Result;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -30,13 +32,17 @@ class CasesTest {
 
 	private static Engine engine;
 
+	private static Components components;
+
+	private static Balance balance;
+
 	private static Balance.Ranked rules;
 
 	@BeforeAll
 	static void load() throws Exception {
 		JsonMapper json = new JsonMapper();
-		Components components = json.readValue(new ClassPathResource("components.json").getContentAsByteArray(), Components.class);
-		Balance balance = json.readValue(new ClassPathResource("balance.json").getContentAsByteArray(), Balance.class);
+		components = json.readValue(new ClassPathResource("components.json").getContentAsByteArray(), Components.class);
+		balance = json.readValue(new ClassPathResource("balance.json").getContentAsByteArray(), Balance.class);
 		engine = new Engine(components, balance);
 		rules = balance.ranked();
 		Cases both = new Cases(json, components);
@@ -56,8 +62,8 @@ class CasesTest {
 	/** The parts of each arena, by section 7 of MVP.md. A higher one keeps the parts of those below it. */
 	@Test
 	void theRankedCasesAreTheirOwnAndUseOnlyThePartsOfTheirArena() {
-		assertThat(ranked).extracting(Level::id).containsExactly("ranked-1", "ranked-2", "ranked-3", "ranked-4", "ranked-5");
-		assertThat(ranked).extracting(Level::chapter).containsExactly(1, 1, 1, 2, 3);
+		assertThat(ranked).extracting(Level::id).containsExactly("ranked-1", "ranked-2", "ranked-3", "ranked-4", "ranked-5", "ranked-6");
+		assertThat(ranked).extracting(Level::chapter).containsExactly(1, 1, 1, 2, 3, 3);
 		List<String> parts = new ArrayList<>(List.of("app-server", "database", "load-balancer", "cache", "cdn", "object-storage"));
 		assertThat(arena(1)).allSatisfy(level -> assertThat(level.offered()).containsExactlyInAnyOrderElementsOf(parts));
 		parts.addAll(List.of("read-replica", "queue", "worker"));
@@ -149,6 +155,49 @@ class CasesTest {
 		return new Design(nodes, links);
 	}
 
+	/** Big Cache is worth its price only where Basic Cache is too small. */
+	@Test
+	void eachCacheIsTheBetterOneInOneCaseOfArenaThree() {
+		Level logs = arena(3).getLast();
+		int room = components.find("cache").holds();
+		assertThat(logs.popular().get(Kind.READ).items()).isGreaterThan(room).isLessThan(components.find("big-cache").holds());
+		Level words = arena(3).getFirst();
+		assertThat(words.popular().get(Kind.READ).items()).isLessThan(room);
+		Design script = words.referenceDesigns().get(1).design();
+		for (long seed = 0; seed < 50; seed++) {
+			assertThat(score(logs, cached(3, "big-cache"), seed)).as("seed %d", seed).isGreaterThan(score(logs, cached(3, "cache"), seed) + 10);
+			assertThat(score(words, script, seed)).as("seed %d", seed).isGreaterThan(score(words, swapped(script), seed) + 10);
+		}
+	}
+
+	/** Items add options, not power: whoever has no Big Cache can score as much for the same money. */
+	@Test
+	void nobodyNeedsBigCacheForTheBestScore() {
+		Level logs = arena(3).getLast();
+		Design without = logs.referenceDesigns().getFirst().design();
+		assertThat(without.nodes()).extracting(Node::type).doesNotContain("cache", "big-cache");
+		for (long seed = 0; seed < 50; seed++) {
+			Result with = engine.run(cached(3, "big-cache"), logs.complete(), seed);
+			Result other = engine.run(without, logs.complete(), seed);
+			assertThat(other.score().total()).isCloseTo(with.score().total(), within(balance.casual().tieWithin()));
+			assertThat(other.overall().cost()).isEqualTo(with.overall().cost());
+		}
+	}
+
+	private static int score(Level level, Design design, long seed) {
+		return engine.run(design, level.complete(), seed).score().total();
+	}
+
+	private static Design cached(int servers, String cache) {
+		Design design = build(servers, 1, false, false);
+		return cache.equals("cache") ? design : swapped(design);
+	}
+
+	/** With Big Cache where Basic Cache was. */
+	private static Design swapped(Design design) {
+		return new Design(design.nodes().stream().map(node -> node.type().equals("cache") ? new Node(node.id(), "big-cache") : node).toList(), design.links());
+	}
+
 	@Test
 	void theyAskForDifferentThings() {
 		Level first = cases.getFirst();
@@ -180,7 +229,7 @@ class CasesTest {
 				.filter(design -> !design.nodes().isEmpty()) // an empty board cannot run
 				.map(design -> engine.run(design, level.complete(), level.seed()).score().total())
 				.toList())).containsExactly(List.of(0, 90, 87), List.of(7, 96, 93), List.of(3, 99, 97),
-						List.of(4, 95, 92), List.of(2, 94, 91), List.of(0, 96, 97), List.of(98, 99));
+						List.of(4, 95, 92), List.of(2, 94, 91), List.of(0, 96, 97), List.of(98, 99), List.of(96, 88));
 	}
 
 	@Test

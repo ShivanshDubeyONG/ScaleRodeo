@@ -50,7 +50,7 @@
       "inOrder": false,
       "combines": false,
       "waitsForCopy": false,
-      "connectsTo": ["cache", "lease-cache", "id-generator", "sharding", "data-service", "early-switch", "checked-switch", "database", "nosql-database", "read-replica", "object-storage", "queue", "event-stream"]
+      "connectsTo": ["cache", "big-cache", "lease-cache", "id-generator", "sharding", "data-service", "early-switch", "checked-switch", "database", "nosql-database", "read-replica", "object-storage", "queue", "event-stream"]
     },
     {
       "type": "cache",
@@ -61,6 +61,23 @@
       "slots": 0,
       "healthCheckSeconds": 0,
       "holds": 10000,
+      "copyPerSecond": 0,
+      "work": {},
+      "admits": 0,
+      "inOrder": false,
+      "combines": false,
+      "waitsForCopy": false,
+      "connectsTo": []
+    },
+    {
+      "type": "big-cache",
+      "role": "CACHE",
+      "cost": 140,
+      "capacity": 10000,
+      "delayMs": 1,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "holds": 40000,
       "copyPerSecond": 0,
       "work": {},
       "admits": 0,

@@ -19,11 +19,12 @@ import game.engine.Result.State;
  * @param progress what Solo stars are worth. The engine does not use it
  * @param casual rules of a Casual match. The engine does not use them
  * @param ranked what is different in a Ranked match. The engine does not use it
+ * @param crate what a Supply Crate gives. The engine does not use it
  * @param social how much leaderboards and profiles show. The engine does not use it
  */
 public record Balance(int goalPoints, int costPoints, int failurePoints, double goalFloor, List<Integer> stars,
 		double busyAt, double strugglingAt, double slowestAt, double timeoutMs, double retryShare, double upShare,
-		Review review, Progress progress, Casual casual, Ranked ranked, Social social) {
+		Review review, Progress progress, Casual casual, Ranked ranked, Crate crate, Social social) {
 
 	/**
 	 * @param bigChange score change that makes a component great or a blunder, instead of good or a mistake
@@ -116,6 +117,13 @@ public record Balance(int goalPoints, int costPoints, int failurePoints, double 
 		public BotLevel botFor(int rating) {
 			return BotLevel.reached(bots, rating);
 		}
+	}
+
+	/**
+	 * @param gives the variant it unlocks
+	 * @param insteadOf the component a player picks it in place of
+	 */
+	public record Crate(String gives, String insteadOf) {
 	}
 
 	/**
