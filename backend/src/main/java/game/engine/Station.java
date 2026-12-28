@@ -73,6 +73,9 @@ final class Station {
 
 	private final double[] work = new double[Kind.values().length];
 
+	/** How much longer one request of a kind takes than a plain one. The queries behind one read run side by side, so those do not count. */
+	private final double[] heavier = new double[Kind.values().length];
+
 	private List<Parcel> line = new ArrayList<>();
 
 	/** How long the components behind this one took to answer in the previous second. */
@@ -128,7 +131,7 @@ final class Station {
 		this.maxWait = problem.maxWaitSeconds();
 		this.fairWithin = problem.fairWithinSeconds();
 		for (Kind kind : Kind.values()) {
-			work[kind.ordinal()] = spec.work().getOrDefault(kind, 1.0);
+			work[kind.ordinal()] = heavier[kind.ordinal()] = spec.work().getOrDefault(kind, 1.0);
 		}
 		if (spec.role() == Role.DATABASE || spec.role() == Role.REPLICA) {
 			work[Kind.READ.ordinal()] *= problem.queriesPerRead();
@@ -140,7 +143,7 @@ final class Station {
 	void handOnWork() {
 		for (Kind kind : spec.work().keySet()) {
 			if (next.stream().anyMatch(station -> spec.role().asks(kind).contains(station.spec.role()))) {
-				work[kind.ordinal()] = 1;
+				work[kind.ordinal()] = heavier[kind.ordinal()] = 1;
 			}
 		}
 	}
@@ -192,9 +195,7 @@ final class Station {
 			if (amount == 0) {
 				continue;
 			}
-			// Bigger work takes longer. The queries behind one read run side by side, so those do not.
-			double heavier = spec.work().containsKey(kind) ? work[kind.ordinal()] : 1;
-			double kindDelay = workMs * heavier + lineMs;
+			double kindDelay = workMs * heavier[kind.ordinal()] + lineMs;
 			double delaySoFar = 0;
 			double requests = 0;
 			double withoutId = 0;

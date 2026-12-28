@@ -59,6 +59,26 @@ class RateLimiterTest {
 		assertThat(result.overall().goodShare()).isEqualTo(1);
 	}
 
+	/** A gateway is the same part with health checks, so it does not need a balancer behind it. */
+	@Test
+	void withHealthChecksItSendsNothingToAServerThatIsDown() {
+		Component gateway = new Component("rate-limiter", Role.LIMITER, 50, 10_000, 5, 0, 3, 0, 0, java.util.Map.of(), 10, false, false, false,
+				java.util.List.of("app-server"));
+		Engine engine = new Engine(new Components(java.util.List.of("rate-limiter"), java.util.List.of(gateway, Fixtures.SERVER, Fixtures.DATABASE)),
+				Fixtures.BALANCE);
+		Design two = design("users>rate-limiter", "rate-limiter>app-server1", "rate-limiter>app-server2", "app-server1>database",
+				"app-server2>database");
+		Problem calm = waiting(0, 0, EVERYONE, NOISY);
+		Problem problem = new Problem(calm.seconds(), calm.flows(), 0, calm.popular(), 1, 1, 0, 0, 0, 0,
+				java.util.List.of(new Problem.Failure(Problem.Effect.KILL, "app-server", 10, 20, 1)), 300, 0.95, 400, 200,
+				java.util.List.of("rate-limiter", "app-server", "database"), java.util.Map.of(), null, false);
+		Result result = engine.run(two, problem, 1);
+		assertThat(result.timeline().get(8).limited()).isCloseTo(390, offset(1e-9));
+		assertThat(result.timeline().get(10).failed()).as("it has not noticed yet").isPositive();
+		assertThat(result.timeline().get(16).failed()).isZero();
+		assertThat(ENGINE.run(two, problem, 1).timeline().get(16).failed()).as("without them it never notices").isPositive();
+	}
+
 	@Test
 	void everythingBehindItGetsAnEqualShare() {
 		Design mixed = design("users>rate-limiter", "rate-limiter>load-balancer", "rate-limiter>app-server-1",

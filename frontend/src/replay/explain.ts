@@ -112,7 +112,7 @@ export function explain(design: Design, moment: Second, rules: Rules): string {
     // A server waiting on something slow has room for less, so the slow one is the real problem.
     const normal = rules.offered.find((c) => c.type === worst.type)?.capacity ?? worst.capacity
     const slowest = moment.components
-      .filter((c) => ['database', 'read-replica', 'cache', 'object-storage'].includes(c.type))
+      .filter((c) => ['database', 'nosql-database', 'read-replica', 'cache', 'object-storage'].includes(c.type))
       .sort((a, b) => b.delayMs - a.delayMs)[0]
     const stuck = worst.type === 'app-server' && worst.capacity < normal * 0.9 && slowest?.delayMs > 100
     const arrive = `${whole(worst.received)} ${unit(worst)} arrive, it can handle ${whole(worst.capacity)}.`

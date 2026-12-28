@@ -230,6 +230,22 @@ class ComponentsTest {
 		assertThat(result.timeline().get(3).failed()).isGreaterThan(50);
 	}
 
+	/** Reading costs it twice as much, but several of them share writes too. */
+	@Test
+	void aDatabaseThatWorksMoreForReadsIsFullSoonerButNotSlowerForItsQueries() {
+		Component nosql = new Component("nosql-database", Role.DATABASE, 80, 1000, 5, 0, 0, 0, 0, Map.of(Kind.READ, 2.0), 0, false, false, false,
+				List.of());
+		Component server = new Component("app-server", Role.SERVER, 40, 100, 10, 20, 0, 0, 0, Map.of(), 0, false, false, false,
+				List.of("nosql-database"));
+		Engine engine = new Engine(new Components(List.of("app-server"), List.of(server, nosql)), BALANCE);
+		Problem base = problem(Map.of(), 1, List.of(), all(Kind.READ, 40), all(Kind.WRITE, 20));
+		Problem problem = base.offering(List.of("app-server", "nosql-database"));
+		Result one = engine.run(design("users>app-server", "app-server>nosql-database"), problem, 1);
+		assertThat(at(one, 5, "nosql-database").received()).isEqualTo(100, CLOSE);
+		Result two = engine.run(design("users>app-server", "app-server>nosql-database1", "app-server>nosql-database2"), problem, 1);
+		assertThat(at(two, 5, "nosql-database1").received()).isEqualTo(50, CLOSE);
+	}
+
 	// Queue and worker
 
 	@Test

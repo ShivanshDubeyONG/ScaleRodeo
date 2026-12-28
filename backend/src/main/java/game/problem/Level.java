@@ -16,6 +16,7 @@ import game.engine.Problem.Popular;
  * One problem file. Hidden flows, failures and reference designs must never reach the browser, so this record is never
  * sent as it is.
  *
+ * @param chapter for a Ranked case, the arena it belongs to
  * @param needsAccount whether a guest is asked to sign in first
  * @param flows traffic the player is told about
  * @param hiddenFlows extra traffic that only the final test adds
@@ -34,6 +35,13 @@ public record Level(String id, int number, int chapter, boolean needsAccount, St
 	}
 
 	public record Reference(String name, Design design) {
+	}
+
+	/** The same case, with only these components to build with. */
+	public Level offering(List<String> types) {
+		return new Level(id, number, chapter, needsAccount, title, story, goal, seconds, trafficVariation, seed, flows, hiddenFlows, popular, queriesPerRead,
+				queriesPerWrite, distanceMs, maxLagSeconds, maxWaitSeconds, fairWithinSeconds, failures, delayLimitMs, target, budget, goodCost, types,
+				limits, move, uniqueIds, startingDesign, source, lesson, simplified, referenceDesigns);
 	}
 
 	/** Only what the player has been told, for test runs. */

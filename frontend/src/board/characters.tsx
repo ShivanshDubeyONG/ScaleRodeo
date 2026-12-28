@@ -16,6 +16,7 @@ const FAMILIES: Record<string, Family> = {
   worker: 'compute',
   'id-generator': 'compute',
   database: 'storage',
+  'nosql-database': 'storage',
   cache: 'storage',
   'lease-cache': 'storage',
   'read-replica': 'storage',
@@ -23,6 +24,7 @@ const FAMILIES: Record<string, Family> = {
   queue: 'messaging',
   'event-stream': 'messaging',
   'rate-limiter': 'protection',
+  'api-gateway': 'protection',
   'waiting-room': 'protection',
   'fair-queue': 'protection',
 }
@@ -316,6 +318,33 @@ const ReadReplica: Drawing = ({ state }) => {
       <path d="M224 128 L206 164" stroke={gear(state, '#ffd02e', OFF.light)} strokeWidth={6} />
       <circle cx={214} cy={158} r={13} fill={p.hand} strokeWidth={6} />
       <circle cx={42} cy={182} r={14} fill={p.hand} />
+    </>
+  )
+}
+
+/** A stack of boxes, each packed in its own way. When it gets tight, you put another stack next to it. */
+const NosqlDatabase: Drawing = ({ state }) => {
+  const p = paint(state, { base: '#4cc75f', shade: '#2f9e45', feet: '#1b6b3a', light: '#a6f2b8', hand: '#74dc84' })
+  return (
+    <>
+      <Smoke state={state} />
+      <Arm d="M52 150 Q22 150 24 180" fill={p.shade} />
+      <Arm d="M188 150 Q218 150 216 180" fill={p.shade} />
+      <Feet fill={p.feet} xs={[72, 134]} width={34} />
+      <rect x={96} y={18} width={34} height={40} rx={5} fill="#FFFFFF" transform="rotate(-9 113 38)" />
+      <rect x={124} y={22} width={32} height={36} rx={5} fill={gear(state, '#ffd02e', OFF.light)} transform="rotate(10 140 40)" />
+      <rect x={72} y={44} width={98} height={40} rx={9} fill={p.light} />
+      <path d="M86 64 h18 M114 64 h10 M134 64 h22" stroke={p.shade} strokeWidth={7} />
+      <rect x={44} y={82} width={152} height={72} rx={14} fill={p.base} />
+      <rect x={56} y={152} width={128} height={54} rx={12} fill={p.shade} />
+      <circle cx={80} cy={180} r={9} fill={gear(state, '#5ce1ff', OFF.light)} strokeWidth={5} />
+      <rect x={104} y={171} width={32} height={18} rx={4} fill="#FFFFFF" strokeWidth={5} />
+      <path d="M160 170 L171 189 H149Z" fill={gear(state, '#ffd02e', OFF.light)} strokeWidth={5} />
+      <Eyes state={state} y={111} apart={27} size={[16, 17]} lid={p.shade} />
+      <Mouth state={state} y={136}><path d="M104 133 Q120 149 136 133" fill="none" /></Mouth>
+      <Sweat state={state} x={184} y={62} />
+      <circle cx={24} cy={184} r={15} fill={p.hand} />
+      <circle cx={216} cy={184} r={15} fill={p.hand} />
     </>
   )
 }
@@ -630,6 +659,34 @@ const RateLimiter: Drawing = ({ state }) => {
   )
 }
 
+/** A gatehouse with a barrier. It looks at everyone, and knows which door is open. */
+const ApiGateway: Drawing = ({ state }) => {
+  const p = paint(state, PINK)
+  const door = (x: number, fill: string) => <path d={`M${x} 206 V178 Q${x} 160 ${x + 17} 160 Q${x + 34} 160 ${x + 34} 178 V206Z`} fill={fill} strokeWidth={6} />
+  return (
+    <>
+      <g transform="translate(0 -8)"><Smoke state={state} /></g>
+      <Arm d="M58 140 Q28 146 32 180" fill={p.shade} />
+      <Feet fill={p.feet} xs={[66, 142]} />
+      <path d="M52 48 H78 V62 H107 V48 H133 V62 H162 V48 H188 V206 H52Z" fill={p.base} />
+      <path d="M55 150 H185 V203 H55Z" fill={p.shade} stroke="none" />
+      <path d="M52 82 H188" stroke={gear(state, '#2b3f78')} strokeWidth={13} />
+      {door(76, gear(state, '#2b3f78', OFF.feet))}
+      {door(130, gear(state, '#ffe9a8', OFF.light))}
+      <Eyes state={state} y={112} apart={26} size={[16, 18]} lid={p.shade} />
+      <Mouth state={state} y={138}><path d="M105 137 Q120 149 135 137" fill="none" /></Mouth>
+      <Sweat state={state} x={70} y={92} />
+      <path d="M184 138 Q208 138 208 118" fill="none" strokeWidth={27} />
+      <path d="M184 138 Q208 138 208 118" fill="none" stroke={p.shade} strokeWidth={14} />
+      <path d="M208 122 L216 30" strokeWidth={21} />
+      <path d="M208 122 L216 30" stroke="#FFFFFF" strokeWidth={9} />
+      <path d="M209 106 L211 90 M213 70 L214 54" stroke={gear(state, '#e8453c', OFF.shade)} strokeWidth={9} strokeLinecap="butt" />
+      <circle cx={208} cy={118} r={15} fill={p.hand} />
+      <circle cx={32} cy={184} r={15} fill={p.hand} />
+    </>
+  )
+}
+
 /** A doorman behind a velvet rope. */
 const WaitingRoom: Drawing = ({ state }) => {
   const p = paint(state, PINK)
@@ -695,6 +752,7 @@ const DRAWINGS: Record<string, Drawing> = {
   'app-server': AppServer,
   worker: Worker,
   database: Database,
+  'nosql-database': NosqlDatabase,
   'read-replica': ReadReplica,
   'object-storage': ObjectStorage,
   cache: Cache,
@@ -707,6 +765,7 @@ const DRAWINGS: Record<string, Drawing> = {
   queue: Queue,
   'event-stream': EventStream,
   'rate-limiter': RateLimiter,
+  'api-gateway': ApiGateway,
   'waiting-room': WaitingRoom,
   'fair-queue': FairQueue,
 }

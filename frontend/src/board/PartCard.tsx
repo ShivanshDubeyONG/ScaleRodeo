@@ -1,5 +1,5 @@
 import type { ComponentSecond, Design, Rules } from '../api.ts'
-import { abilityOf, componentName, copied, holdsPeople, holdsTasks, lastId, nodeName, roleOf, STATES, whole } from '../names.ts'
+import { abilityOf, componentName, copied, holdsPeople, holdsTasks, lastId, limitsCallers, nodeName, roleOf, STATES, whole } from '../names.ts'
 import { Character, familyOf } from './characters.tsx'
 
 /** What a component is and what it can take, before anything runs. */
@@ -34,7 +34,7 @@ export function NodeCard({ design, rules, id, second }: { design: Design; rules:
         {second && <Row name="Receiving" value={`${whole(second.received)}/s`} bad={second.received > second.capacity} />}
         {holdsPeople(type) ? <Row name="Lets in" value={`${whole(second?.line?.letIn ?? part.admits)}/s`} />
           : holdsTasks(type) ? <Row name="Room for" value={`${whole(part.holds)} tasks`} />
-          : type === 'rate-limiter' ? <Row name="Each caller may send" value={`${whole(part.admits)}/s`} />
+          : limitsCallers(type) ? <Row name="Each caller may send" value={`${whole(part.admits)}/s`} />
           : <Row name="Can handle" value={`${whole(second?.capacity ?? part.capacity)}/s`} />}
         {answers(second) && <Row name="Delay" value={`${whole(second!.delayMs)} ms`} />}
         {second && second.waiting >= 1 && <Row name="Waiting" value={whole(second.waiting)} />}

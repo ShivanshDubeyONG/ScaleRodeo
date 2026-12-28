@@ -304,9 +304,15 @@ public final class Engine {
 				}
 				case LIMITER -> {
 					station.limit();
-					// Evenly, because unlike a balancer it does not look who is up.
-					for (Parcel parcel : station.serve(up, slowBy, balance)) {
-						station.next.forEach(next -> next.inbox.add(split(parcel, 1.0 / station.next.size(), 0)));
+					List<Parcel> through = station.serve(up, slowBy, balance);
+					if (station.spec.healthCheckSeconds() > 0) {
+						balance(station, through);
+					}
+					else {
+						// Evenly, because unlike a balancer it does not look who is up.
+						for (Parcel parcel : through) {
+							station.next.forEach(next -> next.inbox.add(split(parcel, 1.0 / station.next.size(), 0)));
+						}
 					}
 					station.noteLimited();
 				}

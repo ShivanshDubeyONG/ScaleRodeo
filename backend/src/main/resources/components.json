@@ -1,5 +1,5 @@
 {
-  "entryPoints": ["cdn", "load-balancer", "app-server", "rate-limiter", "waiting-room", "fair-queue"],
+  "entryPoints": ["cdn", "load-balancer", "app-server", "rate-limiter", "api-gateway", "waiting-room", "fair-queue"],
   "components": [
     {
       "type": "cdn",
@@ -50,7 +50,7 @@
       "inOrder": false,
       "combines": false,
       "waitsForCopy": false,
-      "connectsTo": ["cache", "lease-cache", "id-generator", "sharding", "data-service", "early-switch", "checked-switch", "database", "read-replica", "object-storage", "queue", "event-stream"]
+      "connectsTo": ["cache", "lease-cache", "id-generator", "sharding", "data-service", "early-switch", "checked-switch", "database", "nosql-database", "read-replica", "object-storage", "queue", "event-stream"]
     },
     {
       "type": "cache",
@@ -323,6 +323,40 @@
       "combines": false,
       "waitsForCopy": false,
       "connectsTo": []
+    },
+    {
+      "type": "nosql-database",
+      "role": "DATABASE",
+      "cost": 80,
+      "capacity": 3000,
+      "delayMs": 5,
+      "slots": 0,
+      "healthCheckSeconds": 0,
+      "holds": 0,
+      "copyPerSecond": 0,
+      "work": {"READ": 2},
+      "admits": 0,
+      "inOrder": false,
+      "combines": false,
+      "waitsForCopy": false,
+      "connectsTo": []
+    },
+    {
+      "type": "api-gateway",
+      "role": "LIMITER",
+      "cost": 50,
+      "capacity": 10000,
+      "delayMs": 5,
+      "slots": 0,
+      "healthCheckSeconds": 3,
+      "holds": 0,
+      "copyPerSecond": 0,
+      "work": {},
+      "admits": 100,
+      "inOrder": false,
+      "combines": false,
+      "waitsForCopy": false,
+      "connectsTo": ["load-balancer", "app-server"]
     }
   ]
 }

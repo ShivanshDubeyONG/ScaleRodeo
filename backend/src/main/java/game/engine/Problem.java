@@ -26,6 +26,12 @@ public record Problem(int seconds, List<Flow> flows, double trafficVariation, Ma
 		int fairWithinSeconds, List<Failure> failures, double delayLimitMs,
 		double target, int budget, int goodCost, List<String> offered, Map<String, Integer> limits, Move move, boolean uniqueIds) {
 
+	/** The same, with only these components to build with. */
+	public Problem offering(List<String> types) {
+		return new Problem(seconds, flows, trafficVariation, popular, queriesPerRead, queriesPerWrite, distanceMs, maxLagSeconds, maxWaitSeconds,
+				fairWithinSeconds, failures, delayLimitMs, target, budget, goodCost, types, limits, move, uniqueIds);
+	}
+
 	/** STATIC is files such as videos and images. TASK is slow work nobody has to wait for, such as making a report. */
 	public enum Kind {
 

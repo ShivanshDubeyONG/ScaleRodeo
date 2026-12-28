@@ -6,6 +6,7 @@ const COMPONENTS: Record<string, string> = {
   users: 'Users',
   'app-server': 'App server',
   database: 'Database',
+  'nosql-database': 'NoSQL database',
   'load-balancer': 'Load balancer',
   cache: 'Cache',
   cdn: 'CDN',
@@ -15,6 +16,7 @@ const COMPONENTS: Record<string, string> = {
   worker: 'Worker',
   'event-stream': 'Event stream',
   'rate-limiter': 'Rate limiter',
+  'api-gateway': 'API gateway',
   // Two ways to run a checkout queue, only for the levels about checkout. The ids are older than the names.
   'waiting-room': 'Lottery queue',
   'fair-queue': 'Ordered queue',
@@ -30,6 +32,7 @@ const COMPONENTS: Record<string, string> = {
 const ROLES: Record<string, string> = {
   'app-server': 'Does the actual work',
   database: 'Remembers everything',
+  'nosql-database': 'Add more of them and they share the work. Each read counts as two',
   'load-balancer': 'Sends requests to a free server',
   cache: 'Tiny and quick, remembers what is popular',
   cdn: 'Keeps copies of files close to the users',
@@ -39,6 +42,7 @@ const ROLES: Record<string, string> = {
   worker: 'Does the slow jobs from the queue',
   'event-stream': 'A queue on disk, with room for far more',
   'rate-limiter': 'Throws out extra requests',
+  'api-gateway': 'Throws out extra requests and sends the rest to a server that is up',
   'waiting-room': 'Checkout queue for this level. Everyone waiting has the same chance',
   'fair-queue': 'Checkout queue for this level. People get in by order of arrival',
   'lease-cache': 'A cache that lets one request fetch what is missing while the others wait',
@@ -85,9 +89,12 @@ export const roleOf = (type: string) => ROLES[type] ?? ''
 export const holdsTasks = (type: string) => type === 'queue' || type === 'event-stream'
 export const holdsPeople = (type: string) => type === 'waiting-room' || type === 'fair-queue'
 
+export const limitsCallers = (type: string) => type === 'rate-limiter' || type === 'api-gateway'
+export const isDatabase = (type: string) => type === 'database' || type === 'nosql-database'
+
 /** A read can take many queries, so a database has its own unit. */
 export const unitOf = (type: string) =>
-  type === 'database' || type === 'read-replica' ? 'queries' : holdsTasks(type) || type === 'worker' ? 'tasks' : 'requests'
+  isDatabase(type) || type === 'read-replica' ? 'queries' : holdsTasks(type) || type === 'worker' ? 'tasks' : 'requests'
 
 export const whole = (n: number) => Math.round(n).toLocaleString('en')
 
@@ -95,7 +102,7 @@ export const whole = (n: number) => Math.round(n).toLocaleString('en')
 export function abilityOf(part: Part): string {
   if (holdsTasks(part.type)) return `Room for ${whole(part.holds)} tasks`
   if (holdsPeople(part.type)) return `Lets in ${whole(part.admits)}/s`
-  if (part.type === 'rate-limiter') return `${whole(part.admits)}/s for each caller`
+  if (limitsCallers(part.type)) return `${whole(part.admits)}/s for each caller`
   return `${whole(part.capacity)} ${unitOf(part.type)}/s`
 }
 
