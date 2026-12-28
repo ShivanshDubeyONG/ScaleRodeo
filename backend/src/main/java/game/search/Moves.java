@@ -47,6 +47,33 @@ final class Moves {
 		return List.copyOf(legal.values());
 	}
 
+	/**
+	 * Parts that may not stand alone yet, together with the first one behind them, such as a queue and its worker. It takes
+	 * two additions, but neither of them can come first.
+	 */
+	List<Change> pairs(Design design) {
+		List<Change> all = new ArrayList<>();
+		for (String type : problem.offered()) {
+			List<String> behind = components.find(type).connectsTo();
+			if (design.nodes().stream().anyMatch(node -> behind.contains(node.type()))) {
+				continue;
+			}
+			for (String second : behind.stream().filter(problem.offered()::contains).toList()) {
+				Node node = new Node(freeId(design, second), second);
+				List<Node> nodes = new ArrayList<>(design.nodes());
+				nodes.add(node);
+				List<Change> added = new ArrayList<>();
+				add(new Design(nodes, design.links()), type, added);
+				for (Change first : added) {
+					List<Link> connected = new ArrayList<>(first.connected());
+					connected.add(new Link(first.node(), node.id()));
+					all.add(change(Kind.ADD, first.node(), first.design().nodes(), design.links(), connected, first.disconnected()));
+				}
+			}
+		}
+		return all.stream().filter(this::isLegal).toList();
+	}
+
 	boolean isLegal(Change change) {
 		return DesignCheck.all(change.design(), problem, components).isEmpty();
 	}

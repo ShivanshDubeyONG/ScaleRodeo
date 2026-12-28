@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import game.engine.Balance;
+import game.engine.Balance.Arena;
 import game.engine.Design;
 import game.play.Verdict.Outcome;
 import game.problem.Mode;
@@ -21,19 +22,27 @@ import tools.jackson.databind.json.JsonMapper;
 class Matches {
 
 	/**
+	 * @param toPickMs until picking starts, 0 or less once it has. Null in a match without picking
 	 * @param toBuildMs until building starts, 0 or less once it has
 	 * @param toEndMs until the time is up, 0 or less once it is
 	 * @param design what the player submitted, null if nothing yet or nothing in time
 	 * @param outcome null while the match is going on
+	 * @param arena null in Casual
+	 * @param picks components the player has picked so far, null if none
 	 * @param rating the player's when the match began, null in Casual
 	 * @param opponentRating null in Casual
 	 */
-	record Match(UUID id, UUID guestId, Mode mode, String caseId, long seed, long toBuildMs, long toEndMs, int testsLeft,
+	record Match(UUID id, UUID guestId, Mode mode, Integer arena, String caseId, long seed, Long toPickMs, long toBuildMs, long toEndMs,
+			int buildSeconds, String picks, int testsLeft,
 			String opponent, String opponentDesign, int opponentScore, int opponentCost, String design, Integer score, Integer cost,
 			String outcome, Integer rating, Integer opponentRating, int ratingChange) {
 
 		boolean isOver() {
 			return outcome != null;
+		}
+
+		boolean hasPicking() {
+			return toPickMs != null;
 		}
 	}
 
@@ -109,16 +118,21 @@ class Matches {
 	 * Starts a match, unless this player is in one already. Then that one goes on.
 	 *
 	 * @param rating the player's, null in Casual
+	 * @param arena null in Casual
 	 */
-	Open start(UUID guest, Mode mode, String caseId, long seed, int buildSeconds, Integer rating, Rival rival) {
+	Open start(UUID guest, Mode mode, String caseId, long seed, Integer rating, Arena arena, Rival rival) {
+		Integer pickAfter = arena == null || arena.picks() == 0 ? null : rules.readSeconds();
+		int buildAfter = rules.readSeconds() + (pickAfter == null ? 0 : ranked.pickSeconds());
+		int buildSeconds = arena == null ? rules.buildSeconds() : arena.buildSeconds();
 		db.sql("""
-				insert into casual_match (id, guest_id, case_id, seed, build_at, ends_at, tests_left, opponent, opponent_design,
-				    opponent_score, opponent_cost, bot_tries, mode, rating, opponent_rating, saved_from)
-				values (?, ?, ?, ?, now() + make_interval(secs => ?), now() + make_interval(secs => ?), ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?)
+				insert into casual_match (id, guest_id, case_id, seed, pick_at, build_at, ends_at, tests_left, opponent, opponent_design,
+				    opponent_score, opponent_cost, bot_tries, mode, rating, arena, opponent_rating, saved_from)
+				values (?, ?, ?, ?, now() + make_interval(secs => ?::int), now() + make_interval(secs => ?), now() + make_interval(secs => ?),
+				    ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?)
 				on conflict (guest_id) where outcome is null do nothing""")
-			.params(UUID.randomUUID(), guest, caseId, seed, rules.readSeconds(), rules.readSeconds() + buildSeconds, rules.tests(),
+			.params(UUID.randomUUID(), guest, caseId, seed, pickAfter, buildAfter, buildAfter + buildSeconds, rules.tests(),
 					rival.name(), json.writeValueAsString(rival.design()), rival.score(), rival.cost(), rival.botTries(), mode.name(),
-					rating, rival.rating(), rival.savedFrom())
+					rating, arena == null ? null : arena.number(), rival.rating(), rival.savedFrom())
 			.update();
 		return latestOpen(guest).orElseThrow();
 	}
@@ -131,10 +145,19 @@ class Matches {
 
 	private Optional<Match> read(UUID guest, UUID id) {
 		return db.sql("""
-				select id, guest_id, mode, case_id, seed, tests_left, opponent, opponent_design, opponent_score, opponent_cost, design,
+				select id, guest_id, mode, case when mode = 'RANKED' then coalesce(arena, 1) end as arena, case_id, seed, picks,
+				    (extract(epoch from pick_at - now()) * 1000)::bigint as to_pick_ms,
+				    extract(epoch from ends_at - build_at)::int as build_seconds, tests_left, opponent, opponent_design, opponent_score, opponent_cost, design,
 				    score, cost, outcome, rating, opponent_rating, rating_change, (extract(epoch from build_at - now()) * 1000)::bigint as to_build_ms,
 				    (extract(epoch from ends_at - now()) * 1000)::bigint as to_end_ms
 				from casual_match where id = ? and guest_id = ?""").params(id, guest).query(Match.class).optional();
+	}
+
+	/** Keeps what the player has picked so far. False if it is not the time to pick. */
+	boolean pick(Match match, List<String> picks) {
+		return db.sql("update casual_match set picks = ?::jsonb where id = ? and outcome is null and now() >= pick_at and now() < build_at")
+			.params(json.writeValueAsString(picks), match.id())
+			.update() == 1;
 	}
 
 	/** Takes one of the tests that are left. False if there is none, or it is not the time to build. */
@@ -176,13 +199,23 @@ class Matches {
 				+ db.sql("select coalesce(sum(rating_change), 0) from casual_match where guest_id = ?").param(guest).query(Integer.class).single();
 	}
 
+	/** The arena this player's next match is in. It depends on the last one, because leaving an arena takes more than falling below its line. */
+	Arena arena(UUID guest) {
+		int last = db.sql("select coalesce(arena, 1) from casual_match where guest_id = ? and mode = 'RANKED' order by build_at desc limit 1")
+			.param(guest)
+			.query(Integer.class)
+			.optional()
+			.orElse(1);
+		return ranked.arenaAt(last, rating(guest));
+	}
+
 	private int ratingChange(Match match, Outcome outcome) {
 		if (match.mode() != Mode.RANKED) {
 			return 0;
 		}
 		// This one is still open, or the statement that uses the number does nothing.
 		int before = played(match.guestId(), Mode.RANKED) - 1;
-		return Rating.change(match.rating(), match.opponentRating(), outcome, before, ranked);
+		return Rating.change(match.rating(), match.opponentRating(), outcome, before, ranked.arena(match.arena()), ranked);
 	}
 
 	/** Never sent to the browser. */

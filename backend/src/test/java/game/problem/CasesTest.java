@@ -30,12 +30,15 @@ class CasesTest {
 
 	private static Engine engine;
 
+	private static Balance.Ranked rules;
+
 	@BeforeAll
 	static void load() throws Exception {
 		JsonMapper json = new JsonMapper();
 		Components components = json.readValue(new ClassPathResource("components.json").getContentAsByteArray(), Components.class);
 		Balance balance = json.readValue(new ClassPathResource("balance.json").getContentAsByteArray(), Balance.class);
 		engine = new Engine(components, balance);
+		rules = balance.ranked();
 		Cases both = new Cases(json, components);
 		cases = both.of(Mode.CASUAL);
 		ranked = both.of(Mode.RANKED);
@@ -50,30 +53,61 @@ class CasesTest {
 		assertThat(cases).noneMatch(Level::needsAccount);
 	}
 
-	/** Arena 1 has these six parts, by section 7 of MVP.md. */
+	/** The parts of each arena, by section 7 of MVP.md. A higher one keeps the parts of those below it. */
 	@Test
-	void theRankedCasesAreTheirOwnAndUseOnlyThePartsOfArenaOne() {
-		assertThat(ranked).extracting(Level::id).containsExactly("ranked-1", "ranked-2", "ranked-3");
+	void theRankedCasesAreTheirOwnAndUseOnlyThePartsOfTheirArena() {
+		assertThat(ranked).extracting(Level::id).containsExactly("ranked-1", "ranked-2", "ranked-3", "ranked-4", "ranked-5");
+		assertThat(ranked).extracting(Level::chapter).containsExactly(1, 1, 1, 2, 3);
+		List<String> parts = new ArrayList<>(List.of("app-server", "database", "load-balancer", "cache", "cdn", "object-storage"));
+		assertThat(arena(1)).allSatisfy(level -> assertThat(level.offered()).containsExactlyInAnyOrderElementsOf(parts));
+		parts.addAll(List.of("read-replica", "queue", "worker"));
+		assertThat(arena(2)).allSatisfy(level -> assertThat(level.offered()).containsExactlyInAnyOrderElementsOf(parts));
+		parts.addAll(List.of("rate-limiter", "nosql-database", "api-gateway"));
+		assertThat(arena(3)).allSatisfy(level -> assertThat(level.offered()).containsExactlyInAnyOrderElementsOf(parts));
 		assertThat(Stream.concat(levels.stream(), cases.stream())).extracting(Level::story)
 			.doesNotContainAnyElementsOf(ranked.stream().map(Level::story).toList());
 		assertThat(ranked).allSatisfy(level -> {
-			assertThat(level.offered()).containsExactlyInAnyOrder("app-server", "database", "load-balancer", "cache", "cdn", "object-storage");
 			assertThat(level.source().url()).startsWith("https://");
 			assertThat(level.simplified()).isNotBlank();
 		});
 		assertThat(ranked).extracting(level -> level.source().url()).doesNotHaveDuplicates();
 	}
 
+	private static List<Level> arena(int number) {
+		return ranked.stream().filter(level -> level.chapter() == number).toList();
+	}
+
+	/** Arena 2 is about finishing a system, so the front stands and works, and nothing is there for the slow tasks. */
+	@Test
+	void arenaTwoStartsHalfBuilt() {
+		assertThat(arena(2)).isNotEmpty().allSatisfy(level -> {
+			assertThat(types(level.startingDesign().nodes())).contains("load-balancer", "app-server", "database").doesNotContain("queue", "worker");
+			assertThat(level.referenceDesigns()).allSatisfy(reference -> assertThat(reference.design().nodes()).containsAll(level.startingDesign().nodes()));
+		});
+	}
+
+	/** Arena 3 is about building a small system, with no more parts than a player may pick. */
+	@Test
+	void arenaThreeStartsEmptyAndCanBeSolvedWithThePartsAPlayerPicks() {
+		assertThat(arena(3)).isNotEmpty().allSatisfy(level -> {
+			assertThat(level.startingDesign().nodes()).isEmpty();
+			assertThat(level.offered()).containsAll(rules.free()).hasSize(rules.free().size() + 10);
+			assertThat(level.referenceDesigns()).allSatisfy(reference -> assertThat(
+					types(reference.design().nodes()).stream().distinct().filter(type -> !rules.free().contains(type)))
+				.hasSizeLessThanOrEqualTo(rules.arena(3).picks()));
+		});
+	}
+
 	/** Otherwise whoever learned one answer could build it every time, without reading the case. */
 	@Test
-	void noBuildThatFitsTheBudgetsMeetsTheGoalOfEveryRankedCase() {
+	void noBuildThatFitsTheBudgetsMeetsTheGoalOfEveryCaseInArenaOne() {
 		int tried = 0;
 		for (int servers = 1; servers <= 7; servers++) {
 			for (int caches = 0; caches <= 2; caches++) {
 				for (boolean cdn : new boolean[] { false, true }) {
 					for (boolean files : new boolean[] { false, true }) {
 						Design design = build(servers, caches, cdn, files);
-						assertThat(ranked).as("%d servers, %d caches, CDN %s, files %s", servers, caches, cdn, files).anyMatch(level -> {
+						assertThat(arena(1)).as("%d servers, %d caches, CDN %s, files %s", servers, caches, cdn, files).anyMatch(level -> {
 							Result result = engine.run(design, level.complete(), level.seed());
 							return result.overall().cost() > level.budget() || !result.overall().goalMet();
 						});
@@ -143,9 +177,10 @@ class CasesTest {
 	void theirScoresAreTheOnesInThePlan() {
 		assertThat(all().stream()
 			.map(level -> Stream.concat(Stream.of(level.startingDesign()), level.referenceDesigns().stream().map(Level.Reference::design))
+				.filter(design -> !design.nodes().isEmpty()) // an empty board cannot run
 				.map(design -> engine.run(design, level.complete(), level.seed()).score().total())
 				.toList())).containsExactly(List.of(0, 90, 87), List.of(7, 96, 93), List.of(3, 99, 97),
-						List.of(4, 95, 92), List.of(2, 94, 91));
+						List.of(4, 95, 92), List.of(2, 94, 91), List.of(0, 96, 97), List.of(98, 99));
 	}
 
 	@Test

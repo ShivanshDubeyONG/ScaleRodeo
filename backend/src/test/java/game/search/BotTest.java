@@ -2,8 +2,10 @@ package game.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
@@ -12,9 +14,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 
 import game.engine.Balance;
+import game.engine.Balance.Arena;
 import game.engine.Balance.BotLevel;
 import game.engine.Components;
 import game.engine.Design;
+import game.engine.Design.Link;
+import game.engine.Design.Node;
 import game.engine.DesignCheck;
 import game.engine.Engine;
 import game.problem.Cases;
@@ -49,12 +54,20 @@ class BotTest {
 	}
 
 	private static Design build(Level level, long seed, BotLevel strength) {
-		return bot.build(level.startingDesign(), level.known(), seed, strength);
+		return bot.play(level.startingDesign(), level.known(), isRanked(level) ? arena(level).picks() : 0, balance.ranked().free(), seed, strength);
 	}
 
-	/** Weakest first. Ranked has bots of its own. */
+	private static boolean isRanked(Level level) {
+		return level.id().startsWith("ranked-");
+	}
+
+	private static Arena arena(Level level) {
+		return balance.ranked().arena(level.chapter());
+	}
+
+	/** Weakest first. Every arena has bots of its own. */
 	private static List<BotLevel> bots(Level level) {
-		return level.id().startsWith("ranked-") ? balance.ranked().bots() : balance.casual().bots();
+		return isRanked(level) ? arena(level).bots() : balance.casual().bots();
 	}
 
 	private static double average(Level level, BotLevel strength) {
@@ -107,10 +120,54 @@ class BotTest {
 
 	@Test
 	void aHigherRatingNeverMeansAWeakerBot() {
-		assertThat(balance.ranked().bots()).extracting(BotLevel::from).isSorted().startsWith(0);
-		assertThat(balance.ranked().bots()).extracting(BotLevel::patience).isSorted();
-		assertThat(balance.ranked().bots()).extracting(BotLevel::tries).isSorted();
-		assertThat(balance.ranked().botFor(799)).isEqualTo(balance.ranked().botFor(800));
+		for (Arena arena : balance.ranked().arenas()) {
+			assertThat(arena.bots()).extracting(BotLevel::from).isSorted().startsWith(0);
+			assertThat(arena.bots()).extracting(BotLevel::patience).isSorted();
+			assertThat(arena.bots()).extracting(BotLevel::tries).isSorted();
+		}
+		assertThat(balance.ranked().arena(1).botFor(799)).isEqualTo(balance.ranked().arena(1).botFor(800));
+	}
+
+	@Test
+	void whereComponentsArePickedABotPicksAsManyAsAPlayerAndBuildsWithThose() {
+		List<String> free = balance.ranked().free();
+		for (Level level : cases.stream().filter(each -> isRanked(each) && arena(each).picks() > 0).toList()) {
+			int most = arena(level).picks();
+			for (BotLevel strength : bots(level)) {
+				Set<List<String>> seen = new HashSet<>();
+				for (long seed = 0; seed < 12; seed++) {
+					Design start = new Design(List.of(new Node("app-server-1", "app-server"), new Node("database-1", "database")),
+							List.of(new Link("users", "app-server-1"), new Link("app-server-1", "database-1")));
+					List<String> picks = bot.pick(start, level.known(), free, most, seed, strength);
+					assertThat(picks).hasSize(most).doesNotHaveDuplicates().doesNotContainAnyElementsOf(free).isSubsetOf(level.offered());
+					assertThat(build(level, seed, strength).nodes()).extracting(Node::type)
+						.isSubsetOf(Stream.concat(free.stream(), picks.stream()).toList());
+					seen.add(picks);
+				}
+				assertThat(seen).as("not the same picks every time").hasSizeGreaterThan(1);
+			}
+		}
+	}
+
+	/** It gets a problem without the hidden parts, so changing those cannot change what it does. */
+	@Test
+	void aBotDoesNotKnowTheHiddenParts() {
+		for (Level level : cases) {
+			assertThat(level.known().failures()).isEmpty();
+			assertThat(level.known().flows()).isEqualTo(level.flows());
+		}
+	}
+
+	/** Neither a queue nor a worker may stand alone, so a bot has to think of both at once. */
+	@Test
+	void aBotFindsTheMissingHalfOfTheSystemInArenaTwo() {
+		Level level = cases.stream().filter(each -> each.id().equals("ranked-4")).findFirst().orElseThrow();
+		assertThat(level.startingDesign().nodes()).extracting(Node::type).doesNotContain("queue", "worker");
+		long found = LongStream.range(0, SEEDS)
+			.map(number -> number * 7919 + 13)
+			.filter(seed -> build(level, seed, bots(level).getLast()).nodes().stream().anyMatch(node -> node.type().equals("queue")))
+			.count();
+		assertThat(found).isGreaterThan(SEEDS * 3 / 4);
 	}
 
 	@Test

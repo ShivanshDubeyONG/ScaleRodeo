@@ -184,13 +184,13 @@ class RankedApiTest {
 		assertThat(opponent.get("name").asString()).isIn(balance.casual().names());
 		assertThat(opponent.get("rating").asInt()).isBetween(775, 825);
 		assertThat(db.sql("select bot_tries from casual_match").query(Integer.class).single())
-			.isEqualTo(balance.ranked().botFor(balance.ranked().startRating()).most());
+			.isEqualTo(balance.ranked().arena(1).botFor(balance.ranked().startRating()).most());
 		assertThat(db.sql("select count(*) from casual_match where saved_from is null").query(Integer.class).single()).isEqualTo(1);
 	}
 
 	@Test
 	void nothingHiddenIsSentBeforeTheEnd() throws Exception {
-		for (Level level : cases.of(Mode.RANKED)) {
+		for (Level level : cases.of(Mode.RANKED).stream().filter(each -> each.chapter() == 1).toList()) {
 			String id = startBuilding(player);
 			String shown = look("/ranked/" + id, player).getContentAsString();
 			String design = json.writeValueAsString(best(level));
@@ -216,7 +216,7 @@ class RankedApiTest {
 	}
 
 	@Test
-	void theThreeCasesTakeTurns() throws Exception {
+	void theThreeCasesOfArenaOneTakeTurns() throws Exception {
 		List<String> had = new ArrayList<>();
 		for (int i = 0; i < 7; i++) {
 			had.add(nextCase(player));

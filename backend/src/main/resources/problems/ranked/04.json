@@ -1,0 +1,138 @@
+{
+  "id": "ranked-4",
+  "number": 4,
+  "chapter": 2,
+  "needsAccount": true,
+  "title": "Seen by everyone, later",
+  "story": "Framelet is a site for sharing photos, and its new version is half built. The front works: a load balancer, two app servers, a database, and storage for the photos. The back is missing. Every upload starts slow tasks, like telling followers and adding the photo to the search. For now the app servers do them while people wait. From second 20 a photo contest brings a crowd to upload and to look around. Finish the system before it opens.",
+  "goal": "Answer at least 95% of requests within 300 ms, and finish every slow task within 15 seconds.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 4404,
+  "flows": [
+    { "kind": "READ", "perSecond": 300, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 60, "from": 0, "to": 90 },
+    { "kind": "STATIC", "perSecond": 300, "from": 0, "to": 90 },
+    { "kind": "TASK", "perSecond": 65, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 200, "from": 20, "to": 90 },
+    { "kind": "WRITE", "perSecond": 30, "from": 20, "to": 90 },
+    { "kind": "STATIC", "perSecond": 150, "from": 20, "to": 90 },
+    { "kind": "TASK", "perSecond": 70, "from": 20, "to": 90 }
+  ],
+  "hiddenFlows": [
+    { "kind": "TASK", "perSecond": 120, "from": 38, "to": 46 },
+    { "kind": "WRITE", "perSecond": 30, "from": 38, "to": 46 }
+  ],
+  "popular": {
+    "READ": { "share": 0.5, "items": 3000 }
+  },
+  "queriesPerRead": 5,
+  "queriesPerWrite": 8,
+  "distanceMs": 0,
+  "maxLagSeconds": 2,
+  "maxWaitSeconds": 15,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "worker", "from": 62, "to": 74, "slowBy": 1 },
+    { "effect": "KILL", "type": "cache", "from": 66, "to": 68, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 500,
+  "goodCost": 430,
+  "offered": ["cdn", "load-balancer", "app-server", "cache", "database", "read-replica", "object-storage", "queue", "worker"],
+  "limits": { "database": 1 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "database-1", "type": "database" },
+      { "id": "object-storage-1", "type": "object-storage" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-1", "to": "object-storage-1" },
+      { "from": "app-server-2", "to": "database-1" },
+      { "from": "app-server-2", "to": "object-storage-1" }
+    ]
+  },
+  "source": {
+    "title": "Flickr Engineers Do It Offline, by Kay Kremerskothen, code.flickr.com",
+    "url": "https://code.flickr.net/2008/09/26/flickr-engineers-do-it-offline/"
+  },
+  "lesson": "The person who uploads only has to know that the photo arrived. Everyone else can hear about it a few seconds later, so that work goes into a queue, and workers get through it at their own pace. Then the database is the next limit. A cache takes the photos that everyone looks at, and a read replica takes all kinds of reads. Either one is enough.",
+  "simplified": "Flickr tells you at once that your photo has arrived, and puts telling your contacts, the search and its partners into a queue. In practice all of it was done within 15 seconds, at 11 million tasks a day. It had ten queues side by side, each with its own machine that handed out the work, some tasks could go first, and a task that failed was tried again. Here there is one kind of queue, and every task takes equally long. The article is about the queues only. The crowded database, the cache, the read replica, the stored photos, the lost worker and the cache restart are our additions. The company, traffic, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Queue, workers and a cache",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "database-1", "type": "database" },
+          { "id": "object-storage-1", "type": "object-storage" },
+          { "id": "queue-1", "type": "queue" },
+          { "id": "worker-1", "type": "worker" },
+          { "id": "worker-2", "type": "worker" },
+          { "id": "worker-3", "type": "worker" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "object-storage-1" },
+          { "from": "app-server-1", "to": "queue-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-2", "to": "object-storage-1" },
+          { "from": "app-server-2", "to": "queue-1" },
+          { "from": "queue-1", "to": "worker-1" },
+          { "from": "queue-1", "to": "worker-2" },
+          { "from": "queue-1", "to": "worker-3" }
+        ]
+      }
+    },
+    {
+      "name": "Queue, workers and a read replica",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "database-1", "type": "database" },
+          { "id": "read-replica-1", "type": "read-replica" },
+          { "id": "object-storage-1", "type": "object-storage" },
+          { "id": "queue-1", "type": "queue" },
+          { "id": "worker-1", "type": "worker" },
+          { "id": "worker-2", "type": "worker" },
+          { "id": "worker-3", "type": "worker" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "read-replica-1" },
+          { "from": "app-server-1", "to": "object-storage-1" },
+          { "from": "app-server-1", "to": "queue-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-2", "to": "read-replica-1" },
+          { "from": "app-server-2", "to": "object-storage-1" },
+          { "from": "app-server-2", "to": "queue-1" },
+          { "from": "database-1", "to": "read-replica-1" },
+          { "from": "queue-1", "to": "worker-1" },
+          { "from": "queue-1", "to": "worker-2" },
+          { "from": "queue-1", "to": "worker-3" }
+        ]
+      }
+    }
+  ]
+}

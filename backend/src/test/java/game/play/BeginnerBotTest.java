@@ -49,6 +49,11 @@ class BeginnerBotTest {
 						List.of(used, new Link("queue-1", "worker-2")));
 	}
 
+	/** Whoever reaches a higher arena is no beginner. */
+	private static boolean isForBeginners(Level level) {
+		return !level.id().startsWith("ranked-") || level.chapter() == 1;
+	}
+
 	@Test
 	void doingNothingHardlyEverWinsAndASmallImprovementUsuallyDoes() throws Exception {
 		JsonMapper json = new JsonMapper();
@@ -58,8 +63,8 @@ class BeginnerBotTest {
 		Engine engine = new Engine(components, balance);
 		Bot bot = new Bot(engine, components, balance);
 		Cases cases = new Cases(json, components);
-		for (Level level : Stream.of(Mode.values()).flatMap(mode -> cases.of(mode).stream()).toList()) {
-			BotLevel first = level.id().startsWith("ranked-") ? balance.ranked().botFor(balance.ranked().startRating())
+		for (Level level : Stream.of(Mode.values()).flatMap(mode -> cases.of(mode).stream()).filter(BeginnerBotTest::isForBeginners).toList()) {
+			BotLevel first = level.id().startsWith("ranked-") ? balance.ranked().arena(1).botFor(balance.ranked().startRating())
 					: rules.botFor(rules.startSkill());
 			List<Outcome[]> outcomes = LongStream.range(0, SEEDS).map(number -> number * 7919 + 13).mapToObj(seed -> {
 				Design theirs = bot.build(level.startingDesign(), level.known(), seed, first);

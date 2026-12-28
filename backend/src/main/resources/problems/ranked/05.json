@@ -1,0 +1,121 @@
+{
+  "id": "ranked-5",
+  "number": 5,
+  "chapter": 3,
+  "needsAccount": true,
+  "title": "Every word, forever",
+  "story": "Chatterbarn is a new chat app that keeps every message forever. People write about as often as they read, and most of them open old chats that nobody else is looking at. There is no system yet, only an empty board. From second 20 a big gaming club moves in. At second 35 one member's broken script starts asking for 900 messages a second, all by itself.",
+  "goal": "Answer at least 95% of requests within 300 ms, on a system you build from nothing.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 4505,
+  "flows": [
+    { "kind": "READ", "perSecond": 900, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 900, "from": 0, "to": 90 },
+    { "kind": "STATIC", "perSecond": 150, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 500, "from": 20, "to": 90 },
+    { "kind": "WRITE", "perSecond": 500, "from": 20, "to": 90 },
+    { "kind": "READ", "perSecond": 900, "from": 35, "to": 90, "callers": 1 }
+  ],
+  "hiddenFlows": [
+    { "kind": "WRITE", "perSecond": 350, "from": 50, "to": 58 }
+  ],
+  "popular": {
+    "READ": { "share": 0.4, "items": 4000 }
+  },
+  "queriesPerRead": 1,
+  "queriesPerWrite": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "app-server", "from": 66, "to": 76, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 500,
+  "goodCost": 410,
+  "offered": ["app-server", "database", "rate-limiter", "api-gateway", "load-balancer", "cdn", "cache", "nosql-database", "read-replica", "object-storage", "queue", "worker"],
+  "limits": { "database": 1 },
+  "startingDesign": {
+    "nodes": [],
+    "links": []
+  },
+  "source": {
+    "title": "How Discord Stores Billions of Messages, by Stanislav Vishnevskiy, Discord",
+    "url": "https://discord.com/blog/how-discord-stores-billions-of-messages"
+  },
+  "lesson": "With as many writes as reads, copies for reading only help with half of the work, and a read replica has to repeat every write. A NoSQL database grows by adding machines, and that helps both halves. One SQL database is cheaper and can be enough, if a cache takes the popular reads. Either way the script has to be stopped at the door, and with several servers you can afford to lose one.",
+  "simplified": "Discord kept all its messages in one set of MongoDB copies, until the data no longer fit in memory and delays became hard to predict. Its reads were very random, and about as many as its writes. It moved to Cassandra, where it could simply add machines, and began with twelve, keeping three copies of everything. It did not want to depend on a cache for messages. Here the board starts empty, a NoSQL database is one part with one copy, and memory, disks and moving old messages are left out. The article tells of no broken script. The script, the limit per user, the API gateway, the cache, the pictures and the lost server are our additions. The company, traffic, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "API gateway and two NoSQL databases",
+      "design": {
+        "nodes": [
+          { "id": "api-gateway-1", "type": "api-gateway" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "app-server-4", "type": "app-server" },
+          { "id": "app-server-5", "type": "app-server" },
+          { "id": "nosql-database-1", "type": "nosql-database" },
+          { "id": "nosql-database-2", "type": "nosql-database" }
+        ],
+        "links": [
+          { "from": "users", "to": "api-gateway-1" },
+          { "from": "api-gateway-1", "to": "app-server-1" },
+          { "from": "api-gateway-1", "to": "app-server-2" },
+          { "from": "api-gateway-1", "to": "app-server-3" },
+          { "from": "api-gateway-1", "to": "app-server-4" },
+          { "from": "api-gateway-1", "to": "app-server-5" },
+          { "from": "app-server-1", "to": "nosql-database-1" },
+          { "from": "app-server-1", "to": "nosql-database-2" },
+          { "from": "app-server-2", "to": "nosql-database-1" },
+          { "from": "app-server-2", "to": "nosql-database-2" },
+          { "from": "app-server-3", "to": "nosql-database-1" },
+          { "from": "app-server-3", "to": "nosql-database-2" },
+          { "from": "app-server-4", "to": "nosql-database-1" },
+          { "from": "app-server-4", "to": "nosql-database-2" },
+          { "from": "app-server-5", "to": "nosql-database-1" },
+          { "from": "app-server-5", "to": "nosql-database-2" }
+        ]
+      }
+    },
+    {
+      "name": "Rate limiter, load balancer, cache and one SQL database",
+      "design": {
+        "nodes": [
+          { "id": "rate-limiter-1", "type": "rate-limiter" },
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "app-server-4", "type": "app-server" },
+          { "id": "app-server-5", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "rate-limiter-1" },
+          { "from": "rate-limiter-1", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "load-balancer-1", "to": "app-server-4" },
+          { "from": "load-balancer-1", "to": "app-server-5" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "cache-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "app-server-4", "to": "cache-1" },
+          { "from": "app-server-4", "to": "database-1" },
+          { "from": "app-server-5", "to": "cache-1" },
+          { "from": "app-server-5", "to": "database-1" }
+        ]
+      }
+    }
+  ]
+}

@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 
 import game.engine.Balance;
+import game.engine.Balance.Arena;
 import game.engine.Balance.Ranked;
 import game.play.Verdict.Outcome;
 import tools.jackson.databind.json.JsonMapper;
@@ -21,7 +22,7 @@ class RatingTest {
 	}
 
 	private static int change(int rating, int opponent, Outcome outcome, int played) {
-		return Rating.change(rating, opponent, outcome, played, rules);
+		return Rating.change(rating, opponent, outcome, played, rules.arena(1), rules);
 	}
 
 	@Test
@@ -52,6 +53,48 @@ class RatingTest {
 		assertThat(change(800, 800, Outcome.DRAW, 5)).isZero();
 		assertThat(change(800, 900, Outcome.DRAW, 5)).isPositive();
 		assertThat(change(800, 700, Outcome.DRAW, 5)).isNegative();
+	}
+
+	@Test
+	void anArenaOpensOnItsLine() {
+		assertThat(arenaAt(1, 899)).isEqualTo(1);
+		assertThat(arenaAt(1, 900)).isEqualTo(2);
+		assertThat(arenaAt(2, 1049)).isEqualTo(2);
+		assertThat(arenaAt(2, 1050)).isEqualTo(3);
+		assertThat(arenaAt(1, 1050)).as("a long way in one go").isEqualTo(3);
+		assertThat(arenaAt(3, 3000)).as("there is none above it yet").isEqualTo(3);
+	}
+
+	@Test
+	void anArenaIsLeftFiftyPointsBelowItsLine() {
+		assertThat(arenaAt(2, 899)).isEqualTo(2);
+		assertThat(arenaAt(2, 851)).isEqualTo(2);
+		assertThat(arenaAt(2, 850)).isEqualTo(1);
+		assertThat(arenaAt(3, 1049)).isEqualTo(3);
+		assertThat(arenaAt(3, 1001)).isEqualTo(3);
+		assertThat(arenaAt(3, 1000)).isEqualTo(2);
+		assertThat(arenaAt(3, 850)).as("a long way in one go").isEqualTo(1);
+		assertThat(arenaAt(1, 0)).as("there is none below it").isEqualTo(1);
+	}
+
+	@Test
+	void whoeverDropsHasToReachTheLineAgain() {
+		int arena = arenaAt(2, 850);
+		assertThat(arenaAt(arena, 899)).isEqualTo(1);
+		assertThat(arenaAt(arena, 900)).isEqualTo(2);
+	}
+
+	private static int arenaAt(int number, int rating) {
+		return rules.arenaAt(number, rating).number();
+	}
+
+	@Test
+	void theArenasHaveTheirLinesAndTimes() {
+		assertThat(rules.arenas()).extracting(Arena::number).containsExactly(1, 2, 3);
+		assertThat(rules.arenas()).extracting(Arena::fromRating).containsExactly(0, 900, 1050);
+		assertThat(rules.arenas()).extracting(Arena::buildSeconds).containsExactly(180, 300, 420);
+		assertThat(rules.arenas()).extracting(Arena::picks).containsExactly(0, 0, 4);
+		assertThat(rules.arenas()).allMatch(arena -> arena.lossShare() < 1);
 	}
 
 	@Test

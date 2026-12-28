@@ -74,24 +74,47 @@ public record Balance(int goalPoints, int costPoints, int failurePoints, double 
 	 * @param fastMost the same in the first {@code fastMatches} matches, so a rating finds its place sooner
 	 * @param savedWithin furthest a saved opponent's rating may be from the player's
 	 * @param botWithin furthest a bot's rating may be from the player's
-	 * @param bots weakest first
-	 * @param arenas lowest first
+	 * @param dropBelow how far below its line a rating has to fall before the player leaves an arena
+	 * @param pickSeconds how long players have to pick components, in arenas where they do
+	 * @param free components that everyone has without picking them
+	 * @param arenas lowest first, numbered from 1
 	 */
 	public record Ranked(int afterLevel, int startRating, int most, int fastMost, int fastMatches, int savedWithin, int botWithin,
-			List<BotLevel> bots, List<Arena> arenas) {
+			int dropBelow, int pickSeconds, List<String> free, List<Arena> arenas) {
+
+		public Arena arena(int number) {
+			return arenas.get(number - 1);
+		}
+
+		/** Where a player from this arena belongs with this rating. Up on the line of the next one, down only well below its own. */
+		public Arena arenaAt(int number, int rating) {
+			Arena arena = arena(number);
+			while (number < arenas.size() && rating >= arena(number + 1).fromRating()) {
+				arena = arena(++number);
+			}
+			while (number > 1 && rating <= leaveAt(arena)) {
+				arena = arena(--number);
+			}
+			return arena;
+		}
+
+		/** The rating at which a player drops out of this arena. */
+		public int leaveAt(Arena arena) {
+			return arena.fromRating() - dropBelow;
+		}
+	}
+
+	/**
+	 * @param lossShare how much of what a loss would cost it does cost, so active players climb
+	 * @param picks components each player picks before building, 0 if the case comes with them
+	 * @param bots weakest first. Each arena has its own, because more time to build means more ideas
+	 */
+	public record Arena(int number, int fromRating, int buildSeconds, double lossShare, int picks, List<BotLevel> bots) {
 
 		/** The strongest bot this rating has reached. */
 		public BotLevel botFor(int rating) {
 			return BotLevel.reached(bots, rating);
 		}
-
-		public Arena arenaOf(int rating) {
-			return arenas.stream().filter(arena -> rating >= arena.fromRating()).reduce((lower, higher) -> higher).orElseThrow();
-		}
-	}
-
-	/** @param lossShare how much of what a loss would cost it does cost, so active players climb */
-	public record Arena(int number, int fromRating, int buildSeconds, double lossShare) {
 	}
 
 	/**
@@ -99,8 +122,9 @@ public record Balance(int goalPoints, int costPoints, int failurePoints, double 
 	 * @param patience ideas it looks at before it stops waiting for one that clearly helps
 	 * @param tries ideas it looks at after that one
 	 * @param comparesDelay whether it takes the faster of two designs with the same score. Without it, or null, the cheaper one
+	 * @param stepByStep whether it can build up a system from parts that score nothing alone. Without it, or null, it cannot
 	 */
-	public record BotLevel(int from, int patience, int tries, Boolean comparesDelay) {
+	public record BotLevel(int from, int patience, int tries, Boolean comparesDelay, Boolean stepByStep) {
 
 		private static BotLevel reached(List<BotLevel> bots, int strength) {
 			return bots.stream().filter(bot -> strength >= bot.from()).reduce((weaker, stronger) -> stronger).orElseThrow();

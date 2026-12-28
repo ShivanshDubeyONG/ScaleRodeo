@@ -62,6 +62,12 @@ alter table casual_match add column if not exists opponent_rating int;
 alter table casual_match add column if not exists rating_change int not null default 0;
 alter table casual_match add column if not exists saved_from uuid references casual_match (id);
 
+-- Arena 1 was the only one before this column, so a Ranked match without a number was played there. In arenas where players
+-- pick components, picking starts at pick_at and ends at build_at. picks is what this player has picked so far.
+alter table casual_match add column if not exists arena int;
+alter table casual_match add column if not exists pick_at timestamptz;
+alter table casual_match add column if not exists picks jsonb;
+
 -- The Daily Bug of each day. The first request of the day writes it, so a new version with more puzzles does not change it.
 create table if not exists daily_puzzle (
     day date primary key,
