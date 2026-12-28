@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getAccount, getFriends, getLevels, signOut, type Account, type LevelSummary } from '../api.ts'
 import { Character } from '../board/characters.tsx'
+import { Hills } from '../board/Scenery.tsx'
 import { APP_NAME, CHAPTERS } from '../names.ts'
 import { Lock } from './Locked.tsx'
 import { Stars } from './Stars.tsx'
@@ -119,14 +120,5 @@ export function LevelList() {
         </section>
       </div>
     </main>
-  )
-}
-
-function Hills() {
-  return (
-    <svg className="hills" viewBox="0 0 264 120" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 58 Q66 22 140 52 T264 42 V120 H0Z" fill="#8EDC4E" />
-      <path d="M0 94 Q132 72 264 94 V120 H0Z" fill="#62BB35" />
-    </svg>
   )
 }
