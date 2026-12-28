@@ -13,7 +13,7 @@ export function Locked({ to }: { to: string }) {
           <a className="button main" href={`#/sign-up?next=${to}`}>Sign up</a>
         </div>
       </section>
-      <a className="on-sky" href="#/">‹ Levels</a>
+      <a className="on-sky" href="#/">‹ Home</a>
     </main>
   )
 }

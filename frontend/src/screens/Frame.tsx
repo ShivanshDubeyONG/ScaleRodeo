@@ -15,7 +15,7 @@ interface HudProps {
   onToggle: () => void
 }
 
-export function Hud({ place = 'Levels', to = '#/', title, label, right, goal, detail, open, onToggle }: HudProps) {
+export function Hud({ place = 'Home', to = '#/', title, label, right, goal, detail, open, onToggle }: HudProps) {
   return (
     <header className="hud">
       <a className="back" href={to}>‹ {place}</a>

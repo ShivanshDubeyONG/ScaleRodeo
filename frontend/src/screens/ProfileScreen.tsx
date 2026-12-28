@@ -19,7 +19,7 @@ export function ProfileScreen({ name }: { name?: string }) {
   return (
     <main>
       <header className="hud">
-        <a className="back" href="#/">‹ {name ? 'Home' : 'Levels'}</a>
+        <a className="back" href="#/">‹ Home</a>
         <h1>Profile</h1>
       </header>
       <div className="profile">

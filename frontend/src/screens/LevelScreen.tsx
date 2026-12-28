@@ -67,6 +67,8 @@ export function LevelScreen({ id }: { id: string }) {
     const spent = cost(level, board)
     return (
       <Hud
+        place="Levels"
+        to="#/solo"
         title={title}
         label={label}
         right={right}
@@ -156,7 +158,7 @@ export function Waiting({ error }: { error: string }) {
   return (
     <main className="home waiting">
       {error ? <p className="card error" role="alert">{error}</p> : <p className="on-sky">Loading</p>}
-      <a className="on-sky" href="#/">‹ Levels</a>
+      <a className="on-sky" href="#/">‹ Home</a>
     </main>
   )
 }

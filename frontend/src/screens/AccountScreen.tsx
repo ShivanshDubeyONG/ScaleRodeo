@@ -23,7 +23,7 @@ export function AccountScreen({ creating, next }: { creating: boolean; next: str
   return (
     <main>
       <header className="hud">
-        <a className="back" href="#/">‹ Levels</a>
+        <a className="back" href="#/">‹ Home</a>
         <h1>{action}</h1>
       </header>
       <div className="sign">

@@ -1,6 +1,6 @@
 const INK = '#10264A'
 
-export function Tree({ x, y, size = 0.8 }: { x: number; y: number; size?: number }) {
+function Tree({ x, y, size = 0.8 }: { x: number; y: number; size?: number }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${size})`} stroke={INK} strokeWidth={3} strokeLinejoin="round">
       <rect x={-4} y={6} width={8} height={14} rx={2} fill="#A8622C" />
@@ -90,14 +90,5 @@ export function Gate({ x, y, wide, className }: { x: number; y: number; wide: bo
         <path d={`M${x - 69} 64 V22 Q${x} -6 ${x + 69} 22 V64 h-26 V46 h-86 V64Z`} fill="#2F8CFF" />
       )}
     </g>
-  )
-}
-
-export function Hills() {
-  return (
-    <svg className="hills" viewBox="0 0 264 120" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 58 Q66 22 140 52 T264 42 V120 H0Z" fill="#8EDC4E" />
-      <path d="M0 94 Q132 72 264 94 V120 H0Z" fill="#62BB35" />
-    </svg>
   )
 }

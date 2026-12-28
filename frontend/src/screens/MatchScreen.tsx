@@ -89,7 +89,6 @@ function Top({ match, title, label, design, open, onToggle }: TopProps) {
   const spent = cost(problem, design)
   return (
     <Hud
-      place="Home"
       title={title}
       label={label}
       right={<><b>{opponent.name}:</b> {DOING[opponent.status]}</>}
