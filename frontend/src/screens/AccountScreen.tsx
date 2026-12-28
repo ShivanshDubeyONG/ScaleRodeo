@@ -39,6 +39,7 @@ export function AccountScreen({ creating, next }: { creating: boolean; next: str
             <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" name="password" autoComplete={creating ? 'new-password' : 'current-password'} required />
             {creating && <small>At least 8 characters. It cannot be reset yet, so keep it safe.</small>}
           </label>
+          {creating && <p className="how">Other players can see your name, rating and latest matches. You can make your profile private at any time.</p>}
           {error && <p className="bad" role="alert">{error}</p>}
           <button className="main" disabled={busy}>{action}</button>
         </form>

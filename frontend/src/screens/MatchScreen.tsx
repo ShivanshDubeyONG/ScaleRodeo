@@ -6,6 +6,7 @@ import { cost } from '../board/edit.ts'
 import { Editor, Parts } from '../board/Editor.tsx'
 import { componentName, inPlainNames, MODES } from '../names.ts'
 import { Replay } from '../replay/Replay.tsx'
+import { ChallengeFriend } from './ChallengeScreen.tsx'
 import { Hud, Side } from './Frame.tsx'
 import { Brief, goal, Waiting } from './LevelScreen.tsx'
 import { Locked } from './Locked.tsx'
@@ -306,9 +307,12 @@ function Over({ mode, match, result }: { mode: Mode; match: Match; result: Match
       name={opponent.name}
       error={error}
       other={you && (
-        <button type="button" onClick={() => { setTheirs(!theirs); setOpen(false) }}>
-          Watch {theirs ? 'your design' : `${opponent.name}'s design`}
-        </button>
+        <>
+          <button type="button" onClick={() => { setTheirs(!theirs); setOpen(false) }}>
+            Watch {theirs ? 'your design' : `${opponent.name}'s design`}
+          </button>
+          {mode === 'casual' && <ChallengeFriend id={match.id} />}
+        </>
       )}
     />
   )

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getAccount, getLevels, signOut, type Account, type LevelSummary } from '../api.ts'
+import { getAccount, getFriends, getLevels, signOut, type Account, type LevelSummary } from '../api.ts'
 import { Character } from '../board/characters.tsx'
 import { APP_NAME, CHAPTERS } from '../names.ts'
 import { Lock } from './Locked.tsx'
@@ -8,11 +8,16 @@ import { Stars } from './Stars.tsx'
 export function LevelList() {
   const [levels, setLevels] = useState<LevelSummary[]>()
   const [account, setAccount] = useState<Account>()
+  /** Requests and challenges from friends that wait for an answer. */
+  const [waiting, setWaiting] = useState(0)
   const [error, setError] = useState('')
   const failed = (e: Error) => setError(e.message)
 
   useEffect(() => {
-    getAccount().then(setAccount, failed)
+    getAccount().then((found) => {
+      setAccount(found)
+      if (found.name) getFriends().then(({ players, challenges }) => setWaiting(players.filter((each) => each.relation === 'RECEIVED').length + challenges.length), () => undefined)
+    }, failed)
     getLevels().then(setLevels, failed)
   }, [])
 
@@ -66,6 +71,19 @@ export function LevelList() {
             <i className="number"><Character type="app-server" state="DOWN" size={48} /></i>
             <strong>One broken system a day. Find the best fix</strong>
             <span>{guest ? <><Lock /> Locked</> : 'One try'}</span>
+          </a>
+        </section>
+        <section>
+          <h2 className="on-sky">Players</h2>
+          <a className={guest ? 'card level locked' : 'card level'} href="#/friends">
+            <i className="number"><Character type="read-replica" size={48} /></i>
+            <strong>Friends</strong>
+            <span>{guest ? <><Lock /> Locked</> : waiting > 0 ? <b className="tag new">{waiting} new</b> : 'Add one'}</span>
+          </a>
+          <a className={guest ? 'card level locked' : 'card level'} href="#/leaderboard">
+            <i className="number"><Character type="object-storage" size={48} /></i>
+            <strong>Leaderboard</strong>
+            <span>{guest ? <><Lock /> Locked</> : 'Best ratings'}</span>
           </a>
         </section>
         <section className="solo">

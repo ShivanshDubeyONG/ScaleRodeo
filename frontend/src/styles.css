@@ -126,6 +126,36 @@ i.number { background: #ffe1d8; }
 .tag { display: inline-block; padding: 2px 9px; font-size: 13px; font-weight: 700; background: #e8eef7; border-radius: 8px; }
 .earned .tag { background: var(--yellow); }
 
+/* Friends, leaderboards and challenges */
+.people { list-style: none; margin: 8px 0 0; padding: 0; }
+.people li { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 5px 0; border-top: 2px solid var(--line); }
+.people li > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.people a { padding: 11px 0; }
+.people span { text-align: right; font-weight: 500; }
+.people small { display: block; font-size: 13px; color: var(--muted); }
+.people li > button { flex: none; width: auto; margin: 0; min-height: 44px; padding: 0 12px; font-size: 15px; box-shadow: none; }
+.ranks li > :first-child { flex: 0 0 2.2em; font: 400 18px/1 Bungee, sans-serif; }
+.ranks a { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.ranks span { font-size: 18px; font-weight: 700; }
+.ranks .you { margin: 0 -8px; padding-inline: 8px; background: #fff3b0; border-radius: 10px; }
+.tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tabs .button { padding: 0 4px; }
+.add { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; }
+.add label, .add .bad { grid-column: 1 / -1; font-weight: 700; }
+.add input, .settings select { width: 100%; min-width: 0; height: 48px; padding: 0 12px; font: 500 18px Rubik, sans-serif; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 12px; }
+.settings { display: grid; gap: 14px; }
+.settings label { display: grid; gap: 5px; }
+.settings .check { grid-template-columns: 26px 1fr; gap: 12px; align-items: center; cursor: pointer; }
+.settings .check input { width: 26px; height: 26px; margin: 0; accent-color: var(--ink); }
+.settings .check strong { display: block; }
+.friendship { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.friendship p { flex: 1 1 100%; font-weight: 700; }
+.friendship button { flex: 1; }
+.share { display: grid; gap: 10px; }
+.share h3 { font-size: 16px; }
+.versus .challenge { border-bottom: 2px solid var(--line); }
+.tag.new { background: var(--yellow); }
+
 /* Daily Bug */
 .card p:has(> .tag) + h2 { margin-top: 8px; }
 .fixes { display: grid; gap: 10px; min-width: 0; }
@@ -482,8 +512,8 @@ i.failed { background: var(--failed); }
   .player { grid-template-columns: 56px 1fr; }
   .legend { font-size: 14px; gap: 14px; }
   .scrub { height: 62px; }
-  .lists { grid-template: auto auto auto 1fr / 1.3fr 1fr; padding-top: 32px; }
-  .solo { grid-column: 1; grid-row: 1 / 5; }
+  .lists { grid-template: auto auto auto auto 1fr / 1.3fr 1fr; padding-top: 32px; }
+  .solo { grid-column: 1; grid-row: 1 / 6; }
   .scene { padding-top: 40px; }
   .cast svg { flex-basis: 150px; }
 }

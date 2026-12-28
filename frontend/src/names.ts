@@ -1,4 +1,4 @@
-import type { ComponentSecond, Design, Ids, Kind, Mode, Part, Rules, Shard, State } from './api.ts'
+import type { BoardName, ComponentSecond, Design, Ids, Kind, Mode, Part, Rules, Shard, State } from './api.ts'
 
 export const APP_NAME = 'Scale Rodeo'
 
@@ -55,6 +55,8 @@ const ROLES: Record<string, string> = {
 
 export const MODES: Record<Mode, string> = { casual: 'Casual', ranked: 'Ranked' }
 
+export const BOARDS: Record<BoardName, string> = { global: 'Everyone', friends: 'Friends', college: 'College' }
+
 /** Solo chapters, by number. */
 export const CHAPTERS: Record<number, string> = { 1: 'First users', 2: 'Traffic spikes', 3: 'Growing data' }
 
@@ -63,7 +65,7 @@ export const BADGES: Record<string, { name: string; meaning: string; character: 
   'first-clear': { name: 'First clear', meaning: 'Clear any Solo level. One star is enough.', character: 'app-server' },
   'three-stars': { name: 'Three stars', meaning: 'Get all 3 stars on any Solo level.', character: 'cache' },
   'chapter-1': { name: 'Chapter 1 clear', meaning: 'Clear Solo levels 1 to 5.', character: 'database' },
-  'first-casual-win': { name: 'First Casual win', meaning: 'Win any Casual match.', character: 'load-balancer' },
+  'first-casual-win': { name: 'First Casual win', meaning: 'Win a Casual match. Challenges do not count.', character: 'load-balancer' },
 }
 
 export const STATES: Record<State, string> = {

@@ -332,9 +332,60 @@ export interface Account {
   name: string | null
 }
 
+/** What another player is to this one. SENT and RECEIVED are requests nobody has answered yet. */
+export type Relation = 'NONE' | 'YOU' | 'SENT' | 'RECEIVED' | 'FRIENDS'
+
+export interface Friends {
+  /** Friends and open requests, by name. */
+  players: { name: string; relation: Relation; rating: number | null }[]
+  /** From friends, not taken up yet. */
+  challenges: { match: string; from: string }[]
+}
+
+export type BoardName = 'global' | 'friends' | 'college'
+
+export interface Leaderboard {
+  rows: { place: number; name: string; rating: number; you: boolean }[]
+  /** Whether this player's own profile is private. */
+  hidden: boolean
+  /** This player's, if one is chosen. */
+  college: string | null
+}
+
+/** A finished Casual match that someone else can play. */
+export interface Challenge {
+  /** Missing for a guest. */
+  from: string | null
+  yours: boolean
+  /** This player's own match for it, if there is one. */
+  played: string | null
+  buildSeconds: number
+  tests: number
+  /** How it went for others. Only for whoever made it. */
+  answers: { name: string | null; outcome: MatchResult['outcome']; score: number | null }[]
+}
+
 export interface Profile {
   name: string
-  progress: {
+  relation: Relation
+  /** For anyone but its owner and their friends, a private profile has nothing below. */
+  hidden: boolean
+  college: string | null
+  /** Missing without a finished Ranked match. */
+  ranked: { rating: number; arena: number } | null
+  /** Latest first. The id is only there in a player's own profile. */
+  recent: {
+    id: string | null
+    mode: 'CASUAL' | 'RANKED'
+    opponent: string
+    outcome: MatchResult['outcome']
+    score: number | null
+    opponentScore: number
+    ratingChange: number
+  }[]
+  /** Only in a player's own profile. */
+  settings: { college: string | null; colleges: { id: string; name: string }[] } | null
+  progress: null | {
     xp: number
     /** Player level, starting at 1. */
     level: number
@@ -351,6 +402,16 @@ export interface Profile {
 }
 
 export const getProfile = () => call<Profile>('/profile')
+export const getPlayer = (name: string) => call<Profile>(`/players/${encodeURIComponent(name)}`)
+export const changeProfile = (hidden: boolean, college: string | null) => call<Profile>('/profile', { hidden, college })
+export const getFriends = () => call<Friends>('/friends')
+/** Asks, or says yes to someone who asked first. */
+export const addFriend = (name: string) => call<Friends>('/friends', { name })
+export const removeFriend = (name: string) => call<Friends>('/friends/remove', { name })
+export const getLeaderboard = (board: BoardName) => call<Leaderboard>(`/leaderboard/${board}`)
+export const getChallenge = (match: string) => call<Challenge>(`/challenge/${encodeURIComponent(match)}`)
+export const playChallenge = (match: string) => call<OpenMatch>(`/challenge/${encodeURIComponent(match)}`, {})
+export const sendChallenge = (match: string, name: string) => call<Challenge>(`/challenge/${encodeURIComponent(match)}/send`, { name })
 export const getAccount = () => call<Account>('/account')
 export const signUp = (name: string, password: string) => call<Account>('/account/sign-up', { name, password })
 export const signIn = (name: string, password: string) => call<Account>('/account/sign-in', { name, password })

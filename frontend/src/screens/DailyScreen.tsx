@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { answerDaily, type Daily, type DailyOutcome, getDaily, SignInNeeded } from '../api.ts'
 import { APP_NAME } from '../names.ts'
 import { Replay } from '../replay/Replay.tsx'
+import { CopyButton } from './CopyButton.tsx'
 import { Hud } from './Frame.tsx'
 import { goal, Waiting } from './LevelScreen.tsx'
 import { Locked } from './Locked.tsx'
@@ -153,28 +154,11 @@ function Solution({ daily: { day, options, streak }, outcome }: { daily: Daily; 
 
 /** Says how it went and nothing about the puzzle, so a friend can still solve it. */
 function CopyResult({ day, solved, streak }: { day: string; solved: boolean; streak: number }) {
-  const [state, setState] = useState<'ready' | 'copied' | 'by hand'>('ready')
   const text = [
     `${APP_NAME} Daily Bug, ${inWords(day)}`,
     solved ? `✅ Fixed. Streak: ${days(streak)}` : '❌ Not this time',
     location.origin,
   ].join('\n')
 
-  function copy() {
-    // Browsers only allow this on https and on this computer itself.
-    if (!navigator.clipboard) return setState('by hand')
-    navigator.clipboard.writeText(text).then(() => setState('copied'), () => setState('by hand'))
-  }
-
-  return (
-    <>
-      <button type="button" className="main" aria-live="polite" onClick={copy}>{state === 'copied' ? 'Copied' : 'Copy result'}</button>
-      {state === 'by hand' && (
-        <label className="by-hand">
-          Your browser did not allow it. Copy it from here:
-          <textarea readOnly rows={4} value={text} autoFocus onFocus={(event) => event.target.select()} />
-        </label>
-      )}
-    </>
-  )
+  return <CopyButton label="Copy result" text={text} />
 }
