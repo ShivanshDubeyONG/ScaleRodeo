@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { Account, LevelSummary, Mode, State } from '../api.ts'
 import { Character } from '../board/characters.tsx'
 import { Hills, Tree } from '../board/Scenery.tsx'
@@ -7,11 +7,6 @@ import { Lock } from './Locked.tsx'
 import { Stars } from './Stars.tsx'
 
 const INK = '#10264A'
-const LAND = {
-  casual: { grass: '#7FD648', sand: '#F7E2AE', edge: '#E2BF78', lines: '#EBCF92' },
-  ranked: { grass: '#FFB347', sand: '#FFE6C4', edge: '#F0BC80', lines: '#F7D3A6' },
-}
-
 interface Props {
   levels?: LevelSummary[]
   account?: Account
@@ -21,7 +16,7 @@ interface Props {
   leave: () => void
 }
 
-/** The homepage where there is room for it: two islands to play a match on, then Solo with the rest next to it. */
+/** The homepage where there is room for it: 1v1 next to Solo, and the other modes in a row below. */
 export function WideHome({ levels, account, waiting, error, leave }: Props) {
   const guest = !!account && !account.name
   const next = levels?.find((level) => level.bestStars === 0)
@@ -38,20 +33,26 @@ export function WideHome({ levels, account, waiting, error, leave }: Props) {
             : <a className="button" href="#/sign-in">Sign in</a>)}
         </nav>
       </header>
-      <div className="places">
-        <Place mode="casual" rivals={['load-balancer', 'cache']} open action="Play 1v1" />
-        <Place mode="ranked" rivals={['cdn', 'rate-limiter']} open={!guest} action={guest ? 'Sign in to play' : 'Play for rating'} />
-      </div>
-      <div className="below">
+      <div className="home-panels">
+        <section className="versus-panel">
+          <div className="panel-head"><h2>1v1</h2></div>
+          <Arena />
+          <div className="ways">
+            <Way mode="casual" action="Play 1v1" />
+            <Way mode="ranked" action="Play for rating" locked={guest} />
+          </div>
+        </section>
         <section className="solo-panel">
-          <h2>Solo</h2>
-          {next && (
-            <a className="button up-next" href={`#/${next.id}`}>
-              <b>{next.number}</b>
-              <span><small>{next.locked ? <><Lock /> Sign in for the next level</> : 'Next level'}</small>{next.title}</span>
-              <i aria-hidden="true">›</i>
-            </a>
-          )}
+          <div className="panel-head">
+            <h2>Solo</h2>
+            {next && (
+              <a className="button up-next" href={`#/${next.id}`}>
+                <b>{next.number}</b>
+                <span><small>{next.locked ? <><Lock /> Sign in for the next level</> : 'Next level'}</small>{next.title}</span>
+                <i aria-hidden="true">›</i>
+              </a>
+            )}
+          </div>
           {error && <p className="card error" role="alert">{error}</p>}
           <div className="tracks">
             {chapters.map((chapter) => {
@@ -76,64 +77,42 @@ export function WideHome({ levels, account, waiting, error, leave }: Props) {
   )
 }
 
-/** An island for one kind of match, and all of it is the way in. The same traffic runs into two rivals, as in the match itself. */
-function Place({ mode, rivals, open, action }: { mode: Mode; rivals: string[]; open: boolean; action: string }) {
-  const pipe = 'M300 40 V88 M116 172 V102 Q116 88 130 88 H470 Q484 88 484 102 V172'
+/** Two rivals on one board, with the same traffic running into both, as in the match itself. */
+function Arena() {
+  const pipe = 'M220 9 V50 M124 150 V64 Q124 50 138 50 H302 Q316 50 316 64 V150'
   return (
-    <a className="place" href={`#/${mode}`} aria-label={`${MODES[mode]}. ${action}`}>
-      <Ground {...LAND[mode]} />
-      <svg className="duel" viewBox="0 0 600 236" aria-hidden="true">
-        <path className="pipe-edge" d={pipe} strokeWidth={22} />
-        <path className={open ? 'pipe open' : 'pipe'} d={pipe} strokeWidth={16} />
-        {open && <path className="dots" d="M300 40 V88 H130 Q116 88 116 102 V172 M300 88 H470 Q484 88 484 102 V172" strokeWidth={7} />}
-        <path d="M212 56 V20 Q300 -4 388 20 V56 h-22 V43 H234 V56Z" fill="#2F8CFF" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-        <text x={300} y={34} fontSize={22}>{MODES[mode]}</text>
-        <g className="cast">
-          {rivals.map((type, i) => (
-            <g key={type} transform={`translate(${i ? 484 : 116} 196)`}>
-              <ellipse className="base" cy={7} rx={52} ry={18} />
-              <ellipse className="stand" rx={52} ry={18} />
-              <Character type={type} size={128} x={-64} y={-116} />
-            </g>
-          ))}
-        </g>
-        <circle cx={300} cy={150} r={21} fill="#fff" stroke={INK} strokeWidth={3} />
-        <text className="versus-word" x={300} y={156} fontSize={16}>VS</text>
-      </svg>
-      <span className={mode === 'casual' ? 'button main' : 'button'}>{!open && <Lock />}{action}</span>
-    </a>
+    <svg className="arena" viewBox="0 0 440 236" aria-hidden="true">
+      <rect x={2} y={8} width={436} height={226} rx={30} fill="#B8733A" stroke={INK} strokeWidth={3} />
+      <rect x={2} y={2} width={436} height={226} rx={30} fill="#7FD648" stroke={INK} strokeWidth={3} />
+      <rect x={14} y={14} width={412} height={202} rx={20} fill="#F7E2AE" />
+      <path d="M72 14 V216 M146 14 V216 M220 14 V216 M294 14 V216 M368 14 V216 M14 41 H426 M14 115 H426 M14 189 H426" stroke="#EBCF92" strokeWidth={2} />
+      <path className="pipe-edge" d={pipe} strokeWidth={22} />
+      <path className="pipe open" d={pipe} strokeWidth={16} />
+      <path className="dots" d="M220 9 V50 H138 Q124 50 124 64 V150 M220 50 H302 Q316 50 316 64 V150" strokeWidth={7} />
+      <Tree x={36} y={42} size={0.9} />
+      <Tree x={404} y={42} size={0.9} />
+      <g className="cast">
+        {['load-balancer', 'cache'].map((type, i) => (
+          <g key={type} transform={`translate(${i ? 316 : 124} 184)`}>
+            <ellipse className="base" cy={7} rx={54} ry={18} />
+            <ellipse className="stand" rx={54} ry={18} />
+            <Character type={type} size={134} x={-67} y={-121} />
+          </g>
+        ))}
+      </g>
+      <circle cx={226} cy={132} r={21} fill="#fff" stroke={INK} strokeWidth={3} />
+      <text x={226} y={138} fontSize={16}>VS</text>
+    </svg>
   )
 }
 
-function Ground({ grass, sand, edge, lines }: (typeof LAND)['casual']) {
-  const frame = useRef<HTMLDivElement>(null)
-  const [{ w, h }, setRoom] = useState({ w: 0, h: 0 })
-  useLayoutEffect(() => {
-    const element = frame.current!
-    const measure = () => setRoom({ w: element.clientWidth, h: element.clientHeight })
-    measure()
-    const watcher = new ResizeObserver(measure)
-    watcher.observe(element)
-    return () => watcher.disconnect()
-  }, [])
-  const across = Math.max(0, Math.floor((w - 60) / 74))
-  const down = Math.max(0, Math.floor((h - 110) / 74) + 1)
+/** One kind of match, with its name above the button that starts it. */
+function Way({ mode, action, locked }: { mode: Mode; action: string; locked?: boolean }) {
+  const label = locked ? 'Sign in to play' : action
   return (
-    <div className="ground" ref={frame} aria-hidden="true">
-      {w > 100 && h > 100 && (
-        <svg width={w} height={h}>
-          <rect x={2} y={10} width={w - 4} height={h - 12} rx={40} fill="#B8733A" stroke={INK} strokeWidth={3} />
-          <rect x={2} y={2} width={w - 4} height={h - 12} rx={40} fill={grass} stroke={INK} strokeWidth={3} />
-          <rect x={22} y={26} width={w - 44} height={h - 56} rx={28} fill={edge} />
-          <rect x={22} y={22} width={w - 44} height={h - 56} rx={28} fill={sand} />
-          <g stroke={lines} strokeWidth={2}>
-            {Array.from({ length: across }, (_, i) => <path key={i} d={`M${w / 2 + (i - (across - 1) / 2) * 74} 23 V${h - 35}`} />)}
-            {Array.from({ length: down }, (_, i) => <path key={i} d={`M23 ${64 + i * 74} H${w - 23}`} />)}
-          </g>
-          <Tree x={26} y={h * 0.3} size={0.9} />
-          <Tree x={w - 24} y={h * 0.36} size={0.9} />
-        </svg>
-      )}
+    <div>
+      <h3>{MODES[mode]}</h3>
+      <a className={mode === 'casual' ? 'button main' : 'button'} href={`#/${mode}`} aria-label={`${MODES[mode]}. ${label}`}>{locked && <Lock />}{label}</a>
     </div>
   )
 }
