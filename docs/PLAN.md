@@ -3,7 +3,7 @@
 Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. Later phases are planned when they arrive.
 
 - **Phase 3, "competition":** complete on 2026-12-28, built and tested locally. See sections 22 to 28.
-- **Phase 2, "a reason to return":** built, not launched. **Checkpoints 1 to 6 of 7 are finished.** The account hardening before checkpoint 7 is finished too. Checkpoint 7 is ready to deploy, but not online yet. See sections 11 to 21.
+- **Phase 2, "a reason to return":** built, not launched. **Checkpoints 1 to 6 of 7 are finished.** The account hardening before checkpoint 7 is finished too. Checkpoint 7 was rehearsed again on 2026-12-28 with the finished Phase 3 build, but is not online: the Render and Neon accounts have to be set up by the owner. See section 20.
 - **Phase 1, "is it fun?":** built, approved on 2026-12-27 with the defaults in section 10. **Not passed yet:** the 30-student playtest is still pending. The owner put it off on 2026-12-27, and on 2026-12-28 made it a follow-up that no later phase waits for. Its "Done when" in section 1 is unchanged and still open.
 
 # Phase 1
@@ -501,7 +501,12 @@ A session holds two plain texts, the guest id and the name. No password and no h
 
 ## 20. Checkpoint 7: launch
 
-**Put off by the owner on 2026-12-28.** Nothing is deployed, and the online checks at the end of this section wait for it. Phase 3 is built first, on this computer.
+**Not deployed yet.** The owner put the launch off on 2026-12-28, built Phase 3 first, and asked for the launch later that day. It stopped at access: there is no Render service at `scale-rodeo.onrender.com`, and no sign-in to Render or Neon on this computer. The online checks at the end of this section wait for that.
+
+| | Address | Commit it serves |
+|---|---|---|
+| **Phase 1 demo,** Railway | https://scale-rodeo-production.up.railway.app | `5604e6e`, by Railway's own record of its only deployment, on 2026-12-27. It has no accounts, Casual, Daily Bug or Ranked. Left as it is, with its data |
+| **Full game,** Render | none yet | none yet. To deploy: `main`, which was `affe92b` when it was rehearsed |
 
 Render Free runs the `Dockerfile`, and Neon Free has the database, both in Singapore. The steps, limits and settings are in `README.md`.
 
@@ -512,12 +517,25 @@ Render Free runs the `Dockerfile`, and Neon Free has the database, both in Singa
 - **A new version:** behind HTTPS on this computer, a guest got 3 stars at Level 2, signed up and solved Daily Bug. In a new container, the same cookie opened the same account, stars and streak. Both cookies were `Secure`.
 - 246 backend tests against PostgreSQL.
 
-**Put off with the launch,** to do online:
+**Rehearsed again here on 2026-12-28,** with `affe92b`, the finished Phase 3 build. Same limits, behind HTTPS on this computer, with a throwaway PostgreSQL 18 in place of Neon. None of this counts as an online check:
+- **Old data:** a database filled by the demo's version, `5604e6e`, was opened by the new one. Its guest and attempts stayed identical, and the guest had the same stars.
+- **"Done when" of section 11:** a guest got stars at Levels 1 to 5, won Casual against a bot and signed up with nothing lost. Then Level 6, Daily Bug, signing out and in, and a wrong password.
+- **Ranked and the Supply Crate:** one Arena 1 match with the real clock, 800 to 830 against a bot rated 775. The first win gave the crate, it opened to Big Cache, and it came along when the guest signed up.
+- **Cookies:** both `Secure` and `HttpOnly`.
+- **A new version, then a database restart:** the same cookie opened the same account, stars, streak, rating, matches and open crate.
+- **Starting** took 43 to 46 seconds, up from 30. This is a new container, not a visit after 15 idle minutes on Render.
+- **Mobile:** the guest, sign-up, Casual and Daily Bug screens in Chrome at 390x844 with emulated touch, without page errors. Not a real phone.
+- **Slow, but not in the way of the launch:** finding a bot takes about 1 second in Arena 1, 3 to 17 in Arenas 2 and 3 at ratings from 950 to 1100, and 16 to 46 at 1400. The page says "Finding an opponent" and the match clock starts after it. Ratings of 1300 and 1600 were not reached before the timing run was stopped.
+
+**Still to do online,** once the game is on Render:
 - [ ] The first visit after 15 idle minutes, with the time it takes
 - [ ] `Secure` on both cookies
 - [ ] The same sign-in, stars and Daily Bug streak after a new deploy
 - [ ] "Done when" in section 11, from start to end
-- [ ] A real phone
+- [ ] One Ranked match and the Supply Crate
+- [ ] A real phone, by the owner
+
+The 30-student playtest of Phase 1 is separate, and still pending.
 
 ## 21. Phase 2 questions
 
