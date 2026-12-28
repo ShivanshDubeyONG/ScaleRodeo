@@ -167,11 +167,22 @@
 
 - **2026-12-28: checkpoint 6 before checkpoint 5.** The owner keeps the crate and Big Cache behind the student playtest, and this does not depend on it.
 - **A challenge is a Casual match with `saved_from` set,** so it needs no new mode, screen or final test. The id of the match is the link. Other players never get to see such an id in a profile.
-- **A challenge earns nothing,** or two friends, or one player with two browsers, could hand each other badges.
+- **A challenge earns nothing,** or two friends, or one player with two browsers, could hand each other badges or the Supply Crate.
 - **Friends have to say yes,** because friends see a private profile.
 - **Profiles are public at first,** as `MVP.md` offers both and a leaderboard without names helps nobody. The sign-up page says so.
 - **A leaderboard first ends Ranked matches that ran out of time,** or a player could keep a place by not coming back to a lost match.
 - **The college list is an official one,** and not one we made up. It leaves out private and state colleges.
+
+## Supply Crate and Big Cache
+
+- **2026-12-28: the 30-student playtest no longer comes first.** The owner deferred it as a follow-up and took it off the list for checkpoint 5 and for closing Phase 3. It is still pending.
+- **The crate is earned by the statement that ends the match,** with one row for each player. So a repeated request cannot earn two, and older wins never count, without a date anywhere.
+- **It belongs to the guest id,** like all progress. Signing up claims that id, so the crate comes along and there is no second one.
+- **The lobby links to a crate that is still closed,** because the result screen is the only place to open it.
+- **Big Cache is a part of its own in `components.json`,** picked in place of Cache. The engine did not change, and saved designs with a Cache stay what they were.
+- **Big Cache costs $140,** so on the case it is made for, the best design with it costs as much as the best one without. Items add options, not power.
+- **In the fairness check both bots plan twice.** The Ranked bot looks at each case only briefly before it picks, too briefly to choose between two caches. Giving one of the plans Big Cache lets it choose without thinking longer than the other bot. The bots in real matches did not change and use Basic Cache.
+- **Cards of a cache also say how much it has room for,** or nobody could tell the two apart, or see that 25,000 blocks do not fit.
 
 ## Release
 
@@ -190,6 +201,7 @@
 ## Playtest
 
 - **Put off on 2026-12-27.** The owner approved building Phase 2 first. The success criteria are the same and still open.
+- **Deferred as a follow-up on 2026-12-28.** No phase waits for it any more. It is still pending.
 
 - **A player is a guest id**, so one browser. The numbers come from the two tables already there, with nothing added to track people.
 - **Whoever was a guest before the start is not counted.** That leaves out the owner and the release checks without deleting anything.

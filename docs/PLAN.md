@@ -2,8 +2,9 @@
 
 Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. Later phases are planned when they arrive.
 
-- **Phase 2, "a reason to return":** being built. **Checkpoints 1 to 6 of 7 are finished.** The account hardening before checkpoint 7 is finished too. Checkpoint 7 is ready to deploy, but not online yet. See sections 11 to 21.
-- **Phase 1, "is it fun?":** built, approved on 2026-12-27 with the defaults in section 10. **Not passed yet:** the owner put off the 30-student playtest on 2026-12-27 and approved building Phase 2 before it. Its "Done when" in section 1 is unchanged and still open.
+- **Phase 3, "competition":** complete on 2026-12-28, built and tested locally. See sections 22 to 28.
+- **Phase 2, "a reason to return":** built, not launched. **Checkpoints 1 to 6 of 7 are finished.** The account hardening before checkpoint 7 is finished too. Checkpoint 7 is ready to deploy, but not online yet. See sections 11 to 21.
+- **Phase 1, "is it fun?":** built, approved on 2026-12-27 with the defaults in section 10. **Not passed yet:** the 30-student playtest is still pending. The owner put it off on 2026-12-27, and on 2026-12-28 made it a follow-up that no later phase waits for. Its "Done when" in section 1 is unchanged and still open.
 
 # Phase 1
 
@@ -524,7 +525,7 @@ Each has a default that applies unless the owner says otherwise.
 
 1. **Simulation login.** `MVP.md` asks for it. *Resolved in checkpoint 3: it needs an account, like level 6 and up.*
 2. **Signing in to an existing account with guest progress in the browser.** *Default: the two stay apart, because on a shared computer the guest may be someone else. The guest progress is there again after signing out.*
-3. **Casual gives chests** in `MVP.md`, but chests are Phase 3. *Default: Casual gives nothing but badges until then.*
+3. **Casual gives chests** in `MVP.md`, but chests are Phase 3. *Default: Casual gives nothing but badges until then.* Resolved in Phase 3: the first win also earns the Supply Crate, section 27.
 4. **Which badges, and how much XP.** *Resolved on 2026-12-27: the rules in section 14.* Badges from other modes come with those modes.
 
 # Phase 3
@@ -539,11 +540,13 @@ Everything `MVP.md` lists for Phase 3, one checkpoint at a time. Each runs and p
 2. [x] **Two more Ranked cases for Arena 1,** taking turns with the first. Section 24.
 3. [x] **Ranked bots that fit their rating.** Section 25.
 4. [x] **Arenas 2 and 3,** with their own cases, component picking from Arena 3, and leaving an arena only 50 points below its line. Section 26.
-5. [ ] **Supply Crate and Big Cache.** Scope approved — implementation blocked pending student playtest. Section 27.
-6. [x] **Friends, challenge links and leaderboards,** and the rating in the profile. Built before checkpoint 5, because it does not need the playtest. Section 28.
-7. [ ] The 55% fairness check and the phase check.
+5. [x] **Supply Crate and Big Cache.** Section 27.
+6. [x] **Friends, challenge links and leaderboards,** and the rating in the profile. Built before checkpoint 5. Section 28.
+7. [x] **The 55% fairness check and the phase check.** 51.0%, section 27.
 
 *Done when:* ranked works with few players online, and the 55% fairness check passes.
+
+**Phase 3 is complete, 2026-12-28.** With nobody else online a Ranked match gets a bot of the player's rating, and otherwise a design another player submitted, in all three arenas. The fairness check passed with 51.0%. **Not part of this, and still pending:** the 30-student playtest of Phase 1, which the owner deferred as a follow-up, and the launch of Phase 2. Phase 4 has not been started and waits for the owner.
 
 ## 23. Checkpoint 1: one Ranked match in Arena 1
 
@@ -588,7 +591,7 @@ Phones were emulated. A copy of the saved local data kept every attempt, guest a
 **Still open:**
 - From 900 points a player still played Arena 1. Section 26 changed that.
 - Stronger bots were barely better on this case. Section 25 changed that.
-- The 55% fairness check has not been done.
+- The 55% fairness check came with checkpoint 5, section 27.
 
 ## 24. Checkpoint 2: three cases in Arena 1
 
@@ -681,7 +684,7 @@ The same with 60 other seeds, which were not used to find the cause:
 - On "Everyone looks it up" the bot at 800 is not better than before, 27 instead of 30, and the step to 900 is steep, 27 to 52. Keeping the faster design at 800 too gave 50, but then the bot at 1000 scored lower on average than the one at 800.
 - On "Adding it all up again" bots from 700 points are nearly alike.
 - At 1200 a bot still misses the goal of "More players than planned" in 22 of 60 matches.
-- The 55% check, equal bots with and without a full collection, has not been done. It is its own checkpoint, after the items exist.
+- The 55% check, equal bots with and without a full collection, came with checkpoint 5, section 27.
 
 ## 26. Checkpoint 4: Arenas 2 and 3
 
@@ -727,17 +730,13 @@ Median score of the bot, then its matches with the goal met, out of 60:
 Phones were emulated. A copy of the saved local data kept every account, attempt, guest and match after the new columns were added.
 
 **Still open:**
-- Each new arena has one case, so it comes every time. A second one makes them take turns without a code change.
+- Arena 2 has one case, so it comes every time. A second one makes them take turns without a code change. Arena 3 got its second one in checkpoint 5.
 - For a player who hands in the untouched Arena 2 board, the review cannot suggest a queue, because it tries one part at a time.
-- The 55% fairness check has not been done.
+- The 55% fairness check came with checkpoint 5, section 27.
 
 ## 27. Checkpoint 5: Supply Crate and Big Cache
 
-**Scope approved — implementation blocked pending student playtest.** The owner approved the scope on 2026-12-28. Nothing here is built.
-
-**The gate on 2026-12-28:** not passed. The Phase 1 demo had 3 guests since it went online, and none had finished all five levels.
-
-**First, the student playtest** from section 1, before any of this is implemented: 30 students try the game, and at least 10 finish all five levels and replay one to improve their score.
+The owner approved the scope on 2026-12-28. Later that day the owner also changed the build order: **the 30-student playtest is deferred as a follow-up. It is no longer needed before this checkpoint or before closing Phase 3. It is still pending,** with the same "Done when" as in section 1. The Phase 1 demo had 3 guests by then, and none had finished all five levels.
 
 **Scope:**
 - **Supply Crate** is the only chest. A player's first completed win in Casual or Ranked earns one, once per player, opened from the result screen. It unlocks Big Cache. A Casual guest can earn it and keeps it after signing up. Losses and draws earn nothing.
@@ -755,19 +754,81 @@ Phones were emulated. A copy of the saved local data kept every account, attempt
 | Chests contain variants, boosters and story cards | Big Cache only. Boosters and story cards are deferred |
 | Cache variants: Big, Local, Write-back | Big only. Local Cache and Write-back Cache are deferred |
 
-**Accepted when:**
-- [ ] A win grants the crate exactly once, also after a refresh or a retry. A win from before the reward went live grants none.
-- [ ] A guest who signs up keeps the reward.
-- [ ] Both players in Arena 3 see the same component types.
-- [ ] The server checks that the player owns the variant and that the design fits the budget.
-- [ ] The choice of variant survives a reload.
-- [ ] Big Cache measurably improves the score on the new case, and Basic Cache scores better on a workload where its lower cost matters.
-- [ ] Before Big Cache is enabled in Ranked, equal bots with and without it play both workloads with the same seeds, then swap sides. Wins, losses and draws are reported for each workload and overall.
-- [ ] The overall rate of the bot that owns Big Cache is at most 55%. The rate is (wins + 0.5 × draws) / total matches, so a draw is half a win. Above 55%, rebalance and run it again.
+**How it works:**
+- **Earning** happens in the statement that ends the match, and the table `supply_crate` has one row for each player. A repeated submit, a refresh or a second tab cannot earn another. Nothing looks at older matches, so a win from before the table was there never counts.
+- **Opening** is `POST /api/{casual or ranked}/{id}/crate`. A second time shows the same again. Whoever leaves without opening it finds a link to it in the lobby.
+- **A won challenge earns no crate,** like it earns no badge, or two friends could hand it to each other.
+- **Picking:** `"big-cache"` in place of `"cache"` in the picks. Without an opened crate that is 422 `not_owned`, and both kinds at once are 422 `bad_picks`. Only the kind that was picked can be built.
+- **Bots** in matches use Basic Cache. A saved design with Big Cache can be anyone's opponent. The picks stay secret until the end.
+
+| | Room for | Requests a second | Cost |
+|---|---|---|---|
+| Cache | 10,000 items | 10,000 | $50 |
+| Big Cache | 40,000 items | 10,000 | $140 |
+
+**The new case, "Five days of logs"** (`ranked-6`), is based on [How we scaled Grafana Cloud Logs' memcached cluster to 50TB and improved reliability](https://grafana.com/blog/how-we-scaled-grafana-cloud-logs-memcached-cluster-to-50tb-and-improved-reliability), read in full. Grafana's caches were too small for the chunks people asked for. 4 of 5 reads are for one of 25,000 blocks. It takes turns with "Every word, forever", where 4,000 popular items fit in either cache. What we simplified is in the case file.
+
+Scores over 50 seeds, with the hidden parts:
+
+| Case | Design | Cost | Score |
+|---|---|---|---|
+| Five days of logs | Load balancer, 3 servers, **Big Cache**, database | $380 | 96 to 98 |
+| | The same with **Basic Cache** | $290 | 14 to 48 |
+| | Load balancer, 3 servers, Basic Cache, database, 2 replicas | $430 | 86 to 88 |
+| | Load balancer, 3 servers, database, 2 replicas, no cache | $380 | 96 to 98 |
+| Every word, forever | Rate limiter, load balancer, 5 servers, **Basic Cache**, database | $385 | 99 |
+| | The same with **Big Cache** | $475 | 84 |
+
+So Big Cache is a second way to the best score there, and not the only one.
+
+**Fairness check on 2026-12-28,** `FairnessTest` with 200 seeds. It ran on all four bot strengths of Arena 3. Both bots plan two whole matches and hand in the plan that does better in practice. Without Big Cache both plans have Basic Cache on offer. With it, the second plan has Big Cache instead. They have the same strength, thinking time, budget and traffic. Each match is played again with the sides swapped. The rate is that of the bot that owns Big Cache, (wins + 0.5 × draws) / total.
+
+| Workload | Matches | Wins | Losses | Draws | Rate |
+|---|---|---|---|---|---|
+| Every word, forever | 1,600 | 725 | 816 | 59 | 47.2% |
+| Five days of logs | 1,600 | 841 | 687 | 72 | 54.8% |
+| **Overall** | **3,200** | **1,566** | **1,503** | **131** | **51.0%** |
+
+- **It passes,** with at most 55%. Only then did Big Cache go into Ranked.
+- **Rebalanced before that.** At $110 a first check with 50 seeds gave 51.7% overall, but 56.0% on the new case, and the best design with Big Cache was always $30 cheaper than the best one without. At $140 both cost the same.
+- **The advantage is all on the new case,** where it is just inside the line. For the bots from 1050 it was 55.9% there: 217 wins, 170 losses, 13 draws. Matches alternate between the two cases.
+- **The bot does use it:** in 344 of 1,600 designs on the new case and 27 of 1,600 on the other. The 47.2% there is what planning with the wrong cache costs. A player who knows better loses nothing.
+- **A stricter bot,** with the Big Cache plan on top of the two others, thinks longer and still stays below: 1,615 wins, 1,465 losses, 120 draws, 52.3% overall, 49.0% and 55.7% by case.
+- **Bots are not players.** Real matches may look different, so look at this again once people have played it.
+
+To run it again: `.\mvnw.cmd test "-Dtest=FairnessTest" "-Dfairness.seeds=200"` in `backend`. The normal tests run it with 25 seeds.
+
+**Bots on the new case,** without a change to them. Median score, then matches with the goal met, out of 60:
+
+| Rating | Every word, forever | Five days of logs |
+|---|---|---|
+| 1010 | 60.5, 11 | 4, 10 |
+| 1050 | 70, 12 | 28.5, 14 |
+| 1200 | 73, 19 | 46, 18 |
+| 1400 | 75, 23 | 63.5, 24 |
+
+They meet the goal about as often in both. When they miss it here they score far less, because a small system fails most of the reads.
+
+**Accepted:**
+- [x] A win grants the crate exactly once, also after a refresh or a retry. A win from before the reward went live grants none.
+- [x] A guest who signs up keeps the reward.
+- [x] Both players in Arena 3 see the same component types.
+- [x] The server checks that the player owns the variant and that the design fits the budget.
+- [x] The choice of variant survives a reload.
+- [x] Big Cache measurably improves the score on the new case, and Basic Cache scores better on a workload where its lower cost matters.
+- [x] Before Big Cache is enabled in Ranked, equal bots with and without it play both workloads with the same seeds, then swap sides. Wins, losses and draws are reported for each workload and overall.
+- [x] The overall rate of the bot that owns Big Cache is at most 55%. The rate is (wins + 0.5 × draws) / total matches, so a draw is half a win. Above 55%, rebalance and run it again.
+
+**Verified on 2026-12-28:** 341 backend tests against PostgreSQL in one run after a clean compile, 19 of them new, without a failure, and the production build. In a browser at 390x844, 320x568, 480x320 and 1280x800:
+- A guest won a Casual match, reloaded with the crate still closed, went to the lobby and back, opened it, reloaded again and signed up. The account had the crate.
+- In Arena 3 that player chose Big Cache, reloaded, went back to Basic and reloaded, chose Big again, built and tested with it, reloaded while building, and submitted. The review linked to Grafana's article.
+- A second player without it saw the same ten parts and no choice, the server refused Big Cache, and the opponent's Big Cache was only shown at the end.
+
+Phones were emulated. The wins were real submits in the page, against an opponent whose score the script had lowered. A copy of the saved local data kept every account, attempt, guest and match, and nobody was given a crate for an old win.
 
 ## 28. Checkpoint 6: friends, challenges and leaderboards
 
-The owner asked for it on 2026-12-28, with a small feature set, while checkpoint 5 waits for the playtest.
+The owner asked for it on 2026-12-28, with a small feature set, while checkpoint 5 still waited for the playtest.
 
 - **Friends:** added by name, and the other one has to say yes. Either can end it.
 - **Profile:** rating, arena, player level, college, badges and the last 10 matches. Public, unless its owner makes it private. Then only friends can open it.
