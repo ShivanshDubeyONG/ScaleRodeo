@@ -539,8 +539,8 @@ Everything `MVP.md` lists for Phase 3, one checkpoint at a time. Each runs and p
 2. [x] **Two more Ranked cases for Arena 1,** taking turns with the first. Section 24.
 3. [x] **Ranked bots that fit their rating.** Section 25.
 4. [x] **Arenas 2 and 3,** with their own cases, component picking from Arena 3, and leaving an arena only 50 points below its line. Section 26.
-5. [ ] Chests, variants and boosters.
-6. [ ] Friends, challenge links and leaderboards, and the rating in the profile.
+5. [ ] **Supply Crate and Big Cache.** Scope approved — implementation blocked pending student playtest. Section 27.
+6. [x] **Friends, challenge links and leaderboards,** and the rating in the profile. Built before checkpoint 5, because it does not need the playtest. Section 28.
 7. [ ] The 55% fairness check and the phase check.
 
 *Done when:* ranked works with few players online, and the 55% fairness check passes.
@@ -730,3 +730,76 @@ Phones were emulated. A copy of the saved local data kept every account, attempt
 - Each new arena has one case, so it comes every time. A second one makes them take turns without a code change.
 - For a player who hands in the untouched Arena 2 board, the review cannot suggest a queue, because it tries one part at a time.
 - The 55% fairness check has not been done.
+
+## 27. Checkpoint 5: Supply Crate and Big Cache
+
+**Scope approved — implementation blocked pending student playtest.** The owner approved the scope on 2026-12-28. Nothing here is built.
+
+**The gate on 2026-12-28:** not passed. The Phase 1 demo had 3 guests since it went online, and none had finished all five levels.
+
+**First, the student playtest** from section 1, before any of this is implemented: 30 students try the game, and at least 10 finish all five levels and replay one to improve their score.
+
+**Scope:**
+- **Supply Crate** is the only chest. A player's first completed win in Casual or Ranked earns one, once per player, opened from the result screen. It unlocks Big Cache. A Casual guest can earn it and keeps it after signing up. Losses and draws earn nothing.
+- **Only wins completed after the reward goes live count.** Existing players earn the crate with their next such win. Earlier wins earn nothing.
+- **Big Cache** is the only variant. It holds more and costs more. In Arena 3, a player who owns it can choose it when picking Cache, in the pick screen that is already there. Basic Cache stays available to everyone.
+- **One new Arena 3 case,** from a real source, with more for the active cache to hold than Basic Cache has room for.
+- **The match review** keeps its links to the real sources.
+
+**Approved change from `MVP.md`,** which lists more for Phase 3:
+
+| `MVP.md` | Here |
+|---|---|
+| Chests come from wins in Casual and Ranked | One crate, for the first win only. Repeat drops are deferred |
+| Five kinds of chest, 4 slots and opening times | One kind, opened at once. Rarity tiers, slots and timers are deferred |
+| Chests contain variants, boosters and story cards | Big Cache only. Boosters and story cards are deferred |
+| Cache variants: Big, Local, Write-back | Big only. Local Cache and Write-back Cache are deferred |
+
+**Accepted when:**
+- [ ] A win grants the crate exactly once, also after a refresh or a retry. A win from before the reward went live grants none.
+- [ ] A guest who signs up keeps the reward.
+- [ ] Both players in Arena 3 see the same component types.
+- [ ] The server checks that the player owns the variant and that the design fits the budget.
+- [ ] The choice of variant survives a reload.
+- [ ] Big Cache measurably improves the score on the new case, and Basic Cache scores better on a workload where its lower cost matters.
+- [ ] Before Big Cache is enabled in Ranked, equal bots with and without it play both workloads with the same seeds, then swap sides. Wins, losses and draws are reported for each workload and overall.
+- [ ] The overall rate of the bot that owns Big Cache is at most 55%. The rate is (wins + 0.5 × draws) / total matches, so a draw is half a win. Above 55%, rebalance and run it again.
+
+## 28. Checkpoint 6: friends, challenges and leaderboards
+
+The owner asked for it on 2026-12-28, with a small feature set, while checkpoint 5 waits for the playtest.
+
+- **Friends:** added by name, and the other one has to say yes. Either can end it.
+- **Profile:** rating, arena, player level, college, badges and the last 10 matches. Public, unless its owner makes it private. Then only friends can open it.
+- **Leaderboards:** everyone, friends, and one college. The best 50, and always the player's own place. Only players with a finished Ranked match are on them, so bots never are. A private player is only on the one of their friends.
+- **College:** chosen from a list and not checked. The 68 names are the centrally funded institutes in a [notice of the Indian Institute of Science from 2022](https://iisc.ac.in/wp-content/uploads/2022/02/CFTI-list-Feb2022.pdf). A new one is a new line in `colleges.json`.
+
+**A challenge** is a finished Casual match that someone else plays: the same case, the same seed, and that player's design as the opponent. Both players do not have to be there at the same time, because live matches are Phase 4. It can go out as a link, which guests can use too, or straight to a friend's list. It is unrated: no rating, no hidden skill, no badge. Everyone can take one up once. Whoever sent it sees how it went.
+
+| Call | Does |
+|---|---|
+| `GET /api/friends` | Friends, requests and challenges |
+| `POST /api/friends` | Asks a player, or says yes, with `{"name": ...}` |
+| `POST /api/friends/remove` | Ends it, says no, or takes a request back |
+| `GET /api/players/{name}` | Someone's profile, as far as they allow it |
+| `POST /api/profile` | `hidden` and `college` |
+| `GET /api/leaderboard/{global, friends or college}` | One leaderboard |
+| `GET` and `POST /api/challenge/{match}` | What the link shows, and taking it up |
+| `POST /api/challenge/{match}/send` | Sends it to a friend |
+
+All but the link itself need an account.
+
+**Data:** `hidden` and `college` in `account`, and two new tables, `friend` and `challenge`. Saved matches do not change.
+
+**Verified on 2026-12-28:** 322 backend tests against PostgreSQL in one clean run, 21 of them new, and the production build. In a browser at 390x844, 320x568, 480x320 and 1280x800:
+- A guest played Casual, copied the link and signed up. A second player opened it, got the same case and seed, and could take it up only once.
+- Asking, saying yes, sending a challenge to a friend's list, and ending the friendship.
+- The three leaderboards, the college after a reload, and a profile that is closed to others once it is private.
+- Arenas 2 and 3 once more at 390x844 and 1280x800: up and down, picking, reloads, a bot and saved designs.
+
+Phones were emulated. A copy of the saved local data kept every account, attempt, guest and match with the new columns and tables.
+
+**Still open:**
+- Colleges that are not centrally funded are missing from the list. Which ones to add is for the owner to say.
+- A player cannot block someone who keeps asking.
+- A challenge needs a finished Casual match, so there is no invitation from the friends list alone.

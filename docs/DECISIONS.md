@@ -163,6 +163,16 @@
 - **Bots belong to an arena.** The new ones can add a queue with its worker as one idea and see progress below a score of 1. Arena 1 keeps its search, because its calibration was finished.
 - **A bot picks before it builds,** with less thinking than it builds with, and does not change its picks afterwards. A player cannot either.
 
+## Friends and leaderboards
+
+- **2026-12-28: checkpoint 6 before checkpoint 5.** The owner keeps the crate and Big Cache behind the student playtest, and this does not depend on it.
+- **A challenge is a Casual match with `saved_from` set,** so it needs no new mode, screen or final test. The id of the match is the link. Other players never get to see such an id in a profile.
+- **A challenge earns nothing,** or two friends, or one player with two browsers, could hand each other badges.
+- **Friends have to say yes,** because friends see a private profile.
+- **Profiles are public at first,** as `MVP.md` offers both and a leaderboard without names helps nobody. The sign-up page says so.
+- **A leaderboard first ends Ranked matches that ran out of time,** or a player could keep a place by not coming back to a lost match.
+- **The college list is an official one,** and not one we made up. It leaves out private and state colleges.
+
 ## Release
 
 - **Host: Railway's trial**, from its own docs on 2026-12-27. It needs no card, does not sleep, keeps PostgreSQL on a volume, and gives 30 days or $5 of use, whichever ends first. App and database used about 230 MB here, which is about $2.30 a month. Once online they used about 370 MB, so expect $4 to $5 a month: the credit may only just last the 30 days.
