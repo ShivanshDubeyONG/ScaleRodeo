@@ -51,7 +51,7 @@ class Matches {
 			return mode == Mode.CASUAL && savedFrom != null;
 		}
 
-		/** A challenge moves no skill and earns no badge, or two friends could hand them to each other. */
+		/** A challenge moves no skill and earns no badge or crate, or two friends could hand them to each other. */
 		boolean countsForCasual() {
 			return mode == Mode.CASUAL && savedFrom == null;
 		}
@@ -185,16 +185,24 @@ class Matches {
 
 	/**
 	 * Ends the match with what the player submitted. False if it was over already, or it is not the time to build. The rating
-	 * changes in the same statement, so sending a design again changes nothing.
+	 * changes in the same statement, and a first win earns its Supply Crate there, so sending a design again changes nothing.
 	 */
 	boolean finish(Match match, Design design, int score, int cost, Outcome outcome) {
 		return db.sql("""
-				update casual_match set design = ?::jsonb, score = ?, cost = ?, outcome = ?, skill_change = ?, rating_change = ?,
-				    finished_at = now()
-				where id = ? and outcome is null and now() >= build_at and now() < ends_at""")
+				with ended as (
+				    update casual_match set design = ?::jsonb, score = ?, cost = ?, outcome = ?, skill_change = ?, rating_change = ?,
+				        finished_at = now()
+				    where id = ? and outcome is null and now() >= build_at and now() < ends_at
+				    returning id, guest_id
+				), earned as (
+				    insert into supply_crate (guest_id, match_id) select guest_id, id from ended where ?
+				    on conflict (guest_id) do nothing
+				)
+				select count(*) from ended""")
 			.params(json.writeValueAsString(design), score, cost, outcome.name(), skillChange(match, outcome), ratingChange(match, outcome),
-					match.id())
-			.update() == 1;
+					match.id(), outcome == Outcome.WIN && !match.isChallenge())
+			.query(Integer.class)
+			.single() == 1;
 	}
 
 	/** Nothing runs in the background: a match that ran out of time is lost the next time anyone looks at it. */

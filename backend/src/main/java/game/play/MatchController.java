@@ -24,6 +24,7 @@ import game.engine.Balance;
 import game.engine.Balance.Arena;
 import game.engine.Balance.Badge;
 import game.engine.Balance.BotLevel;
+import game.engine.Component;
 import game.engine.Components;
 import game.engine.Design;
 import game.engine.DesignCheck;
@@ -68,10 +69,11 @@ class MatchController {
 	 *
 	 * @param open the match this player is in, in either mode. Null if there is none
 	 * @param missed the last one, if its time ran out. Otherwise null
+	 * @param crate the match with a Supply Crate that is still closed, in either mode. Null if there is none
 	 * @param picks components to pick before building, 0 if the case comes with them
 	 * @param standing null in Casual
 	 */
-	record Lobby(Open open, Missed missed, int readSeconds, int picks, int pickSeconds, int buildSeconds, int tests, int tieWithin, Standing standing) {
+	record Lobby(Open open, Missed missed, Open crate, int readSeconds, int picks, int pickSeconds, int buildSeconds, int tests, int tieWithin, Standing standing) {
 	}
 
 	/**
@@ -117,8 +119,16 @@ class MatchController {
 	 *
 	 * @param from the same for both players
 	 * @param picks so far. Once building has started there are always as many as there should be
+	 * @param variant what this player may pick in place of a basic component, null if they have nothing like that
 	 */
-	record Picking(int most, List<String> from, List<String> picks) {
+	record Picking(int most, List<String> from, List<String> picks, Variant variant) {
+	}
+
+	record Variant(Component part, String insteadOf) {
+	}
+
+	/** @param variant what was in it, null while it is closed */
+	record Crate(Variant variant) {
 	}
 
 	record Picked(List<String> picks) {
@@ -134,10 +144,11 @@ class MatchController {
 	/**
 	 * @param you null if the player submitted nothing in time, and then there is no review either
 	 * @param badge earned with this match, null if none was
+	 * @param crate the Supply Crate this match earned, null if it earned none
 	 * @param rating null in Casual
 	 */
 	record MatchResult(Outcome outcome, Reason reason, Side you, Side opponent, Review review, String lesson,
-			Level.Source source, String badge, RatingChange rating) {
+			Level.Source source, String badge, Crate crate, RatingChange rating) {
 	}
 
 	/** @param arenaAfter where the next match is */
@@ -158,6 +169,8 @@ class MatchController {
 
 	private final Matches matches;
 
+	private final Crates crates;
+
 	private final Guests guests;
 
 	private final Attempts attempts;
@@ -167,7 +180,7 @@ class MatchController {
 	private final JsonMapper json;
 
 	MatchController(Cases cases, Components components, Engine engine, Bot bot, Reviewer reviewer, Balance balance,
-			Matches matches, Guests guests, Attempts attempts, Levels levels, JsonMapper json) {
+			Matches matches, Crates crates, Guests guests, Attempts attempts, Levels levels, JsonMapper json) {
 		this.cases = cases;
 		this.components = components;
 		this.engine = engine;
@@ -175,6 +188,7 @@ class MatchController {
 		this.reviewer = reviewer;
 		this.balance = balance;
 		this.matches = matches;
+		this.crates = crates;
 		this.guests = guests;
 		this.attempts = attempts;
 		this.levels = levels;
@@ -188,15 +202,16 @@ class MatchController {
 		Optional<UUID> guest = guests.find(request);
 		Open open = guest.flatMap(matches::open).orElse(null); // first, because this ends a match that is out of time
 		Missed missed = guest.flatMap(player -> matches.missed(player, mode)).orElse(null);
+		Open crate = guest.flatMap(crates::waiting).orElse(null);
 		if (mode == Mode.CASUAL) {
-			return new Lobby(open, missed, rules.readSeconds(), 0, 0, rules.buildSeconds(), rules.tests(), rules.tieWithin(), null);
+			return new Lobby(open, missed, crate, rules.readSeconds(), 0, 0, rules.buildSeconds(), rules.tests(), rules.tieWithin(), null);
 		}
 		Balance.Ranked ranked = balance.ranked();
 		Arena arena = matches.arena(guest.orElseThrow());
 		Standing standing = new Standing(matches.rating(guest.orElseThrow()), arena.number(),
 				arena.number() == ranked.arenas().size() ? null : (Integer) ranked.arena(arena.number() + 1).fromRating(),
 				arena.number() == 1 ? null : (Integer) ranked.leaveAt(arena), clearFirst(guest.orElseThrow()));
-		return new Lobby(open, missed, rules.readSeconds(), arena.picks(), ranked.pickSeconds(), arena.buildSeconds(), rules.tests(),
+		return new Lobby(open, missed, crate, rules.readSeconds(), arena.picks(), ranked.pickSeconds(), arena.buildSeconds(), rules.tests(),
 				rules.tieWithin(), standing);
 	}
 
@@ -255,7 +270,7 @@ class MatchController {
 		for (Saved saved : matches.saved(guest, level.id(), rating)) {
 			Design design = saved(saved.design());
 			// The case may have changed since it was played.
-			if (DesignCheck.all(design, level.known(), components).isEmpty()) {
+			if (DesignCheck.all(design, withVariant(level).known(), components).isEmpty()) {
 				Result result = engine.run(design, level.complete(), seed);
 				return Optional.of(new Rival(saved.name(), saved.rating(), design, result.score().total(), result.overall().cost(), null,
 						saved.match()));
@@ -296,8 +311,12 @@ class MatchController {
 		}
 		List<String> picks = picked.picks();
 		int most = most(match);
-		if (picks == null || picks.size() > most || new HashSet<>(picks).size() < picks.size() || !pool(fullLevel(match)).containsAll(picks)) {
+		List<String> basic = picks == null ? List.of() : basic(picks);
+		if (picks == null || picks.size() > most || new HashSet<>(basic).size() < picks.size() || !pool(fullLevel(match)).containsAll(basic)) {
 			throw new InvalidDesignException(List.of(new Issue("bad_picks", "Pick up to " + most + " different parts from the ones on offer.")));
+		}
+		if (picks.contains(balance.crate().gives()) && !crates.hasOpened(match.guestId())) {
+			throw new InvalidDesignException(List.of(new Issue("not_owned", "You do not have this one yet. It comes out of a Supply Crate.")));
 		}
 		if (!matches.pick(match, picks)) {
 			Match now = find(mode, id, request);
@@ -310,6 +329,24 @@ class MatchController {
 		return balance.ranked().arena(match.arena()).picks();
 	}
 
+	/** The same picks, with the basic component for a variant. */
+	private List<String> basic(List<String> picks) {
+		return picks.stream().map(type -> balance.crate().gives().equals(type) ? balance.crate().insteadOf() : type).toList();
+	}
+
+	private Variant variant() {
+		return new Variant(components.find(balance.crate().gives()), balance.crate().insteadOf());
+	}
+
+	/** For a design from someone who may have had the variant. */
+	private Level withVariant(Level level) {
+		return level.offering(Stream.concat(level.offered().stream(), Stream.of(balance.crate().gives())).toList());
+	}
+
+	private boolean usesVariant(String design) {
+		return design != null && saved(design).nodes().stream().anyMatch(node -> node.type().equals(balance.crate().gives()));
+	}
+
 	/** What there is to pick from. */
 	private List<String> pool(Level level) {
 		return level.offered().stream().filter(type -> !balance.ranked().free().contains(type)).toList();
@@ -320,7 +357,7 @@ class MatchController {
 		List<String> picks = match.picks() == null ? new ArrayList<>() : new ArrayList<>(List.of(json.readValue(match.picks(), String[].class)));
 		if (phase(match) == Phase.BUILD || phase(match) == Phase.OVER) {
 			List<String> others = new ArrayList<>(pool(fullLevel(match)));
-			others.removeAll(picks);
+			others.removeAll(basic(picks));
 			Collections.shuffle(others, new Random(match.seed()));
 			picks.addAll(others.subList(0, most(match) - picks.size()));
 		}
@@ -353,6 +390,16 @@ class MatchController {
 			throw refusal(find(mode, id, request));
 		}
 		return view(find(mode, id, request));
+	}
+
+	/** Opens the Supply Crate this match earned. A second time shows what was in it again. */
+	@PostMapping(path = "/{id}/crate", consumes = MediaType.APPLICATION_JSON_VALUE)
+	MatchView open(@PathVariable Mode mode, @PathVariable UUID id, HttpServletRequest request) {
+		Match match = find(mode, id, request);
+		if (!crates.open(match.id())) {
+			throw new Refused("no_crate", "There is no Supply Crate in this match.");
+		}
+		return view(match);
 	}
 
 	private Match find(Mode mode, UUID id, HttpServletRequest request) {
@@ -403,13 +450,17 @@ class MatchController {
 		Phase phase = phase(match);
 		// The review stays with the player's own parts, but the page also draws the other design.
 		Level shown = phase == Phase.OVER ? fullLevel(match) : level(match);
+		if (phase == Phase.OVER && (usesVariant(match.design()) || usesVariant(match.opponentDesign()))) {
+			shown = withVariant(shown);
+		}
 		long msLeft = switch (phase) {
 			case READ -> match.hasPicking() ? match.toPickMs() : match.toBuildMs();
 			case PICK -> match.toBuildMs();
 			case BUILD -> Math.max(0, match.toEndMs());
 			case OVER -> 0;
 		};
-		Picking picking = match.hasPicking() ? new Picking(most(match), pool(fullLevel(match)), picks(match)) : null;
+		Picking picking = match.hasPicking() ? new Picking(most(match), pool(fullLevel(match)), picks(match),
+				crates.hasOpened(match.guestId()) ? variant() : null) : null;
 		return new MatchView(match.id(), phase, msLeft, match.testsLeft(), match.rating(), match.arena(), picking,
 				new Opponent(match.opponent(), status(match, phase), match.opponentRating()), LevelView.of(shown, components, null),
 				phase == Phase.OVER ? result(match, level(match)) : null);
@@ -422,13 +473,14 @@ class MatchController {
 		Side opponent = Side.of(theirs, engine.run(theirs, level.complete(), match.seed()));
 		if (match.design() == null) {
 			return new MatchResult(Verdict.TOO_LATE.outcome(), Verdict.TOO_LATE.reason(), null, opponent, null, level.lesson(),
-					level.source(), null, rating);
+					level.source(), null, null, rating);
 		}
 		Design design = saved(match.design());
 		Result result = engine.run(design, level.complete(), match.seed());
 		Verdict verdict = verdict(match, match.score(), match.cost());
 		return new MatchResult(verdict.outcome(), verdict.reason(), Side.of(design, result), opponent,
-				reviewer.review(design, level.complete(), match.seed(), result), level.lesson(), level.source(), badge(match), rating);
+				reviewer.review(design, level.complete(), match.seed(), result), level.lesson(), level.source(), badge(match),
+				crates.openedFrom(match.id()).map(opened -> new Crate(opened ? variant() : null)).orElse(null), rating);
 	}
 
 	private RatingChange ratingChange(Match match) {

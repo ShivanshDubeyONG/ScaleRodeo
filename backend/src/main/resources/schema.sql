@@ -68,6 +68,15 @@ alter table casual_match add column if not exists arena int;
 alter table casual_match add column if not exists pick_at timestamptz;
 alter table casual_match add column if not exists picks jsonb;
 
+-- The one Supply Crate a player can earn, and the match that earned it. The key refuses a second one. Only the statement that
+-- ends a match writes here, so matches won before this table was there never count. Whoever opened it has what is in it.
+create table if not exists supply_crate (
+    guest_id uuid primary key references guest (id),
+    match_id uuid not null references casual_match (id),
+    earned_at timestamptz not null default now(),
+    opened_at timestamptz
+);
+
 -- What a player chose in their profile. hidden keeps it from everyone but friends. college is an id from colleges.json.
 alter table account add column if not exists hidden boolean not null default false;
 alter table account add column if not exists college text;
