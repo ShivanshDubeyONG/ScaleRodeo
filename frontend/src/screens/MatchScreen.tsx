@@ -1,9 +1,10 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react'
-import { addressOf, type Design, getMatch, type Match, type MatchResult, type Mode, SignInNeeded, startMatch, submitInMatch, testInMatch, type TestResult } from '../api.ts'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { addressOf, type Design, getMatch, type Match, type MatchResult, type Mode, pickInMatch, SignInNeeded, startMatch, submitInMatch, testInMatch, type TestResult } from '../api.ts'
 import { Board } from '../board/Board.tsx'
+import { Character, familyOf } from '../board/characters.tsx'
 import { cost } from '../board/edit.ts'
 import { Editor, Parts } from '../board/Editor.tsx'
-import { inPlainNames, MODES } from '../names.ts'
+import { componentName, inPlainNames, MODES } from '../names.ts'
 import { Replay } from '../replay/Replay.tsx'
 import { Hud, Side } from './Frame.tsx'
 import { Brief, goal, Waiting } from './LevelScreen.tsx'
@@ -14,7 +15,7 @@ import { headlineOf, Versus } from './Versus.tsx'
 /** How often to ask what the opponent is doing. It also puts the clock right. */
 const ASK_EVERY_MS = 5000
 
-const DOING = { READING: 'reading', BUILDING: 'building', TESTING: 'testing', DONE: 'done' }
+const DOING = { READING: 'reading', PICKING: 'picking', BUILDING: 'building', TESTING: 'testing', DONE: 'done' }
 
 /** The board of each match survives closing the tab, because the clock does not wait for anyone to build it again. */
 const draftOf = (id: string) => `casual-draft-${id}`
@@ -66,8 +67,9 @@ export function MatchScreen({ mode, id }: { mode: Mode; id: string }) {
   if (match.result) return <Over mode={mode} match={match} result={match.result} />
   const left = Math.max(0, Math.ceil((endsAt - now) / 1000))
   const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
-  return match.phase === 'READ'
-    ? <Reading match={match} clock={clock} />
+  if (match.phase === 'READ') return <Reading match={match} clock={clock} />
+  return match.phase === 'PICK' && match.picking
+    ? <Picking mode={mode} match={match} picking={match.picking} clock={clock} refresh={refresh} />
     : <Building mode={mode} match={match} clock={clock} onMatch={update} refresh={refresh} />
 }
 
@@ -99,16 +101,77 @@ function Top({ match, title, label, design, open, onToggle }: TopProps) {
 
 function Reading({ match, clock }: { match: Match; clock: string }) {
   const [open, setOpen] = useState(true)
-  const { problem, rating, opponent } = match
+  const { problem, rating, opponent, picking } = match
+  const next = `${picking ? 'Picking' : 'Building'} starts in ${clock}`
   return (
     <main className={open ? 'frame open' : 'frame'}>
       <Top match={match} title={clock} label={`${clock} left to read`} design={problem.startingDesign} open={open} onToggle={() => setOpen(!open)} />
       <div className="stage"><Board design={problem.startingDesign} offered={problem.offered} /></div>
-      <Side buttons={<button type="button" className="main" disabled>Building starts in {clock}</button>}>
+      <Side buttons={<button type="button" className="main" disabled>{next}</button>}>
         <Brief level={problem} />
-        <Parts rules={problem} />
+        <Parts rules={problem} title={picking ? 'Parts to pick from' : undefined} />
       </Side>
-      <div className="panel"><p className="note">{rating !== null && `You (${rating}) against ${opponent.name} (${opponent.rating}). `}Read the case first. This is the board you both start with. Building starts in {clock}.</p></div>
+      <div className="panel"><p className="note">{rating !== null && `You (${rating}) against ${opponent.name} (${opponent.rating}). `}Read the case first. {picking ? 'You both start with an empty board.' : 'This is the board you both start with.'} {next}.</p></div>
+    </main>
+  )
+}
+
+interface PickingProps {
+  mode: Mode
+  match: Match
+  picking: NonNullable<Match['picking']>
+  clock: string
+  refresh: () => Promise<void>
+}
+
+/** Every tap is saved at once, so there is nothing to confirm and nothing to lose. */
+function Picking({ mode, match, picking, clock, refresh }: PickingProps) {
+  const { id, problem } = match
+  const { most, from } = picking
+  const [picks, setPicks] = useState(picking.picks)
+  const [open, setOpen] = useState(false)
+  const [error, setError] = useState('')
+  /** One after the other, so an older choice cannot arrive last. */
+  const saving = useRef<Promise<unknown>>(Promise.resolve())
+  const free = problem.offered.filter((part) => !from.includes(part.type))
+
+  function toggle(type: string) {
+    const next = picks.includes(type) ? picks.filter((each) => each !== type) : [...picks, type]
+    setPicks(next)
+    setError('')
+    saving.current = saving.current.then(() => pickInMatch(mode, id, next)).catch((e: Error) => {
+      setError(`${e.message} Tap a part to save your picks again.`)
+      return refresh().catch(() => undefined) // picking may be over
+    })
+  }
+
+  return (
+    <main className={open ? 'frame picking open' : 'frame picking'}>
+      <Top match={match} title={clock} label={`${clock} left to pick`} design={problem.startingDesign} open={open} onToggle={() => setOpen(!open)} />
+      <div className="stage pool">
+        <ul>
+          {from.map((type) => {
+            const picked = picks.includes(type)
+            return (
+              <li key={type}>
+                <button type="button" className={familyOf(type)} aria-pressed={picked} disabled={!picked && picks.length === most} onClick={() => toggle(type)}>
+                  <i className="art"><Character type={type} size={52} /></i>
+                  <span>{componentName(type)}</span>
+                  <small>${problem.offered.find((part) => part.type === type)?.cost}</small>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+      <Side buttons={<button type="button" className="main" onClick={() => setOpen(false)}>Pick parts</button>}>
+        <Brief level={problem} />
+        <Parts rules={problem} title="Parts to pick from" />
+      </Side>
+      <div className="panel">
+        <p className="count" role="status"><strong>{picks.length} of {most} picked.</strong> {picks.length < most ? 'The rest is drawn for you.' : 'Tap one to take it back.'}</p>
+        <p className={error ? 'note failed' : 'note'}>{error || `You also have ${free.map((part) => `the ${componentName(part.type).toLowerCase()}`).join(' and ')}. ${match.opponent.name} cannot see your picks. Building starts in ${clock}.`}</p>
+      </div>
     </main>
   )
 }

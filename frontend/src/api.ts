@@ -222,12 +222,24 @@ export interface Lobby {
   /** The last one, if its time ran out. */
   missed: { id: string; opponent: string } | null
   readSeconds: number
+  /** Components to pick before building, 0 if the case comes with them. */
+  picks: number
+  pickSeconds: number
   buildSeconds: number
   tests: number
   /** Points between two scores up to which the cheaper design wins. */
   tieWithin: number
-  /** Only in Ranked. clearFirst is the Solo level that opens it, and missing once it has. */
-  standing: { rating: number; arena: number; clearFirst: { id: string; number: number } | null } | null
+  /** Only in Ranked. */
+  standing: {
+    rating: number
+    arena: number
+    /** Opens the next arena. Missing in the last one. */
+    upAt: number | null
+    /** Drops the player one arena. Missing in the first one. */
+    downAt: number | null
+    /** The Solo level that opens Ranked. Missing once it has. */
+    clearFirst: { id: string; number: number } | null
+  } | null
 }
 
 /** One of the two designs of a match, and how it did in the final test. */
@@ -248,18 +260,20 @@ export interface MatchResult {
   /** Earned with this match. */
   badge: string | null
   /** Only in Ranked. */
-  rating: { before: number; after: number } | null
+  rating: { before: number; after: number; arenaBefore: number; arenaAfter: number } | null
 }
 
 export interface Match {
   id: string
-  phase: 'READ' | 'BUILD' | 'OVER'
+  phase: 'READ' | 'PICK' | 'BUILD' | 'OVER'
   /** Until this phase ends, by the clock of the server. */
   msLeft: number
   testsLeft: number
   /** Both ratings are from when the match began, and only there in Ranked. */
   rating: number | null
-  opponent: { name: string; status: 'READING' | 'BUILDING' | 'TESTING' | 'DONE'; rating: number | null }
+  /** Only in arenas where players pick components. The opponent's picks stay secret. */
+  picking: { most: number; from: string[]; picks: string[] } | null
+  opponent: { name: string; status: 'READING' | 'PICKING' | 'BUILDING' | 'TESTING' | 'DONE'; rating: number | null }
   problem: Level
   /** Missing until the match is over. */
   result: MatchResult | null
@@ -348,6 +362,7 @@ export const submitDesign = (id: string, design: Design) => call<FinalResult>(`/
 export const getLobby = (mode: Mode) => call<Lobby>(`/${mode}`)
 export const startMatch = (mode: Mode) => call<OpenMatch>(`/${mode}`, {})
 export const getMatch = (mode: Mode, id: string) => call<Match>(`/${mode}/${encodeURIComponent(id)}`)
+export const pickInMatch = (mode: Mode, id: string, picks: string[]) => call<Match>(`/${mode}/${encodeURIComponent(id)}/pick`, { picks })
 export const testInMatch = (mode: Mode, id: string, design: Design) => call<TestResult>(`/${mode}/${encodeURIComponent(id)}/test`, design)
 export const submitInMatch = (mode: Mode, id: string, design: Design) => call<Match>(`/${mode}/${encodeURIComponent(id)}/submit`, design)
 export const getDaily = () => call<Daily>('/daily')

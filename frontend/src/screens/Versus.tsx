@@ -88,13 +88,17 @@ export function Versus({ result, name, error, other }: Props) {
   )
 }
 
-function RatingChange({ before, after }: { before: number; after: number }) {
+function RatingChange({ before, after, arenaBefore, arenaAfter }: NonNullable<MatchResult['rating']>) {
   const change = after - before
   return (
-    <p className="rating">
-      Rating <strong>{before} → {after}</strong>
-      <b className={change < 0 ? 'bad' : change > 0 ? 'ok' : ''}>{change < 0 ? `−${-change}` : `+${change}`}</b>
-    </p>
+    <>
+      <p className="rating">
+        Rating <strong>{before} → {after}</strong>
+        <b className={change < 0 ? 'bad' : change > 0 ? 'ok' : ''}>{change < 0 ? `−${-change}` : `+${change}`}</b>
+      </p>
+      {arenaAfter > arenaBefore && <p className="earned"><span className="tag">Arena {arenaAfter} is open</span> Your next match is there.</p>}
+      {arenaAfter < arenaBefore && <p>You drop to <strong>Arena {arenaAfter}</strong>. Your next match is there.</p>}
+    </>
   )
 }
 

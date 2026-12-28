@@ -49,6 +49,12 @@ export function LobbyScreen({ mode }: { mode: Mode }) {
             <h2>Arena {lobby.standing.arena}</h2>
             <p>Your rating</p>
             <strong>{lobby.standing.rating}</strong>
+            {(lobby.standing.upAt || lobby.standing.downAt) && (
+              <p className="lines">
+                {lobby.standing.upAt && `Arena ${lobby.standing.arena + 1} opens at ${lobby.standing.upAt}. `}
+                {lobby.standing.downAt && `You drop to Arena ${lobby.standing.arena - 1} at ${lobby.standing.downAt}.`}
+              </p>
+            )}
           </section>
         )}
         {lobby && (
@@ -57,7 +63,8 @@ export function LobbyScreen({ mode }: { mode: Mode }) {
             <h2>You against one opponent</h2>
             <ol>
               <li><strong>Read the case.</strong> {lobby.readSeconds} seconds.</li>
-              <li><strong>Build a system.</strong> {lobby.buildSeconds / 60} minutes and {lobby.tests} test runs. You both have the same parts and the same budget.</li>
+              {lobby.picks > 0 && <li><strong>Pick {lobby.picks} parts.</strong> {lobby.pickSeconds} seconds. You both pick from the same ones, in secret. An app server and a database are always yours.</li>}
+              <li><strong>Build a system.</strong> {lobby.buildSeconds / 60} minutes and {lobby.tests} test runs. You both have {lobby.picks > 0 ? '' : 'the same parts and '}the same budget.</li>
               <li><strong>Submit before the time is up.</strong> Both designs then face the same final test.</li>
             </ol>
             <p>The higher score wins. Within {lobby.tieWithin} points, the cheaper design wins.{lobby.standing && ' A win raises your rating, a loss lowers it.'}</p>

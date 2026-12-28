@@ -32,10 +32,10 @@ const START = 'Tap a part below to add it. Tap a part on the board to connect it
 /** More parts than this do not fit in one row on a phone, so there they fold away. */
 const ONE_ROW = 5
 
-export function Parts({ rules }: { rules: Rules }) {
+export function Parts({ rules, title = 'Your parts' }: { rules: Rules; title?: string }) {
   return (
     <section>
-      <h2 className="on-sky">Your parts</h2>
+      <h2 className="on-sky">{title}</h2>
       <ul className="parts">{rules.offered.map((part) => <PartCard key={part.type} part={part} />)}</ul>
     </section>
   )
