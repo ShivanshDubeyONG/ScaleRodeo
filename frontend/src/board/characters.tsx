@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { State } from '../api.ts'
 
 const INK = '#10264A'
@@ -69,7 +69,7 @@ function Eyes({ state, x = 120, y, apart, size: [rx, ry], lid }: Look & { state:
       {[left, right].map((cx, i) => {
         const inward = i ? -2 : 2
         return (
-          <g key={cx}>
+          <g key={cx} className="eye">
             <ellipse cx={cx} cy={y} rx={rx} ry={ry} fill="#FFFFFF" strokeWidth={6} />
             <g stroke="none">
               <circle cx={cx + inward} cy={y + (tired ? 7 : 2)} r={tired ? 6 : pupil} fill={INK} />
@@ -793,34 +793,18 @@ interface Props {
   /** Where it stands, when it is part of a bigger drawing. */
   x?: number
   y?: number
-  /** Adds light from above and shade below, for a scene with depth. The drawing stays the same. */
-  lit?: boolean
 }
 
 /** The character for a component. Its mood shows how it is coping. It never replaces the name, which is always next to it. */
-export function Character({ type, state = 'IDLE', size, x, y, lit }: Props) {
+export function Character({ type, state = 'IDLE', size, x, y }: Props) {
   const Drawing = DRAWINGS[type]
-  const id = useId()
-  const body = Drawing && (
-    <g className="body" stroke={INK} strokeWidth={7} strokeLinejoin="round" strokeLinecap="round">
-      <Drawing state={state} />
-    </g>
-  )
   return (
     <svg className={`character ${state.toLowerCase()}`} x={x} y={y} width={size} height={size} viewBox="0 0 240 240" aria-hidden="true">
       <ellipse cx={120} cy={222} rx={type === 'database' ? 96 : 72} ry={10} fill={state === 'STRUGGLING' ? '#c4482e' : '#0B3A66'} fillOpacity={state === 'STRUGGLING' ? 1 : 0.28} />
-      {body}
-      {lit && (
-        <>
-          <linearGradient id={`${id}l`} x2="0" y2="1">
-            <stop offset=".08" stopColor="#fff" stopOpacity=".85" />
-            <stop offset=".42" stopColor="#fff" stopOpacity="0" />
-            <stop offset=".56" stopColor="#001A40" stopOpacity="0" />
-            <stop offset=".94" stopColor="#001A40" stopOpacity=".7" />
-          </linearGradient>
-          <mask id={`${id}m`} style={{ maskType: 'alpha' }}>{body}</mask>
-          <rect className="light" width={240} height={240} fill={`url(#${id}l)`} mask={`url(#${id}m)`} />
-        </>
+      {Drawing && (
+        <g className="body" stroke={INK} strokeWidth={7} strokeLinejoin="round" strokeLinecap="round">
+          <Drawing state={state} />
+        </g>
       )}
     </svg>
   )
