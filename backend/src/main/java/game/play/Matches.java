@@ -31,11 +31,12 @@ class Matches {
 	 * @param picks components the player has picked so far, null if none
 	 * @param rating the player's when the match began, null in Casual
 	 * @param opponentRating null in Casual
+	 * @param savedFrom the match the opponent's design was played in, null for a bot
 	 */
 	record Match(UUID id, UUID guestId, Mode mode, Integer arena, String caseId, long seed, Long toPickMs, long toBuildMs, long toEndMs,
 			int buildSeconds, String picks, int testsLeft,
 			String opponent, String opponentDesign, int opponentScore, int opponentCost, String design, Integer score, Integer cost,
-			String outcome, Integer rating, Integer opponentRating, int ratingChange) {
+			String outcome, Integer rating, Integer opponentRating, int ratingChange, UUID savedFrom) {
 
 		boolean isOver() {
 			return outcome != null;
@@ -43,6 +44,16 @@ class Matches {
 
 		boolean hasPicking() {
 			return toPickMs != null;
+		}
+
+		/** Played against the design of whoever sent the link. */
+		boolean isChallenge() {
+			return mode == Mode.CASUAL && savedFrom != null;
+		}
+
+		/** A challenge moves no skill and earns no badge, or two friends could hand them to each other. */
+		boolean countsForCasual() {
+			return mode == Mode.CASUAL && savedFrom == null;
 		}
 	}
 
@@ -54,11 +65,14 @@ class Matches {
 
 	private final Balance.Ranked ranked;
 
+	private final Balance.Social social;
+
 	Matches(JdbcClient db, JsonMapper json, Balance balance) {
 		this.db = db;
 		this.json = json;
 		this.rules = balance.casual();
 		this.ranked = balance.ranked();
+		this.social = balance.social();
 	}
 
 	/** A match that is going on. */
@@ -148,7 +162,7 @@ class Matches {
 				select id, guest_id, mode, case when mode = 'RANKED' then coalesce(arena, 1) end as arena, case_id, seed, picks,
 				    (extract(epoch from pick_at - now()) * 1000)::bigint as to_pick_ms,
 				    extract(epoch from ends_at - build_at)::int as build_seconds, tests_left, opponent, opponent_design, opponent_score, opponent_cost, design,
-				    score, cost, outcome, rating, opponent_rating, rating_change, (extract(epoch from build_at - now()) * 1000)::bigint as to_build_ms,
+				    score, cost, outcome, rating, opponent_rating, rating_change, saved_from, (extract(epoch from build_at - now()) * 1000)::bigint as to_build_ms,
 				    (extract(epoch from ends_at - now()) * 1000)::bigint as to_end_ms
 				from casual_match where id = ? and guest_id = ?""").params(id, guest).query(Match.class).optional();
 	}
@@ -194,6 +208,14 @@ class Matches {
 		return late.isPresent();
 	}
 
+	/** Whether this player has finished a Ranked match. Before that a rating says nothing. */
+	boolean hasRating(UUID guest) {
+		return db.sql("select exists (select 1 from casual_match where guest_id = ? and mode = 'RANKED' and outcome is not null)")
+			.param(guest)
+			.query(Boolean.class)
+			.single();
+	}
+
 	int rating(UUID guest) {
 		return ranked.startRating()
 				+ db.sql("select coalesce(sum(rating_change), 0) from casual_match where guest_id = ?").param(guest).query(Integer.class).single();
@@ -225,7 +247,7 @@ class Matches {
 	}
 
 	private int skillChange(Match match, Outcome outcome) {
-		if (match.mode() != Mode.CASUAL) {
+		if (!match.countsForCasual()) {
 			return 0;
 		}
 		int skill = skill(match.guestId());
@@ -253,7 +275,7 @@ class Matches {
 	}
 
 	int casualWins(UUID guest) {
-		return db.sql("select count(*) from casual_match where guest_id = ? and mode = 'CASUAL' and outcome = 'WIN'")
+		return db.sql("select count(*) from casual_match where guest_id = ? and mode = 'CASUAL' and outcome = 'WIN' and saved_from is null")
 			.param(guest)
 			.query(Integer.class)
 			.single();
@@ -262,10 +284,106 @@ class Matches {
 	/** Which Casual win of this player's this match was, 1 for the first. */
 	int casualWinNumber(Match match) {
 		return db.sql("""
-				select count(*) from casual_match where guest_id = ? and mode = 'CASUAL' and outcome = 'WIN'
+				select count(*) from casual_match where guest_id = ? and mode = 'CASUAL' and outcome = 'WIN' and saved_from is null
 				and finished_at <= (select finished_at from casual_match where id = ?)""")
 			.params(match.guestId(), match.id())
 			.query(Integer.class)
 			.single();
+	}
+
+	/** A finished Casual match, as the challenge it can be for someone else. The name is null for a guest. */
+	record Shared(UUID match, UUID guestId, String name, String caseId, long seed, String design) {
+	}
+
+	Optional<Shared> shared(UUID match) {
+		return db.sql("""
+				select played.id as match, played.guest_id, account.name, played.case_id, played.seed, played.design
+				from casual_match played left join account on account.guest_id = played.guest_id
+				where played.id = ? and played.mode = 'CASUAL' and played.design is not null""")
+			.param(match)
+			.query(Shared.class)
+			.optional();
+	}
+
+	/** The match in which this player took up this challenge. */
+	Optional<UUID> answer(UUID guest, UUID challenge) {
+		return db.sql("select id from casual_match where guest_id = ? and mode = 'CASUAL' and saved_from = ? limit 1")
+			.params(guest, challenge)
+			.query(UUID.class)
+			.optional();
+	}
+
+	/**
+	 * How it went for someone who took up a challenge.
+	 *
+	 * @param name null for a guest
+	 * @param score null if they submitted nothing in time
+	 */
+	record Answer(String name, Outcome outcome, Integer score) {
+	}
+
+	/** Latest first. */
+	List<Answer> answers(UUID challenge) {
+		return db.sql("""
+				select account.name, played.outcome, played.score
+				from casual_match played left join account on account.guest_id = played.guest_id
+				where played.mode = 'CASUAL' and played.saved_from = ? and played.outcome is not null
+				order by played.finished_at desc limit ?""").params(challenge, social.recentMatches()).query(Answer.class).list();
+	}
+
+	/** @param score null if nothing was submitted in time */
+	record Recent(UUID id, Mode mode, String opponent, Outcome outcome, Integer score, int opponentScore, int ratingChange) {
+	}
+
+	/** Matches that are over, latest first. */
+	List<Recent> recent(UUID guest) {
+		return db.sql("""
+				select id, mode, opponent, outcome, score, opponent_score, rating_change
+				from casual_match where guest_id = ? and outcome is not null order by finished_at desc limit ?""")
+			.params(guest, social.recentMatches())
+			.query(Recent.class)
+			.list();
+	}
+
+	/** Players with the same rating share a place. */
+	record Row(int place, String name, int rating, boolean you) {
+	}
+
+	/**
+	 * The best ratings, and this player's own wherever it is. Only players who finished a Ranked match have one. Bots have no
+	 * account, so they are never here.
+	 */
+	List<Row> board(Board board, UUID guest) {
+		// Or a player who is losing could stay up there by not coming back.
+		db.sql("select id, guest_id from casual_match where mode = 'RANKED' and outcome is null and ends_at <= now()")
+			.query(Late.class)
+			.list()
+			.forEach(late -> endIfTooLate(late.guestId(), late.id()));
+		String who = switch (board) {
+			case GLOBAL -> "not account.hidden";
+			case FRIENDS -> """
+					(account.guest_id = :me or exists (select 1 from friend where accepted
+					    and least(from_id, to_id) = least(account.guest_id, :me) and greatest(from_id, to_id) = greatest(account.guest_id, :me)))""";
+			case COLLEGE -> "not account.hidden and account.college = (select college from account where guest_id = :me)";
+		};
+		return db.sql("""
+				with rated as (
+				    select account.guest_id, account.name, :start + sum(played.rating_change)::int as rating
+				    from account join casual_match played on played.guest_id = account.guest_id
+				    where played.mode = 'RANKED' and played.outcome is not null and\s""" + who + """
+
+				    group by account.guest_id
+				), placed as (
+				    select *, rank() over (order by rating desc) as place, row_number() over (order by rating desc, lower(name)) as line from rated
+				)
+				select place, name, rating, guest_id = :me as you from placed where line <= :most or guest_id = :me order by line""")
+			.param("me", guest)
+			.param("start", ranked.startRating())
+			.param("most", social.boardRows())
+			.query(Row.class)
+			.list();
+	}
+
+	private record Late(UUID id, UUID guestId) {
 	}
 }

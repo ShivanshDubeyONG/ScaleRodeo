@@ -64,7 +64,7 @@ class AccountApiTest {
 
 	@BeforeEach
 	void clean() {
-		db.sql("truncate sign_in_try, spring_session_attributes, spring_session, daily_answer, casual_match, attempt, account, guest").update();
+		db.sql("truncate sign_in_try, spring_session_attributes, spring_session, daily_answer, casual_match, attempt, account, guest cascade").update();
 		level = levels.find("solo-2").orElseThrow();
 		starting = level.startingDesign();
 		better = level.referenceDesigns().getLast().design();

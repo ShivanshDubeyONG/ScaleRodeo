@@ -84,5 +84,6 @@
         ]
       }
     ]
-  }
+  },
+  "social": { "boardRows": 50, "recentMatches": 10 }
 }

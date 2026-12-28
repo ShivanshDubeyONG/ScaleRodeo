@@ -13,13 +13,11 @@ import java.util.stream.Stream;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import game.engine.Balance;
@@ -36,7 +34,7 @@ import game.engine.Result;
 import game.engine.Result.Overall;
 import game.engine.Result.Score;
 import game.engine.Result.Second;
-import game.play.Errors.Rejection;
+import game.play.Errors.Refused;
 import game.play.LevelController.LevelView;
 import game.play.LevelController.TestResult;
 import game.play.Matches.Match;
@@ -144,21 +142,6 @@ class MatchController {
 
 	/** @param arenaAfter where the next match is */
 	record RatingChange(int before, int after, int arenaBefore, int arenaAfter) {
-	}
-
-	/** There is no such match, or it is someone else's. Which of the two is not said. */
-	static class NoMatch extends RuntimeException {
-	}
-
-	/** The rules of the match do not allow this now. */
-	static class Refused extends RuntimeException {
-
-		private final String code;
-
-		Refused(String code, String message) {
-			super(message);
-			this.code = code;
-		}
 	}
 
 	private final Cases cases;
@@ -377,7 +360,7 @@ class MatchController {
 		return guests.find(request)
 			.flatMap(guest -> matches.find(guest, id))
 			.filter(match -> match.mode() == mode)
-			.orElseThrow(NoMatch::new);
+			.orElseThrow(() -> new Refused(HttpStatus.NOT_FOUND, "no_match", "There is no such match here. Only its own player can open it."));
 	}
 
 	private Level fullLevel(Match match) {
@@ -457,7 +440,7 @@ class MatchController {
 	}
 
 	private String badge(Match match) {
-		if (match.mode() != Mode.CASUAL || !Outcome.WIN.name().equals(match.outcome())) {
+		if (!match.countsForCasual() || !Outcome.WIN.name().equals(match.outcome())) {
 			return null;
 		}
 		int win = matches.casualWinNumber(match);
@@ -472,6 +455,9 @@ class MatchController {
 
 	/** What the opponent seems to be doing. The seed decides when, so it is the same after a reload. */
 	private Status status(Match match, Phase phase) {
+		if (match.isChallenge()) {
+			return Status.DONE; // the player knows that this design was there before
+		}
 		if (phase != Phase.BUILD) {
 			return phase == Phase.READ ? Status.READING : phase == Phase.PICK ? Status.PICKING : Status.DONE;
 		}
@@ -494,17 +480,5 @@ class MatchController {
 
 	private Design saved(String design) {
 		return json.readValue(design, Design.class);
-	}
-
-	@ExceptionHandler
-	@ResponseStatus(HttpStatus.NOT_FOUND)
-	Rejection noMatch(NoMatch none) {
-		return new Rejection(List.of(new Issue("no_match", "There is no such match here. Only its own player can open it.")));
-	}
-
-	@ExceptionHandler
-	@ResponseStatus(HttpStatus.CONFLICT)
-	Rejection refused(Refused refused) {
-		return new Rejection(List.of(new Issue(refused.code, refused.getMessage())));
 	}
 }

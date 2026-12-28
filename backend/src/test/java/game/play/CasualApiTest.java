@@ -67,7 +67,7 @@ class CasualApiTest {
 
 	@BeforeEach
 	void clean() {
-		db.sql("truncate daily_answer, casual_match, attempt, account, guest").update();
+		db.sql("truncate daily_answer, casual_match, attempt, account, guest cascade").update();
 		player = null;
 	}
 
@@ -310,13 +310,13 @@ class CasualApiTest {
 	@Test
 	void winLossAndDraw() throws Exception {
 		isDecided(play(-3, -100), "WIN", "SCORE");
-		db.sql("truncate casual_match").update();
+		db.sql("truncate casual_match cascade").update();
 		isDecided(play(3, 100), "LOSS", "SCORE");
-		db.sql("truncate casual_match").update();
+		db.sql("truncate casual_match cascade").update();
 		isDecided(play(2, 10), "WIN", "COST");
-		db.sql("truncate casual_match").update();
+		db.sql("truncate casual_match cascade").update();
 		isDecided(play(-2, -10), "LOSS", "COST");
-		db.sql("truncate casual_match").update();
+		db.sql("truncate casual_match cascade").update();
 		isDecided(play(2, 0), "DRAW", "EVEN");
 		assertThat(matches.skill(guest())).isEqualTo(balance.casual().startSkill());
 	}
@@ -366,6 +366,7 @@ class CasualApiTest {
 		assertThat(play(50, 0).get("badge").isNull()).isTrue();
 		assertThat(play(-50, 0).get("badge").asString()).isEqualTo("first-casual-win");
 		assertThat(play(-50, 0).get("badge").isNull()).isTrue();
+		db.sql("insert into account (guest_id, name, password) values (?, 'tester', 'unused')").param(guest()).update();
 		web.perform(get("/api/profile").with(SignedIn.as(guest())))
 			.andExpect(jsonPath("$.progress.xp").value(0))
 			.andExpect(jsonPath("$.progress.badges[?(@.earned == true)].id").value("first-casual-win"));

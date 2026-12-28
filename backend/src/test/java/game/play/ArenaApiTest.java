@@ -63,7 +63,7 @@ class ArenaApiTest {
 
 	@BeforeEach
 	void clean() {
-		db.sql("truncate daily_answer, casual_match, attempt, account, guest").update();
+		db.sql("truncate daily_answer, casual_match, attempt, account, guest cascade").update();
 		player = account("first");
 	}
 

@@ -151,7 +151,7 @@ class DailyApiTest {
 
 	@BeforeEach
 	void clean() throws Exception {
-		db.sql("truncate daily_puzzle, daily_answer, casual_match, attempt, account, guest").update();
+		db.sql("truncate daily_puzzle, daily_answer, casual_match, attempt, account, guest cascade").update();
 		bugs.redeployed = false;
 		clock.noonOn(MONDAY);
 		player = signUp("first");
@@ -351,7 +351,7 @@ class DailyApiTest {
 		streakAfter(MONDAY.minusDays(1), true);
 		streakAfter(MONDAY, true);
 		JsonNode answered = show(player);
-		db.sql("truncate daily_puzzle").update();
+		db.sql("truncate daily_puzzle cascade").update();
 
 		bugs.redeployed = true;
 		assertThat(show(player)).isEqualTo(answered);

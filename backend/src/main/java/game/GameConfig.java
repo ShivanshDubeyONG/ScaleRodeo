@@ -10,6 +10,7 @@ import org.springframework.core.io.ClassPathResource;
 import game.engine.Balance;
 import game.engine.Components;
 import game.engine.Engine;
+import game.play.Colleges;
 import game.problem.Sandbox;
 import game.search.Bot;
 import game.search.Reviewer;
@@ -43,6 +44,11 @@ class GameConfig {
 	@Bean
 	Sandbox sandbox(JsonMapper json) throws IOException {
 		return json.readValue(new ClassPathResource("problems/sandbox.json").getContentAsByteArray(), Sandbox.class);
+	}
+
+	@Bean
+	Colleges colleges(JsonMapper json) throws IOException {
+		return json.readValue(new ClassPathResource("colleges.json").getContentAsByteArray(), Colleges.class);
 	}
 
 	@Bean

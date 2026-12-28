@@ -40,10 +40,8 @@ class Guests {
 	}
 
 	/** For what guests may not use. The browser hides it too, but this is what stops them. */
-	static void mustBeSignedIn() {
-		if (signedIn().isEmpty()) {
-			throw new SignInNeeded();
-		}
+	static Player mustBeSignedIn() {
+		return signedIn().orElseThrow(SignInNeeded::new);
 	}
 
 	/** A cookie counts only if we issued it and no account owns that guest, so an old one never opens an account. */

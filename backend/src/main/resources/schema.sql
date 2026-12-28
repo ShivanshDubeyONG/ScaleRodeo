@@ -68,6 +68,31 @@ alter table casual_match add column if not exists arena int;
 alter table casual_match add column if not exists pick_at timestamptz;
 alter table casual_match add column if not exists picks jsonb;
 
+-- What a player chose in their profile. hidden keeps it from everyone but friends. college is an id from colleges.json.
+alter table account add column if not exists hidden boolean not null default false;
+alter table account add column if not exists college text;
+
+-- Two friends, or a request that to_id has not answered yet. Each pair has one row, whoever asked first.
+create table if not exists friend (
+    from_id uuid not null references account (guest_id),
+    to_id uuid not null references account (guest_id),
+    accepted boolean not null default false,
+    created_at timestamptz not null default now(),
+    primary key (from_id, to_id),
+    check (from_id <> to_id)
+);
+
+create unique index if not exists friend_pair on friend (least(from_id, to_id), greatest(from_id, to_id));
+
+-- A finished Casual match that its player sent to a friend. A link to it works without a row here. Whoever takes it up plays
+-- a Casual match with that one as saved_from.
+create table if not exists challenge (
+    match_id uuid not null references casual_match (id),
+    to_id uuid not null references account (guest_id),
+    created_at timestamptz not null default now(),
+    primary key (match_id, to_id)
+);
+
 -- The Daily Bug of each day. The first request of the day writes it, so a new version with more puzzles does not change it.
 create table if not exists daily_puzzle (
     day date primary key,
