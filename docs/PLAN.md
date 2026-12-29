@@ -198,7 +198,7 @@ In step 6, triggering a failure during a replay reruns the engine with that fail
 
 **Release check, 2026-12-27:** the production build was played from a clean clone and from its container image, each with an empty database: Level 2 as a new guest through to the review, a reload, and Simulation. 30 submissions at once all succeeded, and progress survived a new container.
 
-**Hosted on 2026-12-27** at commit `5604e6e`. On the public address, Level 2, its review, progress after a reload and a database restart, and Simulation all work.
+**Hosted on 2026-12-27** at commit `afc6ae9`. On the public address, Level 2, its review, progress after a reload and a database restart, and Simulation all work.
 
 **Still open, put off by the owner on 2026-12-27:** run the 30-student test, count it with `playtest/counts.sql`, check "Done when", then stop.
 
@@ -505,8 +505,8 @@ A session holds two plain texts, the guest id and the name. No password and no h
 
 | | Address | Commit it serves |
 |---|---|---|
-| **Phase 1 demo,** Railway | https://scale-rodeo-production.up.railway.app | `5604e6e`, by Railway's own record of its only deployment, on 2026-12-27. It has no accounts, Casual, Daily Bug or Ranked. Left as it is, with its data |
-| **Full game,** Render | none yet | none yet. To deploy: `main`, which was `affe92b` when it was rehearsed |
+| **Phase 1 demo,** Railway | https://scale-rodeo-production.up.railway.app | `afc6ae9`, by Railway's own record of its only deployment, on 2026-12-27. Railway shows it as `5604e6e`, its id before some commit messages were reworded on 2026-12-29. It has no accounts, Casual, Daily Bug or Ranked. Left as it is, with its data |
+| **Full game,** Render | none yet | none yet. To deploy: `main`, which was `68fb90f` when it was rehearsed |
 
 Render Free runs the `Dockerfile`, and Neon Free has the database, both in Singapore. The steps, limits and settings are in `README.md`.
 
@@ -517,8 +517,8 @@ Render Free runs the `Dockerfile`, and Neon Free has the database, both in Singa
 - **A new version:** behind HTTPS on this computer, a guest got 3 stars at Level 2, signed up and solved Daily Bug. In a new container, the same cookie opened the same account, stars and streak. Both cookies were `Secure`.
 - 246 backend tests against PostgreSQL.
 
-**Rehearsed again here on 2026-12-28,** with `affe92b`, the finished Phase 3 build. Same limits, behind HTTPS on this computer, with a throwaway PostgreSQL 18 in place of Neon. None of this counts as an online check:
-- **Old data:** a database filled by the demo's version, `5604e6e`, was opened by the new one. Its guest and attempts stayed identical, and the guest had the same stars.
+**Rehearsed again here on 2026-12-28,** with `68fb90f`, the finished Phase 3 build. Same limits, behind HTTPS on this computer, with a throwaway PostgreSQL 18 in place of Neon. None of this counts as an online check:
+- **Old data:** a database filled by the demo's version, `afc6ae9`, was opened by the new one. Its guest and attempts stayed identical, and the guest had the same stars.
 - **"Done when" of section 11:** a guest got stars at Levels 1 to 5, won Casual against a bot and signed up with nothing lost. Then Level 6, Daily Bug, signing out and in, and a wrong password.
 - **Ranked and the Supply Crate:** one Arena 1 match with the real clock, 800 to 830 against a bot rated 775. The first win gave the crate, it opened to Big Cache, and it came along when the guest signed up.
 - **Cookies:** both `Secure` and `HttpOnly`.
