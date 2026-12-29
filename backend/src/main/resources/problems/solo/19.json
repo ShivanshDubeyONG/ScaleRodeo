@@ -1,0 +1,107 @@
+{
+  "id": "solo-19",
+  "number": 19,
+  "chapter": 4,
+  "needsAccount": true,
+  "title": "Two in charge",
+  "story": "Notchwood keeps code for thousands of teams. Its database has a standby in another city that takes over when the first one cannot be reached. Then the line between the cities breaks for some seconds. The first database is fine, and half the servers still write to it. The other half writes to the standby. When the line is back, each has changes the other never saw, and nobody knows what is true.",
+  "goal": "Answer at least 95% of requests within 300 ms, with nothing missing in the answers.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 1219,
+  "flows": [
+    { "kind": "READ", "perSecond": 900, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 200, "from": 0, "to": 90 }
+  ],
+  "hiddenFlows": [],
+  "popular": { "READ": { "share": 0.4, "items": 800 } },
+  "queriesPerRead": 2,
+  "queriesPerWrite": 2,
+  "distanceMs": 0,
+  "maxLagSeconds": 2,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "CUT", "type": "database", "from": 8, "to": 20, "slowBy": 1 },
+    { "effect": "KILL", "type": "database", "from": 68, "to": 76, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 520,
+  "goodCost": 400,
+  "offered": ["load-balancer", "app-server", "database", "standby-database", "confirmed-standby", "cache"],
+  "limits": { "database": 1, "standby-database": 1, "confirmed-standby": 1 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "database-1", "type": "database" },
+      { "id": "standby-database-1", "type": "standby-database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-2", "to": "database-1" },
+      { "from": "database-1", "to": "standby-database-1" }
+    ]
+  },
+  "source": {
+    "title": "October 21 post-incident analysis, by Jason Warner, GitHub",
+    "url": "https://github.blog/2018-10-30-oct21-post-incident-analysis/"
+  },
+  "lesson": "A standby that takes over fast is only safe if there can never be two in charge. When the line breaks, each side thinks the other one is gone. If both accept writes, no database has the whole truth afterwards, and sorting that out takes far longer than the break did. A confirmed standby prevents it: a write only counts once both have it, so the side that is cut off has to refuse. Some writes fail, but none go missing.",
+  "simplified": "In October 2018 the connection between two GitHub sites was gone for 43 seconds. A tool chose new main databases on the other coast. Both sides now had writes that the other side lacked, on one busy cluster 954 of them. GitHub chose to protect the data, and service was degraded for a bit over 24 hours. Afterwards they stopped the tool from choosing a main database in another region. Here half the servers can still reach the first database, a standby takes over after 4 seconds, and the writes are sorted out bit by bit while everything runs. The confirmed standby is our part, not theirs. The second breakdown is also ours. The company, the traffic, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Confirmed standby",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "database-1", "type": "database" },
+          { "id": "confirmed-standby-1", "type": "confirmed-standby" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "database-1", "to": "confirmed-standby-1" }
+        ]
+      }
+    },
+    {
+      "name": "No standby, but a cache",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "cache-1" },
+          { "from": "app-server-3", "to": "database-1" }
+        ]
+      }
+    }
+  ]
+}

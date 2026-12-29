@@ -1,0 +1,114 @@
+{
+  "id": "solo-21",
+  "number": 21,
+  "chapter": 5,
+  "needsAccount": true,
+  "title": "First day back",
+  "story": "Taskmoor is a chat for offices, and over the holidays hardly anyone used it. This morning everyone is back at once, and the network behind the servers is slow: every answer takes 0.7 seconds longer. An autoscaler adds and removes servers by how hard their processors work. But a server that waits for answers has an idle processor, even when all its places are taken. So the autoscaler sees a quiet morning and adds nothing.",
+  "goal": "Answer at least 95% of requests within 1.5 seconds.",
+  "seconds": 100,
+  "trafficVariation": 0.04,
+  "seed": 1221,
+  "flows": [
+    { "kind": "READ", "perSecond": 280, "from": 0, "to": 100 },
+    { "kind": "WRITE", "perSecond": 40, "from": 0, "to": 100 },
+    { "kind": "READ", "perSecond": 420, "from": 18, "to": 100 },
+    { "kind": "READ", "perSecond": 800, "from": 32, "to": 100 },
+    { "kind": "WRITE", "perSecond": 100, "from": 32, "to": 100 }
+  ],
+  "hiddenFlows": [
+    { "kind": "READ", "perSecond": 300, "from": 66, "to": 80 }
+  ],
+  "popular": { "READ": { "share": 0.4, "items": 600 } },
+  "queriesPerRead": 1,
+  "queriesPerWrite": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "app-server", "from": 84, "to": 92, "slowBy": 1 }
+  ],
+  "delayLimitMs": 1500,
+  "target": 0.95,
+  "budget": 480,
+  "goodCost": 280,
+  "offered": ["load-balancer", "app-server", "cpu-autoscaler", "autoscaler", "cache", "read-replica", "database"],
+  "limits": { "database": 1 },
+  "extras": { "networkMs": 700 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "cpu-autoscaler-1", "type": "cpu-autoscaler" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "load-balancer-1", "to": "cpu-autoscaler-1" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-2", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Slack's Outage on January 4th 2021, by Laura Nolan, Slack",
+    "url": "https://slack.engineering/slacks-outage-on-january-4th-2021/"
+  },
+  "lesson": "An autoscaler is only as good as the number it watches. Processor use tells you how hard a server works, not how full it is. When every place is taken by requests waiting for a slow network, the processor has nothing to do, and the autoscaler reads that as a quiet day. Watch what actually runs out. Here that is the number of requests a server can hold at once.",
+  "simplified": "On 4 January 2021, the first working day of the year, the network that connects Slack's servers could not keep up. Servers waited for answers, processor use fell, and the autoscaler removed servers. A little later a second signal, how many workers are busy, made it try to add 1,200 servers in a quarter of an hour, but the service that sets them up was overwhelmed by the same network trouble. In Slack both signals ran together. Here each autoscaler has one, so you can compare them. The network is slow all morning by the same 0.7 seconds, new servers take 12 seconds to start, and starting them never goes wrong. The company, traffic, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Autoscaler that counts busy servers",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "autoscaler-1", "type": "autoscaler" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "load-balancer-1", "to": "autoscaler-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "database-1" }
+        ]
+      }
+    },
+    {
+      "name": "Five servers all day",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "app-server-4", "type": "app-server" },
+          { "id": "app-server-5", "type": "app-server" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "load-balancer-1", "to": "app-server-4" },
+          { "from": "load-balancer-1", "to": "app-server-5" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "app-server-4", "to": "database-1" },
+          { "from": "app-server-5", "to": "database-1" }
+        ]
+      }
+    }
+  ]
+}

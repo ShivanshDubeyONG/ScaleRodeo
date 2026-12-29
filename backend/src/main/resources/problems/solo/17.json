@@ -1,0 +1,114 @@
+{
+  "id": "solo-17",
+  "number": 17,
+  "chapter": 4,
+  "needsAccount": true,
+  "title": "Paid once, or twice?",
+  "story": "Lemonpurse lets market stalls take payments with a phone. The network at the market is poor, so now and then a payment goes through but the answer never arrives. The phone does the only thing it can: it sends the payment again. The server has no way to know it has seen this one before, so the customer pays twice. From second 40 half the town is at the market, and the network gets worse.",
+  "goal": "Answer at least 95% of requests within 300 ms. A payment that is taken twice does not count.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 1217,
+  "flows": [
+    { "kind": "WRITE", "perSecond": 400, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 250, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 150, "from": 40, "to": 90 }
+  ],
+  "hiddenFlows": [],
+  "popular": {},
+  "queriesPerRead": 1,
+  "queriesPerWrite": 4,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "LOSS", "type": null, "from": 46, "to": 58, "slowBy": 0.2 },
+    { "effect": "KILL", "type": "key-cache", "from": 68, "to": 74, "slowBy": 1 },
+    { "effect": "KILL", "type": "app-server", "from": 78, "to": 84, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 460,
+  "goodCost": 330,
+  "offered": ["load-balancer", "app-server", "key-cache", "key-store", "database", "read-replica", "cache"],
+  "limits": { "database": 1 },
+  "extras": { "lostAnswers": 0.2 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-2", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Designing robust and predictable APIs with idempotency, by Brandur Leach, Stripe",
+    "url": "https://stripe.com/blog/idempotency"
+  },
+  "lesson": "When no answer comes back, the sender cannot know whether the work was done. So it must be safe to ask twice. Give every payment a key of its own. The server writes the key down with the answer, and when the same key comes again it gives the same answer and takes no money. A key is only good while somebody remembers it: keys in memory are gone after a restart.",
+  "simplified": "Stripe describes three ways a call can fail: it never arrives, it breaks off halfway, or it works and only the answer is lost. This level is about the third. With Stripe, the client makes up the key and sends it along, and the server saves the result under that key. They also advise waiting longer between tries, with some randomness. Here the phone always asks again a second later, a payment happens fully or not at all, and a server that cannot reach the key store refuses the payment instead of guessing. Keeping keys in memory or on disk is our addition. The company, the traffic, how many answers get lost, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Key store",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "key-store-1", "type": "key-store" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "key-store-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "key-store-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "key-store-1" },
+          { "from": "app-server-3", "to": "database-1" }
+        ]
+      }
+    },
+    {
+      "name": "Two key caches",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "key-cache-1", "type": "key-cache" },
+          { "id": "key-cache-2", "type": "key-cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "key-cache-1" },
+          { "from": "app-server-1", "to": "key-cache-2" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "key-cache-1" },
+          { "from": "app-server-2", "to": "key-cache-2" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "key-cache-1" },
+          { "from": "app-server-3", "to": "key-cache-2" },
+          { "from": "app-server-3", "to": "database-1" }
+        ]
+      }
+    }
+  ]
+}

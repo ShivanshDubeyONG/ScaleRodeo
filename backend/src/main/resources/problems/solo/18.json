@@ -1,0 +1,114 @@
+{
+  "id": "solo-18",
+  "number": 18,
+  "chapter": 4,
+  "needsAccount": true,
+  "title": "Payments first",
+  "story": "Crownlet takes payments for small shops. It is the last evening of the month: every shop is still selling, and at second 31 thousands of them also open their sales lists for the bookkeeping. There is not enough room for everything, and right now payments fail as often as lists do. A list can wait until later. A customer at the till cannot.",
+  "goal": "Answer at least 95% of requests within 300 ms. Turning a list away at once is allowed and does not count. Payments may never be turned away.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 1218,
+  "flows": [
+    { "kind": "WRITE", "perSecond": 500, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 500, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 2600, "from": 30, "to": 66 }
+  ],
+  "hiddenFlows": [
+    { "kind": "WRITE", "perSecond": 150, "from": 44, "to": 56 }
+  ],
+  "popular": { "READ": { "share": 0.5, "items": 600 } },
+  "queriesPerRead": 2,
+  "queriesPerWrite": 2,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "app-server", "from": 50, "to": 57, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 500,
+  "goodCost": 330,
+  "offered": ["load-shedder", "rate-limiter", "load-balancer", "app-server", "database", "cache"],
+  "limits": { "database": 1 },
+  "extras": { "critical": ["WRITE"] },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-2", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Scaling your API with rate limiters, by Paul Tarjan, Stripe",
+    "url": "https://stripe.com/blog/rate-limiters"
+  },
+  "lesson": "When there is more to do than anyone can handle, something will fail. If you do not choose what, chance does. Load shedding looks at how busy the servers are and says no at once to what can wait, so the important requests always find a place. It is not the same as a rate limiter, which only looks at how much one caller sends. Here nobody sends too much. There are just too many of them.",
+  "simplified": "Stripe runs four kinds of limiters. One of them keeps 20% of its servers free for critical calls such as making a charge, and turns other calls away once they use more than the other 80%. Another watches how busy each worker is and drops the least important traffic first, step by step. It takes traffic back slowly, because otherwise it swings between too much and too little. Here there is one load shedder with two groups: payments, which always pass, and lists, which get whatever room is left. It checks every second. A list that is turned away does not come back. The company, the traffic, the lost server, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Load shedder and three servers",
+      "design": {
+        "nodes": [
+          { "id": "load-shedder-1", "type": "load-shedder" },
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-shedder-1" },
+          { "from": "load-shedder-1", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "database-1" }
+        ]
+      }
+    },
+    {
+      "name": "Load shedder, cache and four servers",
+      "design": {
+        "nodes": [
+          { "id": "load-shedder-1", "type": "load-shedder" },
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "app-server-4", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-shedder-1" },
+          { "from": "load-shedder-1", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "load-balancer-1", "to": "app-server-4" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "cache-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "app-server-4", "to": "cache-1" },
+          { "from": "app-server-4", "to": "database-1" }
+        ]
+      }
+    }
+  ]
+}

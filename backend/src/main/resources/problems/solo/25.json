@@ -1,0 +1,116 @@
+{
+  "id": "solo-25",
+  "number": 25,
+  "chapter": 5,
+  "needsAccount": true,
+  "title": "A whole region gone",
+  "story": "Everything that Marlowbank has runs in one region. Two servers, two databases, and all of it in the same few buildings. Then the region loses power. It makes no difference how many servers stand there. The lights will be off for 25 seconds, and Marlowbank has decided that nobody should notice.",
+  "goal": "Answer at least 95% of requests within 300 ms, and keep going when the region is gone. Copies may be up to 2 seconds behind.",
+  "seconds": 100,
+  "trafficVariation": 0.04,
+  "seed": 1225,
+  "flows": [
+    { "kind": "READ", "perSecond": 1500, "from": 0, "to": 100 },
+    { "kind": "WRITE", "perSecond": 150, "from": 0, "to": 100 }
+  ],
+  "hiddenFlows": [
+    { "kind": "READ", "perSecond": 400, "from": 20, "to": 36 }
+  ],
+  "popular": { "READ": { "share": 0.4, "items": 600 } },
+  "queriesPerRead": 2,
+  "queriesPerWrite": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 2,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "OUTAGE", "type": null, "from": 54, "to": 79, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 760,
+  "goodCost": 480,
+  "offered": ["global-router", "load-balancer", "app-server", "second-region", "cold-region", "cache", "read-replica", "standby-database", "database"],
+  "limits": { "database": 1, "second-region": 1, "cold-region": 1 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "cache-1", "type": "cache" },
+      { "id": "database-1", "type": "database" },
+      { "id": "standby-database-1", "type": "standby-database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "app-server-1", "to": "cache-1" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-2", "to": "cache-1" },
+      { "from": "app-server-2", "to": "database-1" },
+      { "from": "database-1", "to": "standby-database-1" }
+    ]
+  },
+  "source": {
+    "title": "Disaster Recovery (DR) Architecture on AWS, Part IV: Multi-site Active/Active, by Seth Eliot, Amazon Web Services",
+    "url": "https://aws.amazon.com/blogs/architecture/disaster-recovery-dr-architecture-on-aws-part-iv-multi-site-active-active/"
+  },
+  "lesson": "More servers in the same place protect you from a broken server, not from losing the place. For that you need a second region with its own copy of the data, and a router that notices and sends everyone there. If it runs all the time it takes over in seconds, and it can share the work on normal days. If it only starts when needed it is cheaper, and people wait while it starts.",
+  "simplified": "The article compares ways to use two regions at once: write everywhere, write in one region, or give each record a home region. The more that runs all the time, the less time and data you lose, and the more it costs. Here writes always go to the first region while it is there, reads are shared, and when the region is gone the second one takes writes too. Moving back and joining the changes afterwards is free, which it is not in real life. The article says how to do it, and does not tell the story of one breakdown. The region that starts when needed is based on the cheaper strategies it mentions. The company, the traffic, the outage, start times, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Two regions that both work",
+      "design": {
+        "nodes": [
+          { "id": "global-router-1", "type": "global-router" },
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "second-region-1", "type": "second-region" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "global-router-1" },
+          { "from": "global-router-1", "to": "load-balancer-1" },
+          { "from": "global-router-1", "to": "second-region-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "database-1", "to": "second-region-1" }
+        ]
+      }
+    },
+    {
+      "name": "A second region that starts when needed",
+      "design": {
+        "nodes": [
+          { "id": "global-router-1", "type": "global-router" },
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "cold-region-1", "type": "cold-region" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "global-router-1" },
+          { "from": "global-router-1", "to": "load-balancer-1" },
+          { "from": "global-router-1", "to": "cold-region-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "cache-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "database-1", "to": "cold-region-1" }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "id": "solo-16",
+  "number": 16,
+  "chapter": 4,
+  "needsAccount": true,
+  "title": "Try again, all together",
+  "story": "Plumtree is a garden diary, and its phone app saves everyone's notes at the top of every 15 seconds. That is a small wave, and normally it passes. But an app that gets no answer tries again a second later, and so do all the others. Then a database hiccup of a few seconds is enough: the waves pile up and never end. The servers are not too small for the work. They are too small for the same work again and again.",
+  "goal": "Answer at least 95% of requests within 300 ms, retries included.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 1216,
+  "flows": [
+    { "kind": "READ", "perSecond": 1450, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 150, "from": 0, "to": 90 }
+  ],
+  "hiddenFlows": [],
+  "popular": { "READ": { "share": 0.6, "items": 300 } },
+  "queriesPerRead": 1,
+  "queriesPerWrite": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "database", "from": 14, "to": 20, "slowBy": 1 },
+    { "effect": "KILL", "type": "database", "from": 50, "to": 57, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 400,
+  "goodCost": 310,
+  "offered": ["backoff", "jitter-backoff", "load-balancer", "app-server", "cache", "circuit-breaker", "database", "read-replica"],
+  "limits": { "database": 1, "app-server": 3 },
+  "extras": { "retryShare": 0.95 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "cache-1", "type": "cache" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "app-server-1", "to": "cache-1" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-2", "to": "cache-1" },
+      { "from": "app-server-2", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Timeouts, retries, and backoff with jitter, Amazon Builders' Library",
+    "url": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter"
+  },
+  "lesson": "Trying again is fine for one app and terrible for a million. When something breaks, every failed request comes back a second later, on top of the new ones, so the system is busiest right when it is weakest. Waiting longer before each try helps, but if everyone waits equally long they still come back together. Jitter gives each app its own moment, and a few seconds of trouble stay a few seconds.",
+  "simplified": "Amazon retries only a few times, waits longer before each try up to a limit, and adds jitter so that clients do not come back together. They also let each client keep only a small budget for retries, retry at one layer instead of at every layer, and choose timeouts with care. Here only the phone app retries. Its three tries come within 5, 15 and 30 seconds, and after that it gives up. Without a rule it comes back a second later, 95 times out of 100. The cache, the replica and the circuit breaker are our choice of parts. The app, the traffic, the two breakdowns, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Jitter and one more server",
+      "design": {
+        "nodes": [
+          { "id": "jitter-backoff-1", "type": "jitter-backoff" },
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "jitter-backoff-1" },
+          { "from": "jitter-backoff-1", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "cache-1" },
+          { "from": "app-server-3", "to": "database-1" }
+        ]
+      }
+    },
+    {
+      "name": "Jitter and a read replica",
+      "design": {
+        "nodes": [
+          { "id": "jitter-backoff-1", "type": "jitter-backoff" },
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "read-replica-1", "type": "read-replica" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "jitter-backoff-1" },
+          { "from": "jitter-backoff-1", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "read-replica-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "read-replica-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "database-1", "to": "read-replica-1" }
+        ]
+      }
+    }
+  ]
+}

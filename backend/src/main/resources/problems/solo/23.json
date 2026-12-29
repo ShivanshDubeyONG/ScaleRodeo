@@ -1,0 +1,117 @@
+{
+  "id": "solo-23",
+  "number": 23,
+  "chapter": 5,
+  "needsAccount": true,
+  "title": "Who is near?",
+  "story": "Hopalong sends you the nearest free driver. Drivers move, so their phones report where they are all the time: 700 reports a second. Riders ask who is near. The database knows where everybody is, but it has to go through all of them for every single question, which is as much work as 20 reads. It would help to know which drivers are in which part of town.",
+  "goal": "Answer at least 95% of requests within 300 ms. Places may be up to 2 seconds old.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 1223,
+  "flows": [
+    { "kind": "NEARBY", "perSecond": 180, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 700, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 200, "from": 0, "to": 90 },
+    { "kind": "NEARBY", "perSecond": 120, "from": 40, "to": 90 }
+  ],
+  "hiddenFlows": [
+    { "kind": "WRITE", "perSecond": 300, "from": 56, "to": 68 }
+  ],
+  "popular": {},
+  "queriesPerRead": 1,
+  "queriesPerWrite": 2,
+  "distanceMs": 0,
+  "maxLagSeconds": 2,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "app-server", "from": 72, "to": 80, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 700,
+  "goodCost": 360,
+  "offered": ["load-balancer", "app-server", "geo-index", "search-index", "cache", "read-replica", "sharding", "database"],
+  "limits": { "database": 4 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-2", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "H3: Uber's Hexagonal Hierarchical Spatial Index, by Isaac Brodsky, Uber",
+    "url": "https://www.uber.com/blog/h3/"
+  },
+  "lesson": "Finding what is near is slow if you have to look at everything. Divide the map into cells and remember who is in which cell. Then a question only touches a few cells, however many drivers there are. The price is that every move has to be written down there too, so the index has to keep up. An index for words does not help here: it answers a different kind of question.",
+  "simplified": "H3 divides the whole world into hexagons, in 16 sizes. Uber uses it to group rides and drivers by area, for example to compare how many people want a ride with how many cars are there. Hexagons fit because all neighbours of a cell are equally far away. The article is about the grid itself, not about a server that finds drivers, so the geo index as a part on the board is our own. Cells, sizes and distances are not shown. In the game it copies every report from the database, and its answers count as out of date once it is more than 2 seconds behind. The company, traffic, the lost server, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Geo index",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "geo-index-1", "type": "geo-index" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "geo-index-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "geo-index-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "geo-index-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "database-1", "to": "geo-index-1" }
+        ]
+      }
+    },
+    {
+      "name": "Geo index and sharding",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "geo-index-1", "type": "geo-index" },
+          { "id": "sharding-1", "type": "sharding" },
+          { "id": "database-1", "type": "database" },
+          { "id": "database-2", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "geo-index-1" },
+          { "from": "app-server-1", "to": "sharding-1" },
+          { "from": "app-server-2", "to": "geo-index-1" },
+          { "from": "app-server-2", "to": "sharding-1" },
+          { "from": "app-server-3", "to": "geo-index-1" },
+          { "from": "app-server-3", "to": "sharding-1" },
+          { "from": "sharding-1", "to": "database-1" },
+          { "from": "sharding-1", "to": "database-2" },
+          { "from": "database-1", "to": "geo-index-1" },
+          { "from": "database-2", "to": "geo-index-1" }
+        ]
+      }
+    }
+  ]
+}

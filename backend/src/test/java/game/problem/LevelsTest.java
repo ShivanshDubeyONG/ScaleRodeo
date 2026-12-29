@@ -48,7 +48,7 @@ class LevelsTest {
 	@Test
 	void chaptersHaveFiveLevelsEachAndOnlyTheFirstIsOpenToGuests() {
 		assertThat(levels.all()).extracting(Level::id)
-			.containsExactlyElementsOf(IntStream.rangeClosed(1, 15).mapToObj(number -> "solo-" + number).toList());
+			.containsExactlyElementsOf(IntStream.rangeClosed(1, 25).mapToObj(number -> "solo-" + number).toList());
 		for (Level level : levels.all()) {
 			assertThat(level.chapter()).as(level.id()).isEqualTo((level.number() + 4) / 5);
 			assertThat(level.needsAccount()).as(level.id()).isEqualTo(level.number() > 5);
@@ -80,11 +80,13 @@ class LevelsTest {
 	void theScoresOfEveryLevelAreFixed() {
 		assertThat(levels.all()).filteredOn(level -> !level.startingDesign().nodes().isEmpty())
 			.extracting(level -> score(level, level.startingDesign()))
-			.containsExactly(4, 7, 2, 2, 0, 1, 46, 26, 33, 15, 0, 0, 18, 45);
+			.containsExactly(4, 7, 2, 2, 0, 1, 46, 26, 33, 15, 0, 0, 18, 45, 46, 30, 4, 44, 37, 1, 10, 0, 47, 24);
 		assertThat(levels.all()).extracting(LevelsTest::references)
 			.containsExactly(List.of(100), List.of(87, 91), List.of(88, 93), List.of(88, 93, 86), List.of(91, 87),
 					List.of(95, 93), List.of(90, 89), List.of(100, 94), List.of(98, 94), List.of(100, 91),
-					List.of(89, 96), List.of(100, 89), List.of(94, 97), List.of(91, 92), List.of(93, 93));
+					List.of(89, 96), List.of(100, 89), List.of(94, 97), List.of(91, 92), List.of(93, 93),
+					List.of(91, 92), List.of(99, 96), List.of(91, 95), List.of(91, 90), List.of(92, 97),
+					List.of(96, 94), List.of(97, 92), List.of(97, 93), List.of(91, 96), List.of(98, 86));
 	}
 
 	/** A level that can be won without what it teaches does not teach it. */
@@ -93,7 +95,7 @@ class LevelsTest {
 		Map<String, String> taught = new HashMap<>(Map.of("solo-6", "queue", "solo-7", "rate-limiter", "solo-8", "event-stream", "solo-9",
 				"waiting-room", "solo-10", "fair-queue", "solo-11", "lease-cache", "solo-13", "sharding", "solo-15",
 				"checked-switch"));
-		taught.put("solo-14", "id-generator");
+		taught.putAll(Map.of("solo-14", "id-generator", "solo-16", "jitter-backoff", "solo-18", "load-shedder", "solo-23", "geo-index", "solo-25", "global-router"));
 		taught.forEach((id, type) -> {
 			Level level = levels.find(id).orElseThrow();
 			assertThat(level.startingDesign().nodes()).as(id).noneMatch(node -> node.type().equals(type));
@@ -124,9 +126,12 @@ class LevelsTest {
 
 	/** Parts that exist for one lesson stay in that lesson. */
 	@Test
-	void chapterThreeLendsItsPartsOnlyWhereTheyAreTaught() {
-		Map<String, List<String>> lent = Map.of("lease-cache", List.of("solo-11"), "data-service", List.of("solo-12"), "sharding",
-				List.of("solo-12", "solo-13", "solo-14"), "id-generator", List.of("solo-14"), "early-switch", List.of("solo-15"), "checked-switch", List.of("solo-15"));
+	void partsForOneLessonAreOnlyLentWhereTheyAreTaught() {
+		Map<String, List<String>> lent = new HashMap<>(Map.of("lease-cache", List.of("solo-11"), "data-service", List.of("solo-12"), "sharding",
+				List.of("solo-12", "solo-13", "solo-14", "solo-23"), "id-generator", List.of("solo-14"), "early-switch", List.of("solo-15"), "checked-switch", List.of("solo-15")));
+		lent.putAll(Map.of("backoff", List.of("solo-16"), "key-store", List.of("solo-17"), "load-shedder", List.of("solo-18"), "confirmed-standby", List.of("solo-19"),
+				"settings-copy", List.of("solo-20"), "cpu-autoscaler", List.of("solo-21"), "mixed-feed-builder", List.of("solo-22"), "geo-index", List.of("solo-23"),
+				"scheduled-scaler", List.of("solo-24"), "cold-region", List.of("solo-25")));
 		lent.forEach((type, ids) -> assertThat(levels.all()).as(type)
 			.filteredOn(level -> level.offered().contains(type))
 			.extracting(Level::id)

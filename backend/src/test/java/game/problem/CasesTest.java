@@ -62,14 +62,23 @@ class CasesTest {
 	/** The parts of each arena, by section 7 of MVP.md. A higher one keeps the parts of those below it. */
 	@Test
 	void theRankedCasesAreTheirOwnAndUseOnlyThePartsOfTheirArena() {
-		assertThat(ranked).extracting(Level::id).containsExactly("ranked-1", "ranked-2", "ranked-3", "ranked-4", "ranked-5", "ranked-6");
-		assertThat(ranked).extracting(Level::chapter).containsExactly(1, 1, 1, 2, 3, 3);
+		assertThat(ranked).extracting(Level::id).containsExactly("ranked-1", "ranked-2", "ranked-3", "ranked-4", "ranked-5", "ranked-6", "ranked-7", "ranked-8",
+				"ranked-9", "ranked-10");
+		assertThat(ranked).extracting(Level::chapter).containsExactly(1, 1, 1, 2, 3, 3, 4, 5, 6, 7);
 		List<String> parts = new ArrayList<>(List.of("app-server", "database", "load-balancer", "cache", "cdn", "object-storage"));
 		assertThat(arena(1)).allSatisfy(level -> assertThat(level.offered()).containsExactlyInAnyOrderElementsOf(parts));
 		parts.addAll(List.of("read-replica", "queue", "worker"));
 		assertThat(arena(2)).allSatisfy(level -> assertThat(level.offered()).containsExactlyInAnyOrderElementsOf(parts));
 		parts.addAll(List.of("rate-limiter", "nosql-database", "api-gateway"));
 		assertThat(arena(3)).allSatisfy(level -> assertThat(level.offered()).containsExactlyInAnyOrderElementsOf(parts));
+		int number = 3;
+		for (List<String> added : List.of(List.of("sharding", "circuit-breaker", "health-check"), List.of("event-stream", "search-index", "autoscaler"),
+				List.of("second-region", "global-router", "standby-database"), List.of("id-generator", "geo-index", "stream-processor"))) {
+			parts.addAll(added);
+			assertThat(arena(++number)).isNotEmpty()
+				.allSatisfy(level -> assertThat(parts).containsAll(level.offered()))
+				.allSatisfy(level -> assertThat(level.offered()).as("%s has something new", level.id()).containsAnyElementsOf(added));
+		}
 		assertThat(Stream.concat(levels.stream(), cases.stream())).extracting(Level::story)
 			.doesNotContainAnyElementsOf(ranked.stream().map(Level::story).toList());
 		assertThat(ranked).allSatisfy(level -> {
@@ -92,15 +101,15 @@ class CasesTest {
 		});
 	}
 
-	/** Arena 3 is about building a small system, with no more parts than a player may pick. */
+	/** From Arena 3 on it is about building a system, with no more parts than a player may pick. */
 	@Test
-	void arenaThreeStartsEmptyAndCanBeSolvedWithThePartsAPlayerPicks() {
-		assertThat(arena(3)).isNotEmpty().allSatisfy(level -> {
+	void fromArenaThreeTheBoardIsEmptyAndThePicksAreEnough() {
+		assertThat(ranked.stream().filter(level -> level.chapter() >= 3)).isNotEmpty().allSatisfy(level -> {
 			assertThat(level.startingDesign().nodes()).isEmpty();
 			assertThat(level.offered()).containsAll(rules.free()).hasSize(rules.free().size() + 10);
 			assertThat(level.referenceDesigns()).allSatisfy(reference -> assertThat(
 					types(reference.design().nodes()).stream().distinct().filter(type -> !rules.free().contains(type)))
-				.hasSizeLessThanOrEqualTo(rules.arena(3).picks()));
+				.hasSizeLessThanOrEqualTo(rules.arena(level.chapter()).picks()));
 		});
 	}
 
@@ -229,7 +238,8 @@ class CasesTest {
 				.filter(design -> !design.nodes().isEmpty()) // an empty board cannot run
 				.map(design -> engine.run(design, level.complete(), level.seed()).score().total())
 				.toList())).containsExactly(List.of(0, 90, 87), List.of(7, 96, 93), List.of(3, 99, 97),
-						List.of(4, 95, 92), List.of(2, 94, 91), List.of(0, 96, 97), List.of(98, 99), List.of(96, 88));
+						List.of(4, 95, 92), List.of(2, 94, 91), List.of(0, 96, 97), List.of(98, 99), List.of(96, 88), List.of(91, 86),
+						List.of(94, 88), List.of(92, 92), List.of(92, 94));
 	}
 
 	@Test

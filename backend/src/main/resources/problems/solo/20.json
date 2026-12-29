@@ -1,0 +1,114 @@
+{
+  "id": "solo-20",
+  "number": 20,
+  "chapter": 4,
+  "needsAccount": true,
+  "title": "Why is everything down?",
+  "story": "Quillory hosts pictures for hobby painters. The pictures are in object storage, and everybody knows what happens when that breaks: no pictures. What nobody wrote down is that every server also reads its settings from the same storage. So when the storage goes, the servers go with it, and even the comments, which have nothing to do with pictures, are gone. From second 20 the evening classes add some more readers.",
+  "goal": "Answer at least 95% of requests within 300 ms, and keep as much as possible alive when the storage breaks.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 1220,
+  "flows": [
+    { "kind": "STATIC", "perSecond": 900, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 700, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 100, "from": 0, "to": 90 },
+    { "kind": "READ", "perSecond": 100, "from": 20, "to": 90 }
+  ],
+  "hiddenFlows": [],
+  "popular": { "STATIC": { "share": 0.7, "items": 1500 } },
+  "queriesPerRead": 2,
+  "queriesPerWrite": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "object-storage", "from": 40, "to": 66, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 480,
+  "goodCost": 330,
+  "offered": ["load-balancer", "app-server", "settings-copy", "second-storage", "cdn", "object-storage", "database", "cache"],
+  "limits": { "database": 1, "object-storage": 1, "second-storage": 1 },
+  "extras": { "needs": { "app-server": "object-storage" } },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "object-storage-1", "type": "object-storage" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "app-server-1", "to": "object-storage-1" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-2", "to": "object-storage-1" },
+      { "from": "app-server-2", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Summary of the Amazon S3 Service Disruption in the Northern Virginia (US-EAST-1) Region, Amazon Web Services",
+    "url": "https://aws.amazon.com/message/41926"
+  },
+  "lesson": "A system depends on more than the lines on the board. If every server needs something to start or to work, that thing can take everything down, even when hardly any request goes there. Look for these hidden needs before they find you. Then keep a copy of what the servers need, or make sure the thing itself has a second one.",
+  "simplified": "In February 2017 someone at Amazon wanted to take a few servers out of a system near S3, and a mistyped command took out many more. That stopped the part of S3 that knows where every object is, and nothing else in S3 works without it. Restarting took hours, because it had not been fully restarted for years. Other Amazon services that keep their data in S3 failed too, and so did the page that shows whether services work. Afterwards the tool got limits, so that it works slowly and never goes below a minimum. Here the hidden need is a settings file, storage is gone for 26 seconds, and the servers are back the moment they get their settings. Second storage, CDN and settings copy are our parts. The company, traffic, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Second storage",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "object-storage-1", "type": "object-storage" },
+          { "id": "database-1", "type": "database" },
+          { "id": "second-storage-1", "type": "second-storage" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "object-storage-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "object-storage-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "object-storage-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "object-storage-1", "to": "second-storage-1" }
+        ]
+      }
+    },
+    {
+      "name": "Settings copy and CDN",
+      "design": {
+        "nodes": [
+          { "id": "cdn-1", "type": "cdn" },
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "object-storage-1", "type": "object-storage" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "settings-copy-1", "type": "settings-copy" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "cdn-1" },
+          { "from": "cdn-1", "to": "load-balancer-1" },
+          { "from": "cdn-1", "to": "object-storage-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "app-server-1", "to": "settings-copy-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "settings-copy-1" },
+          { "from": "app-server-2", "to": "database-1" }
+        ]
+      }
+    }
+  ]
+}

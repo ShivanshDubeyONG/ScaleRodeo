@@ -110,6 +110,9 @@ public class Levels {
 			else if (components.find(type).role() == Role.ROOM && level.maxWaitSeconds() == 0) {
 				problems.add("offers " + type + " but does not say how long people wait");
 			}
+			else if (components.find(type).role() == Role.SHEDDER && level.complete().extras().critical().isEmpty()) {
+				problems.add("offers " + type + " but does not say what is critical");
+			}
 		}
 		Move move = level.move();
 		if (move != null && (move.from().isEmpty() || move.records() <= 0 || move.copyPerSecond() <= 0

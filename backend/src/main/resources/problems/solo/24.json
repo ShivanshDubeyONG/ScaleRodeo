@@ -1,0 +1,134 @@
+{
+  "id": "solo-24",
+  "number": 24,
+  "chapter": 5,
+  "needsAccount": true,
+  "title": "Two minutes to the toss",
+  "story": "Tonight Stumpvision streams the cricket final. A few hundred people are watching the talk before the match. When play starts at second 21, millions open the app within moments: they log in, and the video is cut into small files that everyone fetches. New servers take a while to start. The match will not wait for them.",
+  "goal": "Answer at least 95% of requests within 300 ms, from the first ball.",
+  "seconds": 80,
+  "trafficVariation": 0.04,
+  "seed": 1224,
+  "flows": [
+    { "kind": "STATIC", "perSecond": 400, "from": 0, "to": 80 },
+    { "kind": "READ", "perSecond": 300, "from": 0, "to": 80 },
+    { "kind": "WRITE", "perSecond": 20, "from": 0, "to": 80 },
+    { "kind": "STATIC", "perSecond": 3300, "from": 20, "to": 80 },
+    { "kind": "READ", "perSecond": 3300, "from": 20, "to": 80 },
+    { "kind": "WRITE", "perSecond": 500, "from": 20, "to": 34 }
+  ],
+  "hiddenFlows": [
+    { "kind": "STATIC", "perSecond": 1500, "from": 46, "to": 58 },
+    { "kind": "READ", "perSecond": 600, "from": 46, "to": 58 }
+  ],
+  "popular": { "STATIC": { "share": 0.95, "items": 300 }, "READ": { "share": 0.7, "items": 500 } },
+  "queriesPerRead": 1,
+  "queriesPerWrite": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "app-server", "from": 66, "to": 74, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 620,
+  "goodCost": 440,
+  "offered": ["cdn", "load-balancer", "app-server", "autoscaler", "scheduled-scaler", "cache", "read-replica", "database", "object-storage"],
+  "limits": { "database": 1, "cdn": 2 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "cdn-1", "type": "cdn" },
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "autoscaler-1", "type": "autoscaler" },
+      { "id": "cache-1", "type": "cache" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "cdn-1" },
+      { "from": "cdn-1", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "load-balancer-1", "to": "autoscaler-1" },
+      { "from": "app-server-1", "to": "cache-1" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-2", "to": "cache-1" },
+      { "from": "app-server-2", "to": "database-1" }
+    ]
+  },
+  "source": {
+    "title": "Here are the engineering lessons we learned when live-streaming sports to 32 million people, by Cynthia Dunlop, The New Stack",
+    "url": "https://thenewstack.io/live-streaming-engineering-lessons/"
+  },
+  "lesson": "An autoscaler reacts to what is already happening, and new servers need time to start. For a normal evening that is fine. For a match that begins at a known minute it is too late: by the time the servers are ready, people have given up. When you know the crowd is coming, have everything running before it arrives, with room for more than you expect. Let a CDN take the video, so the servers only do what only they can.",
+  "simplified": "JioHotstar expected the 2023 season to be about twice as big as anything before, prepared for more than 50 million viewers, and had 32 million at once in the final. They worked out which parts are needed to watch at all, scaled the login system before the start because most logins came in the first minutes of the first day, cut off slow partners within milliseconds, and moved statistics out of the way. Here one part has the servers ready from the first second, for a fixed price. Login is only a burst of writes, and nothing gets switched off. Two CDNs, partners and statistics are left out. The company, traffic, start times, the lost server, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Servers ready before the start",
+      "design": {
+        "nodes": [
+          { "id": "cdn-1", "type": "cdn" },
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "scheduled-scaler-1", "type": "scheduled-scaler" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "cdn-1" },
+          { "from": "cdn-1", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "scheduled-scaler-1" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "database-1" }
+        ]
+      }
+    },
+    {
+      "name": "Enough servers all evening",
+      "design": {
+        "nodes": [
+          { "id": "cdn-1", "type": "cdn" },
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "app-server-4", "type": "app-server" },
+          { "id": "app-server-5", "type": "app-server" },
+          { "id": "app-server-6", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "cdn-1" },
+          { "from": "cdn-1", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "load-balancer-1", "to": "app-server-4" },
+          { "from": "load-balancer-1", "to": "app-server-5" },
+          { "from": "load-balancer-1", "to": "app-server-6" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "cache-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "app-server-4", "to": "cache-1" },
+          { "from": "app-server-4", "to": "database-1" },
+          { "from": "app-server-5", "to": "cache-1" },
+          { "from": "app-server-5", "to": "database-1" },
+          { "from": "app-server-6", "to": "cache-1" },
+          { "from": "app-server-6", "to": "database-1" }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+{
+  "id": "solo-22",
+  "number": 22,
+  "chapter": 5,
+  "needsAccount": true,
+  "title": "Three million followers",
+  "story": "On Chirrup you follow people and read what they post. To make reading quick, every post is put into the feed of each follower right away. With 150 followers that is nothing. But at second 41 a pop star with 3 million followers starts to post, and every post means 3 million feeds. The feeds fall behind for everyone. Chirrup promises that a post shows up within 5 seconds.",
+  "goal": "Answer at least 95% of requests within 300 ms, from feeds that are at most 5 seconds behind.",
+  "seconds": 90,
+  "trafficVariation": 0.04,
+  "seed": 1222,
+  "flows": [
+    { "kind": "READ", "perSecond": 1500, "from": 0, "to": 90 },
+    { "kind": "WRITE", "perSecond": 60, "from": 0, "to": 90, "followers": 150 },
+    { "kind": "WRITE", "perSecond": 1, "from": 40, "to": 44, "followers": 3000000 }
+  ],
+  "hiddenFlows": [
+    { "kind": "WRITE", "perSecond": 1, "from": 62, "to": 64, "followers": 3000000 }
+  ],
+  "popular": { "READ": { "share": 0.5, "items": 900 } },
+  "queriesPerRead": 8,
+  "queriesPerWrite": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 5,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "app-server", "from": 74, "to": 82, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 720,
+  "goodCost": 420,
+  "offered": ["load-balancer", "app-server", "feed-builder", "mixed-feed-builder", "cache", "read-replica", "database"],
+  "limits": { "database": 1 },
+  "startingDesign": {
+    "nodes": [
+      { "id": "load-balancer-1", "type": "load-balancer" },
+      { "id": "app-server-1", "type": "app-server" },
+      { "id": "app-server-2", "type": "app-server" },
+      { "id": "feed-builder-1", "type": "feed-builder" },
+      { "id": "database-1", "type": "database" }
+    ],
+    "links": [
+      { "from": "users", "to": "load-balancer-1" },
+      { "from": "load-balancer-1", "to": "app-server-1" },
+      { "from": "load-balancer-1", "to": "app-server-2" },
+      { "from": "app-server-1", "to": "feed-builder-1" },
+      { "from": "app-server-1", "to": "database-1" },
+      { "from": "app-server-2", "to": "feed-builder-1" },
+      { "from": "app-server-2", "to": "database-1" },
+      { "from": "database-1", "to": "feed-builder-1" }
+    ]
+  },
+  "source": {
+    "title": "The Architecture Twitter Uses to Deal with 150M Active Users, 300K QPS, a 22 MB/S Firehose, and Send Tweets in Under 5 Seconds, by Todd Hoff, High Scalability",
+    "url": "https://highscalability.com/the-architecture-twitter-uses-to-deal-with-150m-active-users/"
+  },
+  "lesson": "You can do the work when someone posts or when someone reads. Putting every post into each follower's feed makes reading quick, and that is right for most people. For someone with millions of followers it is a mountain of work for one post, and everyone else waits behind it. So treat them differently: build the feeds of ordinary people ahead of time, and add the few very big accounts at the moment somebody reads.",
+  "simplified": "The article describes Twitter around 2013: 300,000 timeline reads a second against about 6,000 writes. Each new post is put into the ready-made timelines of all followers, which are kept in memory three times, and the aim is to do that within 5 seconds. For accounts with millions of followers it did not always work, and replies could show up before the post they answered. They were moving to a mix, where posts from very big accounts are added when someone reads. Here a mixed builder leaves out accounts with more than 100,000 followers and needs twice the work for each read. A feed builder that falls behind is behind for everyone. The app, traffic, limits, the lost server, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Mixed feeds",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "mixed-feed-builder-1", "type": "mixed-feed-builder" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "mixed-feed-builder-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "mixed-feed-builder-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "mixed-feed-builder-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "database-1", "to": "mixed-feed-builder-1" }
+        ]
+      }
+    },
+    {
+      "name": "Feeds put together when read",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "read-replica-1", "type": "read-replica" },
+          { "id": "read-replica-2", "type": "read-replica" },
+          { "id": "read-replica-3", "type": "read-replica" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "read-replica-1" },
+          { "from": "app-server-1", "to": "read-replica-2" },
+          { "from": "app-server-1", "to": "read-replica-3" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "read-replica-1" },
+          { "from": "app-server-2", "to": "read-replica-2" },
+          { "from": "app-server-2", "to": "read-replica-3" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "cache-1" },
+          { "from": "app-server-3", "to": "read-replica-1" },
+          { "from": "app-server-3", "to": "read-replica-2" },
+          { "from": "app-server-3", "to": "read-replica-3" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "database-1", "to": "read-replica-1" },
+          { "from": "database-1", "to": "read-replica-2" },
+          { "from": "database-1", "to": "read-replica-3" }
+        ]
+      }
+    }
+  ]
+}
