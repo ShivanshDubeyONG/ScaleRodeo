@@ -193,6 +193,7 @@
 - **Quick-fire replaced "the cheaper one wins" for bots too,** because `MVP.md` leaves it out only for saved matches.
 - **Winning because the other one left moves the rating but gives no badge and no crate** without a submitted design. Otherwise waiting would be a way to earn them.
 - **An attack is a failure like any other for the engine.** So there is no second simulation for attacks, and practice and Solo give what they always gave.
+- **Each of the two attacks is worth 10 points,** however much traffic there is meanwhile. Until 2026-12-29 both were counted together, so the one in busier seconds counted more. Matches that were over by then keep their score and result.
 - **The engine gets one list of everything that anyone could have (`pool`),** apart from what this player may use. Before, the same design could behave differently for two players with different picks.
 - **Rules that few cases need are in `extras`, and settings that few parts have in `special`.** Both can be missing, so older cases and saved designs did not change.
 - **Parts named after a lesson are only offered in that lesson,** like in chapter 3. `MVP.md` names the parts of each arena, and those are all there.

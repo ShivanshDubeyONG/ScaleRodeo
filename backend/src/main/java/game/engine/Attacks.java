@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import game.engine.Design.Link;
@@ -89,9 +90,10 @@ public final class Attacks {
 		return all == 0 ? 1 : good / all;
 	}
 
-	/** Points for surviving, out of {@link Balance.Attacks#points}. */
+	/** Points for surviving, out of {@link Balance.Attacks#points}. Every attack counts the same, however much traffic there was meanwhile. */
 	public double points(Result attacked) {
-		return balance.attacks().points() * attacked.overall().failureGoodShare();
+		int attacks = balance.attacks().from().size();
+		return balance.attacks().points() * IntStream.range(0, attacks).mapToDouble(place -> survived(attacked, place)).sum() / attacks;
 	}
 
 	/** The score of the whole match: the final test and the attacks, out of 100. */

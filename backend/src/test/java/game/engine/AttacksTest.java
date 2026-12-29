@@ -20,6 +20,7 @@ import game.engine.Problem.Failure;
 import game.engine.Problem.Flow;
 import game.engine.Problem.Kind;
 import game.engine.Problem.Popular;
+import game.engine.Result.Second;
 import game.engine.Result.State;
 
 /** What players do to each other's designs, and the two parts that Arena 4 adds against it. */
@@ -95,8 +96,35 @@ class AttacksTest {
 		Result dead = ATTACKS.run(TWO, problem, 1, List.of(new Attack(Effect.KILL, "database-1"), new Attack(Effect.HOT_KEY, null)));
 		assertThat(ATTACKS.survived(dead, 0)).isZero();
 		assertThat(ATTACKS.survived(dead, 1)).isEqualTo(1);
-		assertThat(ATTACKS.points(dead)).isBetween(5.0, 11.0);
+		assertThat(ATTACKS.points(dead)).isEqualTo(10);
 		assertThat(ATTACKS.run(TWO, problem, 1, List.of(new Attack(Effect.KILL, "database-1"), new Attack(Effect.HOT_KEY, null)))).isEqualTo(dead);
+	}
+
+	/** Half way through, nine of ten readers go home. Before that an attack hits far more requests than after. */
+	@Test
+	void bothAttacksCountTheSameHoweverMuchTrafficThereIs() {
+		Attack spike = new Attack(Effect.SPIKE, null);
+		Attack kill = new Attack(Effect.KILL, "database-1");
+		Problem busyFirst = Fixtures.problem(Map.of(), 1, List.of(), new Flow(Kind.READ, 50, 0, 15), new Flow(Kind.READ, 5, 15, 30));
+		Result largerSurvived = ATTACKS.run(TWO, busyFirst, 1, List.of(spike, kill));
+		assertThat(requests(largerSurvived, 0)).isGreaterThan(10 * requests(largerSurvived, 1));
+		assertThat(ATTACKS.survived(largerSurvived, 0)).isEqualTo(1);
+		assertThat(ATTACKS.survived(largerSurvived, 1)).isZero();
+		assertThat(ATTACKS.points(largerSurvived)).isEqualTo(10);
+
+		Result smallerSurvived = ATTACKS.run(TWO, busyFirst, 1, List.of(kill, spike));
+		assertThat(ATTACKS.survived(smallerSurvived, 0)).isZero();
+		assertThat(ATTACKS.survived(smallerSurvived, 1)).isEqualTo(1);
+		assertThat(ATTACKS.points(smallerSurvived)).isEqualTo(10);
+
+		Result built = ENGINE.run(TWO, busyFirst, 1);
+		assertThat(ATTACKS.total(built, largerSurvived)).isEqualTo(ATTACKS.total(built, smallerSurvived))
+			.isEqualTo((int) Math.round(0.8 * (built.score().goalPoints() + built.score().costPoints() + built.score().failurePoints()) + 10));
+	}
+
+	private static double requests(Result result, int place) {
+		int from = ATTACKS.from(place, 30);
+		return result.timeline().subList(from, from + 5).stream().mapToDouble(Second::newRequests).sum();
 	}
 
 	@Test
