@@ -184,6 +184,21 @@
 - **In the fairness check both bots plan twice.** The Ranked bot looks at each case only briefly before it picks, too briefly to choose between two caches. Giving one of the plans Big Cache lets it choose without thinking longer than the other bot. The bots in real matches did not change and use Basic Cache.
 - **Cards of a cache also say how much it has room for,** or nobody could tell the two apart, or see that 25,000 blocks do not fit.
 
+## Live matches
+
+- **The connection only says that something changed.** The page then asks for the match the usual way, so there is one place that decides what a player may see, and a lost message costs nothing.
+- **One server keeps the queue and the connections in memory.** The match itself is in the database. After a restart everyone in a live match gets 30 new seconds. A second server would need a shared queue, and the free plan has one.
+- **No new library.** The server that Spring Boot already brings speaks WebSocket.
+- **The clock decides, not the timer.** Every request first brings a match up to date by the server's clock. A timer only makes sure that it also happens when nobody asks.
+- **Quick-fire replaced "the cheaper one wins" for bots too,** because `MVP.md` leaves it out only for saved matches.
+- **Winning because the other one left moves the rating but gives no badge and no crate** without a submitted design. Otherwise waiting would be a way to earn them.
+- **An attack is a failure like any other for the engine.** So there is no second simulation for attacks, and practice and Solo give what they always gave.
+- **The engine gets one list of everything that anyone could have (`pool`),** apart from what this player may use. Before, the same design could behave differently for two players with different picks.
+- **Rules that few cases need are in `extras`, and settings that few parts have in `special`.** Both can be missing, so older cases and saved designs did not change.
+- **Parts named after a lesson are only offered in that lesson,** like in chapter 3. `MVP.md` names the parts of each arena, and those are all there.
+- **From Arena 4 a bot thinks of two or three systems before it picks,** and builds on the best. More ideas alone did not help: it kept picking parts that do not work together.
+- **An arena without real players takes a moment.** The bot of Arena 7 needs up to about 2 seconds of one processor here. Nobody has measured it on Render Free, which has a tenth of one.
+
 ## Release
 
 - **Host: Railway's trial**, from its own docs on 2026-12-27. It needs no card, does not sleep, keeps PostgreSQL on a volume, and gives 30 days or $5 of use, whichever ends first. App and database used about 230 MB here, which is about $2.30 a month. Once online they used about 370 MB, so expect $4 to $5 a month: the credit may only just last the 30 days.

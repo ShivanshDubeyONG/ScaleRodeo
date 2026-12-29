@@ -2,6 +2,7 @@
 
 Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. Later phases are planned when they arrive.
 
+- **Phase 4, "live":** built and tested locally on 2026-12-29. **Not passed yet:** its "Done when", two people on different devices, still has to be done by people. See sections 29 to 35.
 - **Phase 3, "competition":** complete on 2026-12-28, built and tested locally. See sections 22 to 28.
 - **Phase 2, "a reason to return":** built, not launched. **Checkpoints 1 to 6 of 7 are finished.** The account hardening before checkpoint 7 is finished too. Checkpoint 7 was rehearsed again on 2026-12-28 with the finished Phase 3 build, but is not online: the Render and Neon accounts have to be set up by the owner. See section 20.
 - **Phase 1, "is it fun?":** built, approved on 2026-12-27 with the defaults in section 10. **Not passed yet:** the 30-student playtest is still pending. The owner put it off on 2026-12-27, and on 2026-12-28 made it a follow-up that no later phase waits for. Its "Done when" in section 1 is unchanged and still open.
@@ -882,3 +883,175 @@ Phones were emulated. A copy of the saved local data kept every account, attempt
 - Colleges that are not centrally funded are missing from the list. Which ones to add is for the owner to say.
 - A player cannot block someone who keeps asking.
 - A challenge needs a finished Casual match, so there is no invitation from the friends list alone.
+
+# Phase 4
+
+Started on 2026-12-29, asked for by the owner. Commits and pushes wait for a separate request.
+
+## 29. Scope and build order
+
+*Done when:* two people on different devices can finish a match, including one losing connection.
+
+1. [x] **Two real players through one match,** in Casual and Ranked, with the search for an opponent and 30 seconds to come back. Section 30.
+2. [x] **Quick-fire** when a live or bot match is within 2 points.
+3. [x] **Arena 4 and the attack phase.**
+4. [x] **Arenas 5 to 7,** their parts and a case for each.
+5. [x] **Solo levels 16 to 25.**
+6. [ ] **The phase check,** with two people on two devices. Everything else in it is done, see section 35.
+
+**Baseline on 2026-12-29:** branch `main` at `53348ce`, the same as on GitHub, with a clean tree. The frontend fixes are commits `cd869d3` to `4f02033`, and the reworded history ends at `53348ce`. 341 backend tests passed on it before any change, and the fairness check with 25 seeds gave 51.4%. The 51.0% in section 27 is from 200 seeds on 2026-12-28.
+
+**Unchanged from Phase 3:** one Supply Crate and one variant, challenges that count for nothing, and no booster, further variant or chest slot. No live invitation of a friend. Still pending, with the same criteria as before: the 30-student playtest and the launch on Render and Neon.
+
+## 30. Checkpoint 1: two real players
+
+**Already settled** by `MVP.md` or an earlier decision:
+
+| | Rule |
+|---|---|
+| Order of opponents | A live player, then a saved design for the same case, then a bot. In Casual and Ranked |
+| Different arenas | The lower one gives the case, the parts, the time and the tests |
+| Leaving | 30 seconds to come back, then it is a loss |
+| Clock | It runs on while a player is away |
+| Nothing submitted in time | A loss for that player, also if the other one did badly |
+| Saved opponent, challenge | Only the active player's rating moves. A challenge moves nothing |
+
+**Decided here,** because nothing said so. Numbers are in `balance.json`, under `live`:
+
+| | Rule |
+|---|---|
+| Search | Up to 10 seconds for a live player, within 200 rating points or 300 of hidden skill, the closest first. Then the fallback |
+| Being there | At least one open tab with this match has a working connection. The server asks every 5 seconds and gives up on a tab after 12 seconds without an answer. An idle player is there. A phone that froze the page is not |
+| Which comes first | Whatever happened first by the server's clock counts: the end of a phase or the end of someone's 30 seconds |
+| Both away | Whoever's 30 seconds end first loses. In the same moment, both lose |
+| Neither submitted | Both lose, because each of them ran out of time |
+| Away after submitting | The 30 seconds still count until the match is over, as `MVP.md` makes no exception |
+| Restart of the server | Everyone in a live match gets 30 new seconds. Whoever was searching searches again |
+| Won because the other one left or never submitted | It moves the rating or the hidden skill like any win. A badge or the Supply Crate needs a submitted design of one's own |
+
+## 31. Checkpoint 2: quick-fire
+
+**Already settled:** scores within 2 points, 3 questions about the case, the faster correct answer gets the point. If it stays even, the cheaper design wins, then the faster one, then it is a draw.
+
+**Decided here.** Numbers are in `balance.json`, under `quick`, and the 36 questions in `quick-fire.json`:
+
+| | Rule |
+|---|---|
+| Who plays it | A live player or a bot. A saved design and a challenge have nobody there to answer, so cost decides, as before |
+| Timing | Fixed from the start: 6 seconds to get ready, then 15 to answer and 5 to see the answer, three times. All three are always played |
+| Fast | By the server's clock, from when the question opens. In the same millisecond, nobody gets the point |
+| Answers | The first one is final. No answer is no point |
+| Being away | The 30 seconds count here too, and the questions do not wait |
+| Bots | How often they are right, and how fast, depends on their level. They always answer in time |
+| Matches from before | They keep the result they had |
+
+## 32. Checkpoint 3: Arena 4 and attacks
+
+**Already settled:** once both designs are locked, both are shown. Each player has 60 seconds to choose 2 attacks and sees nothing of the other's before they run. The final score is 80% the normal score and 20% what is still answered well under attack.
+
+**Decided here.** Numbers are in `balance.json`, under `attacks`:
+
+| | Rule |
+|---|---|
+| Kill | One component is gone. Not the one that Users connect to, and not Sharding, a router or backoff, because nobody can have two of those |
+| Traffic spike | All traffic times 1.4 |
+| Hot key | Half as many reads again, all for one record |
+| Slow database | It takes four times as long. Only databases |
+| When they run | The same final test once more, without the failures of the case. The first attack starts a quarter into it and the second at 60%, for 12 seconds each, in the order they were chosen |
+| Points | 10 for each attack, times the share of good answers while it lasts |
+| Twice the same | Not allowed |
+| Missing ones | Drawn from the match's seed when time is up, so a retry gives the same ones |
+| Done early | Each tap is saved. The Attack button is final, and once both have pressed it nobody waits for the 60 seconds |
+| Close or not | Decided on the whole score, so after the attacks |
+| Bots | They look at a few possible attacks, more in higher arenas, and only with what players know. A bot also attacks for a saved opponent, whose rating stays the same |
+| Being away | The 30 seconds count here too |
+
+**The case:** `ranked-7`, "One slow list", from Netflix's article on fault tolerance, read in full. References 91 ($365) and 86 ($440). New parts: circuit breaker and health check.
+
+## 33. Checkpoint 4: Arenas 5 to 7
+
+| Arena | From | Build | New parts | Case | Source, read in full | References |
+|---|---|---|---|---|---|---|
+| 5 | 1350 | 10 min | Event stream, search index, autoscaler | `ranked-8`, "Who said that?" | [Discord](https://discord.com/blog/how-discord-indexes-billions-of-messages) | 94 ($430), 88 ($520) |
+| 6 | 1550 | 15 min | Second region, global router, standby database | `ranked-9`, "Pull the plug" | [Dropbox](https://dropbox.tech/infrastructure/disaster-readiness-test-failover-blackhole-sjc) | 92 ($550), 92 ($570) |
+| 7 | 1750 | 20 min | ID generator, geo index, stream processor | `ranked-10`, "Closest ride" | [Grab](https://engineering.grab.com/pharos-searching-nearby-drivers-on-road-network-at-scale) | 92 ($580), 94 ($540) |
+
+A player drops out of an arena 50 points below its line, as before. Every case offers ten parts to pick four from, and both players get the same ones. The ids of the older cases did not change.
+
+**What the new parts do.** Each does one job and costs something for it:
+
+| Part | Helps with | The catch |
+|---|---|---|
+| Search index, geo index | Finds a word or a place at once, where a database needs 20 queries | A copy that is a little behind. Every database behind Sharding has to be connected to it |
+| Autoscaler | Up to four servers for each one on the board | New ones take 12 seconds to start |
+| Second region | The only thing that survives losing the first region. Answers half of the reads all the time | The dearest part. Needs a global router, and writes still go to the first region |
+| Global router | Sends people to a region that is up | Notices after 3 seconds |
+| Standby database | Takes over when the database is out of reach | After 4 seconds. If the two only lost sight of each other, both take writes, and answers miss some of them until that is sorted out |
+| Stream processor | Eight times the pace of a worker | Only behind an event stream |
+
+**Bots plan first.** From Arena 4 a bot thinks of two or three systems before it picks, picks the parts of the best one and goes on building that. Before, it picked parts and started over, and in Arena 5 most of its designs scored 0. Now the strongest bot of each of these arenas scores 67 to 84 on average. Bots of Arenas 1 to 3 did not change.
+
+## 34. Checkpoint 5: Solo levels 16 to 25
+
+**Chapter 4, "Things break", and chapter 5, "Full systems".** Every level needs an account. There is no timer and no attack. All scores are from the final test, costs in brackets.
+
+| Level | Teaches | Source, read in full | Start | References |
+|---|---|---|---|---|
+| 16. Try again, all together | Everyone who tries again at once keeps a system down. Jitter spreads them out | [AWS](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter) | 46 ($250) | 91 ($300), 92 ($330) |
+| 17. Paid once, or twice? | A key for each payment makes it safe to ask twice | [Stripe](https://stripe.com/blog/idempotency) | 30 ($200) | 99 ($290), 96 ($280) |
+| 18. Payments first | Turn away what can wait, so the rest gets through | [Stripe](https://stripe.com/blog/rate-limiters) | 4 ($200) | 91 ($265), 95 ($355) |
+| 19. Two in charge | Two databases that both take writes end up with two truths | [GitHub](https://github.blog/2018-10-30-oct21-post-incident-analysis/) | 44 ($270) | 91 ($350), 90 ($290) |
+| 20. Why is everything down? | A need that nobody drew on the board | [AWS S3](https://aws.amazon.com/message/41926) | 37 ($220) | 92 ($285), 97 ($290) |
+| 21. First day back | A server that waits is full, while its processor has nothing to do | [Slack](https://slack.engineering/slacks-outage-on-january-4th-2021/) | 1 ($240) | 96 ($290), 94 ($320) |
+| 22. Three million followers | Build feeds ahead, but not for the biggest accounts | [High Scalability on Twitter](https://highscalability.com/the-architecture-twitter-uses-to-deal-with-150m-active-users/) | 10 ($280) | 97 ($350), 92 ($500) |
+| 23. Who is near? | An index sorted by place | [Uber](https://www.uber.com/blog/h3/) | 0 ($200) | 97 ($320), 93 ($430) |
+| 24. Two minutes to the toss | A crowd that is known in advance needs servers before it comes | [The New Stack on JioHotstar](https://thenewstack.io/live-streaming-engineering-lessons/) | 47 ($360) | 91 ($390), 96 ($470) |
+| 25. A whole region gone | More of the same place does not help when the place is gone | [AWS](https://aws.amazon.com/blogs/architecture/disaster-recovery-dr-architecture-on-aws-part-iv-multi-site-active-active/) | 24 ($320) | 98 ($460), 86 ($450) |
+
+What each level leaves out of its source is in its JSON file, under `simplified`.
+
+**Level 25 has another source than `MVP.md` names, and this waits for the owner.** The InfoQ page shows only a summary of the talk, and Netflix's own articles on it refuse to be read by a tool. So the level uses the fourth part of AWS's articles on disaster recovery, which was read in full. It explains how to run two regions at once. It does not tell the story of one outage, and the level says so.
+
+**Parts for one lesson only,** each offered in one level: Backoff, Backoff with jitter, Key cache, Key store, Load shedder, Confirmed standby, Settings copy, Second storage, CPU autoscaler, Feed builder, Mixed feed builder, Scheduled scaler and Cold region. Simulation still has nine parts.
+
+**New in the engine, for every mode:** searches by word and by place, retries that wait, answers that get lost, traffic that may not be turned away, parts that need another part to work, a slow network, servers that are added and removed, posts that go into many feeds, a database that is cut off, and a region that goes dark. A case switches them on in `extras` or by offering the part.
+
+## 35. Checkpoint 6: the phase check
+
+Run on 2026-12-29, on this computer, with throwaway accounts and databases.
+
+- [x] The whole backend suite on empty PostgreSQL databases: 399 tests, 0 failures. The frontend builds for production.
+- [x] The 23 cases and levels from before Phase 4 give exactly the same results with the new engine.
+- [x] In two separate browser sessions, with real clocks: a live Casual match with 6 seconds offline and back, a player who stays away longer than 30 seconds, and a real tie that went to quick-fire. Both sides still see the same result after a reload.
+- [x] Live Ranked in Arena 4 and in Arena 7, from picking to the attacks and their replay. Forced by SQL: the ratings, the star at Level 5 and shorter waits for reading and picking. The boards were put into the browser's draft.
+- [x] Solo levels 16 to 25: both reference designs built by tapping and submitted, one on a phone screen of 360 px and one on a laptop screen.
+- [x] Phone screens of 320, 360 and 390 px and a laptop screen of 1366 px: nothing is cut off and every name can be read.
+- [x] The live connection works in the built app and through the Vite development server.
+- [x] Upgrade: a database filled by the build of Phase 3 opens in the new one. Accounts, stars, ratings, results, friends, the crate, a challenge and a match that was still running are all there, and that match could be finished. A copy of the owner's own database: 70 guests, 160 attempts and 2 matches, unchanged.
+- [ ] Two people on two devices finish a match, and one of them loses connection on the way.
+- [ ] A real phone, by the owner.
+
+**A rating of 1200 or more** from Phase 3 opens Arena 4 with the update, because that is where its line is. The rating itself does not change.
+
+**Fairness with Big Cache,** equal bots, only one of them owns it, each pair plays from both sides. The rule is at most 55%.
+
+| | Matches | Rate | Matches in which it was picked |
+|---|---|---|---|
+| Arena 3, 25 seeds, again | 400 | 51.4% | 49 |
+| Arena 4, 25 seeds | 150 | 50.0% | 2 |
+| Arena 5, 25 seeds | 150 | 48.3% | 3 |
+| Arena 6, 25 seeds | 150 | 54.3% | 9 |
+| Arena 7, 25 seeds | 150 | 51.0% | 0 |
+| **Arenas 4 to 7** | **600** | **50.9%** | **14** |
+
+With only 150 matches each, a single arena can be off by about 4 points either way. The bots hardly ever pick Big Cache up there, because other parts help more. So this shows that owning it is no advantage for a bot, and says little about a player who finds a use for it.
+
+The 51.0% in section 27, from 3,200 matches on 2026-12-28, stays the number for Arena 3. The upper arenas are new and counted on their own.
+
+**How to do the check with two people.** Both devices have to be in the same Wi-Fi.
+
+1. Start the app as in `README.md`, and find this computer's address with `ipconfig`.
+2. On both devices, open `http://<address>:8080`. Choose Casual and Play on both within 10 seconds. The match shows the other player.
+3. Build on both. On one, turn Wi-Fi off for about 10 seconds and on again. The other one sees "away" and a countdown. The first one gets the board back.
+4. Submit on both. Both show the same scores and the same winner, also after a reload.
+5. Play once more and leave one device offline for more than 30 seconds. The other one wins.
