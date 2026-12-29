@@ -25,6 +25,7 @@ export function ArenaScene() {
           <linearGradient id="plank" x2="0" y2="1"><stop stopColor="#B4692C" /><stop offset="1" stopColor="#74390F" /></linearGradient>
           <linearGradient id="cloth-left" x2="0" y2="1"><stop stopColor="#2F86F2" /><stop offset="1" stopColor="#0F4BAA" /></linearGradient>
           <linearGradient id="cloth-right" x2="0" y2="1"><stop stopColor="#FF8A3D" /><stop offset="1" stopColor="#C94A17" /></linearGradient>
+          <linearGradient id="drum"><stop stopColor="#4C688F" /><stop offset=".3" stopColor="#C3D6EE" /><stop offset=".55" stopColor="#8FA9CB" /><stop offset="1" stopColor="#3C557A" /></linearGradient>
           <radialGradient id="pad" cy=".3"><stop stopColor="#FFFFFF" /><stop offset="1" stopColor="#B9CCE4" /></radialGradient>
         </defs>
 
@@ -92,11 +93,13 @@ export function ArenaScene() {
         {/* Where the rivals stand */}
         {[250, 750].map((x) => (
           <g key={x}>
-            <ellipse cx={x} cy="438" rx="118" ry="36" fill="#4A3716" opacity=".3" />
-            <ellipse cx={x} cy="430" rx="110" ry="33" fill="url(#gold)" />
-            <ellipse cx={x} cy="422" rx="110" ry="33" fill="#7F97B8" />
-            <ellipse cx={x} cy="419" rx="106" ry="31" fill="url(#pad)" />
-            <ellipse cx={x} cy="421" rx="74" ry="20" fill="#0F2E5E" opacity=".28" />
+            <ellipse cx={x + 8} cy="444" rx="130" ry="38" fill="#4A3716" opacity=".34" />
+            <ellipse cx={x} cy="436" rx="116" ry="35" fill="url(#gold)" />
+            <path d={`M${x - 108} 402 V430 A108 32 0 0 0 ${x + 108} 430 V402Z`} fill="url(#drum)" />
+            <path d={`M${x - 108} 414 A108 32 0 0 0 ${x + 108} 414`} fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="2" />
+            <ellipse cx={x} cy="402" rx="108" ry="32" fill="#fff" />
+            <ellipse cx={x} cy="404" rx="106" ry="30.5" fill="url(#pad)" />
+            <ellipse cx={x + 5} cy="406" rx="78" ry="20" fill="#0F2E5E" opacity=".32" />
           </g>
         ))}
       </svg>

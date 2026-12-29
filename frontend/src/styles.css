@@ -89,6 +89,8 @@ i.number { background: #ffe1d8; }
 
 /* The same slab as the buttons at the bottom, and as wide as they are. */
 .top-bar { --trim: linear-gradient(rgb(150 205 255 / 0.55), rgb(150 205 255 / 0.2)); position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 10px; min-height: 66px; margin: 12px var(--side) 0; padding: 9px 16px; background: var(--face); border: 1.5px solid var(--edge-tone); border-radius: 20px; box-shadow: inset 0 2px 0 var(--shine), inset 0 -10px 16px -10px rgb(0 0 0 / 0.35), 0 6px 0 var(--lip), 0 7.5px 0 var(--edge-tone), var(--drop); }
+.bar-part { display: contents; }
+.bar-part::before { content: none; }
 .top-bar .medal { width: 42px; height: 42px; }
 .top-bar .medal svg { width: 34px; height: 34px; }
 .player-name { min-width: 0; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; }
@@ -107,7 +109,7 @@ i.number { background: #ffe1d8; }
 @keyframes pulse { 50% { opacity: 0.25; } }
 .arena-sign { left: 34.5%; top: 2.2%; width: 31%; height: 8.4em; display: grid; place-items: center; background: var(--face); border: 0.3em solid; border-color: #ffe391 #e9ae33 #b06f0a; border-radius: 1.6em; box-shadow: inset 0 0.2em 0 var(--shine), 0 0.7em 0 var(--lip), 0 1.6em 2em -0.5em rgb(40 20 0 / 0.55); }
 .arena-sign span { font: 400 3.55em/1 Bungee, sans-serif; white-space: nowrap; color: #fff3cf; text-shadow: 0 0.08em 0 #3f1d06, 0 0.14em 0.1em rgb(0 0 0 / 0.4); }
-.rival { bottom: 33.7%; width: 30%; will-change: transform; transform-origin: 50% 92%; animation: breathe 3s ease-in-out infinite; }
+.rival { bottom: 36%; width: 30%; will-change: transform; transform-origin: 50% 92%; animation: breathe 3s ease-in-out infinite; }
 .rival svg { display: block; width: 100%; height: auto; }
 .rival.left { left: 10%; }
 .rival.right { right: 10%; animation-delay: -1.3s; }
@@ -118,13 +120,13 @@ i.number { background: #ffe1d8; }
 .gate-traffic path { fill: none; stroke: #dff7ff; stroke-width: 4; stroke-linecap: round; opacity: 0.85; }
 @keyframes fall { from { transform: translateY(-50%); } to { transform: none; } }
 
-.match { gap: 12px; min-height: 92px; padding: 12px 16px; border-radius: 22px; }
-.match.trim::before { border-radius: 16px; }
+.play-button { gap: 12px; min-height: 92px; padding: 12px 16px; border-radius: 22px; }
+.play-button.trim::before { border-radius: 16px; }
 .medal { flex: none; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; background: radial-gradient(circle at 50% 20%, rgb(255 255 255 / 0.28), rgb(0 0 0 / 0.26)); box-shadow: inset 0 3px 5px rgb(0 0 0 / 0.4), 0 1px 0 rgb(255 255 255 / 0.3); }
 .medal svg { width: 42px; height: 42px; }
 .words { min-width: 0; display: grid; gap: 5px; }
 .words strong { font: 400 25px/1 Bungee, sans-serif; }
-.words small { font-size: 15px; font-weight: 500; line-height: 1.15; }
+.words small { font-size: 15px; font-weight: 500; line-height: 1.15; text-wrap: balance; }
 .pips { display: flex; gap: 5px; }
 .pips i { width: 15px; height: 7px; border-radius: 4px; background: rgb(0 0 0 / 0.38); box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.4), 0 1px 0 rgb(255 255 255 / 0.2); }
 .pips .done { background: linear-gradient(#c9f4ff, #4fb9ff); box-shadow: 0 0 5px rgb(120 210 255 / 0.8); }
@@ -147,7 +149,8 @@ i.number { background: #ffe1d8; }
 
 .extras { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 12px; }
 .extra { --depth: 5px; gap: 9px; min-height: 52px; padding: 3px 12px; font-size: 16px; font-weight: 700; line-height: 1.15; border-radius: 16px; }
-.extra .character { flex: none; }
+.extra .nook { flex: none; }
+.extra .character { display: block; }
 .extra .lock { flex: none; width: 16px; height: 16px; margin-left: auto; }
 .extra .lock path { stroke: #cfe4fb; }
 .extra .lock rect { fill: #cfe4fb; }
@@ -158,12 +161,12 @@ i.number { background: #ffe1d8; }
   .player-name { font-size: 16px; }
   .chip { padding: 0 7px 0 5px; gap: 4px; }
   .chip small, .top-bar .small span { display: none; }
-  .top-bar .chip:nth-child(4) small { display: inline; }
-  .top-bar .chip:nth-child(4) { padding-inline: 7px; }
-  .top-bar .chip:nth-child(4) svg { display: none; }
+  .chip.arena small { display: inline; }
+  .chip.arena { padding-inline: 7px; }
+  .chip.arena svg { display: none; }
   .top-bar .small { padding: 0 11px; }
   .top-bar a[href='#/sign-in'] span { display: inline; }
-  .match { min-height: 104px; flex-direction: column; justify-content: center; gap: 5px; padding: 9px 6px 11px; text-align: center; }
+  .play-button { min-height: 104px; flex-direction: column; justify-content: center; gap: 5px; padding: 9px 6px 11px; text-align: center; }
   .medal { width: 44px; height: 44px; }
   .medal svg { width: 33px; height: 33px; }
   .words { justify-items: center; }
@@ -173,7 +176,7 @@ i.number { background: #ffe1d8; }
   .solo-card .words { grid-row: 1; grid-column: 2 / 4; justify-items: stretch; text-align: left; }
   .solo-card .medal { grid-row: 1; width: 52px; height: 52px; }
   .top-bar .medal { display: none; }
-  .go { grid-column: 1 / 3; align-self: center; }
+  .go { grid-column: 1 / 3; align-self: center; padding: 0 10px; font-size: 16.5px; }
 }
 
 @media (max-width: 899px) {
@@ -188,21 +191,73 @@ i.number { background: #ffe1d8; }
 }
 /* Solo, Casual and Ranked side by side, and the other modes in the sky, two on each side of the arena */
 @media (min-width: 900px) {
-  .lodge { --tile: clamp(124px, 11.5vw, 190px); --wide: min(1040px, 100vw - 48px - 2 * var(--tile), max(380px, (100vh - 250px) * 1.66)); --page: min(100vw - 48px, max(1160px, var(--wide) + 2 * var(--tile))); --side: calc((100% - var(--page)) / 2); }
-  /* The seven columns are the two sides and the edges of the three buttons, with 18px between those. */
-  .play-menu { --part: calc((100% - 36px) / 3.75); grid-template-columns: var(--tile) calc(1.75 * var(--part) - var(--tile)) 18px var(--part) 18px calc(var(--part) - var(--tile)) var(--tile); gap: 0; width: var(--page); }
-  .play-menu .arena-scene { grid-area: 1 / 2 / 3 / 7; margin-bottom: calc(var(--wide) * -0.1); }
-  .solo-card { grid-area: 3 / 1 / 4 / 3; }
-  .match.wood { grid-area: 3 / 4 / 4 / 5; }
-  a.match:last-of-type { grid-area: 3 / 6 / 4 / 8; }
+  .lodge { --edge: clamp(24px, 3.4vw, 80px); --tile: clamp(124px, 12.8vw, 270px); --above: 0px; --wide: min(1400px, 100vw - 2 * var(--edge) - 2 * var(--tile), max(380px, (100vh - 238px + var(--above)) * 1.66)); --page: min(100vw - 2 * var(--edge), var(--wide) + 2 * var(--tile) + 10vw); --side: calc((100% - var(--page)) / 2); }
+  /* The seven columns are the two sides and the edges of the three buttons, with 18px between those. The first row is what lies behind the plates at the top. */
+  .play-menu { --part: calc((100% - 36px) / 3.5); grid-template: var(--above) 1fr 1fr auto / var(--tile) calc(1.5 * var(--part) - var(--tile)) 18px var(--part) 18px calc(var(--part) - var(--tile)) var(--tile); gap: 0; flex: 1 0 auto; width: var(--page); margin-top: calc(var(--above) * -1); }
+  .play-menu .arena-scene { grid-area: 1 / 2 / 4 / 7; align-self: center; margin-bottom: calc(var(--wide) * -0.1); }
+  .solo-card { grid-area: 4 / 1 / 5 / 3; }
+  .play-button.wood { grid-area: 4 / 4 / 5 / 5; }
+  a.play-button:last-of-type { grid-area: 4 / 6 / 5 / 8; }
+  .play-button { --depth: 11px; min-height: 116px; }
+  a.play-button { justify-content: center; }
   .extras { display: contents; }
-  .extra { flex-direction: column; justify-content: center; gap: 3px; min-height: calc(var(--tile) * 0.82); padding: 8px 6px 12px; font-size: 17px; text-align: center; border-radius: 20px; }
-  .extra .character { width: calc(var(--tile) * 0.5); height: calc(var(--tile) * 0.5); }
-  .extra:nth-child(odd) { grid-row: 1; align-self: end; margin-bottom: 13px; }
-  .extra:nth-child(even) { grid-row: 2; align-self: start; margin-top: 13px; }
+
+  /* A box with a window, turned towards the arena. Its thickness shows on the outer side, and who lives in it steps out in front. */
+  .extra { --turn: 15deg; --out: -1px; flex-direction: column; gap: 0; height: calc(var(--tile) * 0.9); padding: 10px 10px 0; font-size: clamp(16px, 1.25vw, 21px); text-align: center; border-radius: 20px; translate: 11px 0; transform: perspective(900px) rotateY(var(--turn)); transform-style: preserve-3d; box-shadow: inset 0 2px 0 var(--shine), calc(var(--out) * 3) 2px 0 var(--lip), calc(var(--out) * 6) 4px 0 var(--lip), calc(var(--out) * 9) 6px 0 var(--lip), calc(var(--out) * 12) 8px 0 var(--lip), calc(var(--out) * 13.5) 9.5px 0 var(--edge-tone), calc(var(--out) * 18) 26px 26px -8px rgb(6 32 74 / 0.5); }
   .extra:nth-child(-n + 2) { grid-column: 1; }
-  .extra:nth-child(n + 3) { grid-column: 7; }
-  .extra .lock, .news { position: absolute; top: 11px; right: 12px; }
+  .extra:nth-child(n + 3) { --turn: -15deg; --out: 1px; grid-column: 7; translate: -11px 0; }
+  .extra:nth-child(odd) { grid-row: 2; align-self: end; margin-bottom: 25px; }
+  .extra:nth-child(even) { grid-row: 3; align-self: start; margin-top: 25px; }
+  .extra:active { transform: perspective(900px) rotateY(var(--turn)) translateZ(-14px); }
+  .extra > span:last-of-type { flex: 1; display: grid; place-items: center; padding-bottom: 3px; }
+  .nook { position: relative; width: 100%; height: 72%; border-radius: 13px; transform-style: preserve-3d; background: radial-gradient(60% 20% at 50% 88%, rgb(6 32 74 / 0.45), transparent), linear-gradient(#0c3c86, #2f86dd 62%, #8fd0fb 74%, #4d97dc 75%, #2a6fbd); box-shadow: inset 0 6px 9px rgb(4 22 56 / 0.65), inset 0 -2px 0 rgb(200 230 255 / 0.35), 0 1px 0 rgb(170 215 255 / 0.4); }
+  .nook .character { position: absolute; left: 50%; bottom: 0; width: calc(var(--tile) * 0.64); height: calc(var(--tile) * 0.64); margin-left: calc(var(--tile) * -0.32); transform: translateZ(26px); transition: transform 0.2s ease-out; }
+  .extra .lock, .news { position: absolute; top: 15px; left: 15px; transform: translateZ(40px); }
+  .extra:nth-child(n + 3) :is(.lock, .news) { left: 24px; }
+  .extra .lock { box-sizing: content-box; padding: 5px; background: var(--navy-edge); border-radius: 9px; }
+}
+@media (min-width: 900px) and (hover: hover) {
+  .extra:hover:not(:active) { --turn: 5deg; transform: perspective(900px) rotateY(var(--turn)) translateZ(16px); }
+  .extra:nth-child(n + 3):hover { --turn: -5deg; }
+  .extra:hover .character { transform: translateZ(46px); }
+}
+
+/* With enough room the bar is two plates, and the arena rises between them. */
+@media (min-width: 1200px) {
+  .lodge { --above: 86px; }
+  .top-bar { justify-content: space-between; min-height: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+  .top-bar::before { content: none; }
+  .bar-part { position: relative; max-width: calc(50% - var(--wide) * 0.18); display: flex; align-items: center; gap: 10px; min-height: 66px; padding: 9px 16px; background: var(--face); border: 1.5px solid var(--edge-tone); border-radius: 20px; box-shadow: inset 0 2px 0 var(--shine), inset 0 -10px 16px -10px rgb(0 0 0 / 0.35), 0 7px 0 var(--lip), 0 8.5px 0 var(--edge-tone), var(--drop); }
+  .bar-part::before { content: ''; }
+  .player-name { margin-right: 8px; }
+  .play-button .medal { width: 68px; height: 68px; }
+  .play-button .medal svg { width: 49px; height: 49px; }
+  .words strong, .solo-card h2 { font-size: 29px; }
+  .words small { font-size: 16px; }
+  .solo-card { column-gap: 17px; }
+  .solo-card p { font-size: 18px; }
+}
+
+@media (min-width: 1200px) and (max-width: 1319px) {
+  .chip small { display: none; }
+  .chip.arena small { display: inline; }
+}
+
+/* Depth that follows the mouse: the land barely moves, the bushes in front the most, and the arena turns a little.
+   The two numbers stay on the layer that gets them. Passed on to every part of the drawings, they would slow the page down. */
+@property --look-x { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --look-y { syntax: '<number>'; inherits: false; initial-value: 0; }
+@media (min-width: 900px) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .far, .middle, .near, .arena-scene { will-change: translate, transform; transition: translate 0.6s ease-out, transform 0.6s ease-out; }
+  .far, .middle { left: -2%; width: 104%; }
+  .far { translate: calc(var(--look-x) * -5px) calc(var(--look-y) * -2px); }
+  .middle { translate: calc(var(--look-x) * -11px) 0; }
+  .near { translate: calc(var(--look-x) * -26px) 0; }
+  .near.left { left: -40px; }
+  .near.right { right: -40px; }
+  .arena-scene { transform: perspective(1300px) rotateX(calc(var(--look-y) * -2deg)) rotateY(calc(var(--look-x) * 3.5deg)); transform-style: preserve-3d; }
+  .arena-scene .rival { translate: 0 0 34px; }
+  .arena-scene .arena-sign { translate: 0 0 26px; }
 }
 
 @media (min-width: 900px) and (max-width: 1149px) {
@@ -525,7 +580,7 @@ i.failed { background: var(--failed); }
 @keyframes puff { 50% { transform: translateY(-7px); } }
 @media (prefers-reduced-motion: reduce) {
   *, .board .body, .board .smoke, .cast .body, .dots, .dots.trouble { animation: none !important; }
-  .slab { transition: none; }
+  .slab, .nook .character { transition: none; }
 }
 
 /* The legend gets the full width, or four numbers would not fit. */
