@@ -1,6 +1,7 @@
 package game.play;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -39,6 +40,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import game.engine.Attacks;
 import game.engine.Attacks.Attack;
@@ -95,6 +97,9 @@ class LiveApiTest {
 
 	@Autowired
 	private Live live;
+
+	@Autowired
+	private TransactionTemplate together;
 
 	@Autowired
 	private QuickFire quickFire;
@@ -737,6 +742,13 @@ class LiveApiTest {
 		assertThat(mine.at("/you/total").asInt()).isEqualTo(total).isNotEqualTo(mine.at("/you/score/total").asInt());
 		assertThat(db.sql("select score from casual_match where id = ?::uuid").param(ann.match).query(Integer.class).single()).isEqualTo(total);
 		assertThat(db.sql("select opponent_score from casual_match where id = ?::uuid").param(ben.match).query(Integer.class).single()).isEqualTo(total);
+		for (String side : List.of("you", "opponent")) {
+			JsonNode shownSide = mine.get(side);
+			double survived = shownSide.at("/attacked/hits/0/survived").asDouble() + shownSide.at("/attacked/hits/1/survived").asDouble();
+			assertThat(shownSide.at("/attacked/points").asDouble()).as("10 for each attack").isCloseTo(10 * survived, within(0.001));
+			double design = shownSide.at("/score/goalPoints").asDouble() + shownSide.at("/score/costPoints").asDouble() + shownSide.at("/score/failurePoints").asDouble();
+			assertThat(shownSide.at("/total").asDouble()).as("the parts add up").isCloseTo(0.8 * design + 10 * survived, within(0.501));
+		}
 		assertThat(mine.get("review").isNull()).isFalse();
 		ann.refused(path, Map.of("attacks", List.of(hit("SPIKE", null)), "ready", false), 409, "attacks_final");
 		assertThat(matches.rating(ann.guest) + matches.rating(ben.guest)).as("the same is at stake for both").isEqualTo(2490);
@@ -879,8 +891,10 @@ class LiveApiTest {
 	@Test
 	void aRestartGivesEveryoneTimeToComeBack() {
 		Pair pair = casual();
-		change("gone_at = now() - interval '1 hour'"); // the server was down that long
-		live.goOn();
+		together.executeWithoutResult(down -> { // this server is not really down, and must not see it in between
+			change("gone_at = now() - interval '1 hour'");
+			live.goOn();
+		});
 		assertThat(pair.one.phase()).isEqualTo("READ");
 		pair.one.attend();
 		pair.other.attend();
