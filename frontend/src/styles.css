@@ -191,30 +191,31 @@ i.number { background: #ffe1d8; }
 }
 /* Solo, Casual and Ranked side by side, and the other modes in the sky, two on each side of the arena */
 @media (min-width: 900px) {
-  .lodge { --edge: clamp(24px, 3.4vw, 80px); --tile: clamp(124px, 12.8vw, 270px); --above: 0px; --wide: min(1400px, 100vw - 2 * var(--edge) - 2 * var(--tile), max(380px, (100vh - 238px + var(--above)) * 1.66)); --page: min(100vw - 2 * var(--edge), var(--wide) + 2 * var(--tile) + 10vw); --side: calc((100% - var(--page)) / 2); }
+  .lodge { --edge: clamp(24px, 3.4vw, 80px); --tile: clamp(112px, 9.4vw, 180px); --above: 0px; --below: 252px; --wide: min(1400px, 100vw - 2 * var(--edge) - 2 * var(--tile), max(380px, (100vh - var(--below) + var(--above)) * 1.66)); --page: min(100vw - 2 * var(--edge), max(1300px, var(--wide) + 2 * var(--tile) + 10vw)); --side: calc((100% - var(--page)) / 2); }
   /* The seven columns are the two sides and the edges of the three buttons, with 18px between those. The first row is what lies behind the plates at the top. */
   .play-menu { --part: calc((100% - 36px) / 3.5); grid-template: var(--above) 1fr 1fr auto / var(--tile) calc(1.5 * var(--part) - var(--tile)) 18px var(--part) 18px calc(var(--part) - var(--tile)) var(--tile); gap: 0; flex: 1 0 auto; width: var(--page); margin-top: calc(var(--above) * -1); }
   .play-menu .arena-scene { grid-area: 1 / 2 / 4 / 7; align-self: center; margin-bottom: calc(var(--wide) * -0.1); }
   .solo-card { grid-area: 4 / 1 / 5 / 3; }
   .play-button.wood { grid-area: 4 / 4 / 5 / 5; }
   a.play-button:last-of-type { grid-area: 4 / 6 / 5 / 8; }
-  .play-button { --depth: 11px; min-height: 116px; }
+  .play-button { --depth: 12px; min-height: 130px; }
+  .words strong, .solo-card h2 { font-size: 28px; }
   a.play-button { justify-content: center; }
   .extras { display: contents; }
 
   /* A box with a window, turned towards the arena. Its thickness shows on the outer side, and who lives in it steps out in front. */
-  .extra { --turn: 15deg; --out: -1px; flex-direction: column; gap: 0; height: calc(var(--tile) * 0.9); padding: 10px 10px 0; font-size: clamp(16px, 1.25vw, 21px); text-align: center; border-radius: 20px; translate: 11px 0; transform: perspective(900px) rotateY(var(--turn)); transform-style: preserve-3d; box-shadow: inset 0 2px 0 var(--shine), calc(var(--out) * 3) 2px 0 var(--lip), calc(var(--out) * 6) 4px 0 var(--lip), calc(var(--out) * 9) 6px 0 var(--lip), calc(var(--out) * 12) 8px 0 var(--lip), calc(var(--out) * 13.5) 9.5px 0 var(--edge-tone), calc(var(--out) * 18) 26px 26px -8px rgb(6 32 74 / 0.5); }
+  .extra { --turn: 13deg; --out: -0.7px; flex-direction: column; gap: 0; height: calc(var(--tile) * 0.9); padding: 7px 7px 0; font-size: clamp(15px, 1.05vw, 18px); text-align: center; border-radius: 17px; translate: 11px 0; transform: perspective(900px) rotateY(var(--turn)); transform-style: preserve-3d; box-shadow: inset 0 2px 0 var(--shine), calc(var(--out) * 4) 2px 0 var(--lip), calc(var(--out) * 8) 4px 0 var(--lip), calc(var(--out) * 12) 6px 0 var(--lip), calc(var(--out) * 13.5) 7px 0 var(--edge-tone), calc(var(--out) * 18) 20px 20px -8px rgb(6 32 74 / 0.5); }
   .extra:nth-child(-n + 2) { grid-column: 1; }
-  .extra:nth-child(n + 3) { --turn: -15deg; --out: 1px; grid-column: 7; translate: -11px 0; }
-  .extra:nth-child(odd) { grid-row: 2; align-self: end; margin-bottom: 25px; }
-  .extra:nth-child(even) { grid-row: 3; align-self: start; margin-top: 25px; }
+  .extra:nth-child(n + 3) { --turn: -13deg; --out: 0.7px; grid-column: 7; translate: -11px 0; }
+  .extra:nth-child(odd) { grid-row: 2; align-self: end; margin-bottom: 22px; }
+  .extra:nth-child(even) { grid-row: 3; align-self: start; margin-top: 22px; }
   .extra:active { transform: perspective(900px) rotateY(var(--turn)) translateZ(-14px); }
   .extra > span:last-of-type { flex: 1; display: grid; place-items: center; padding-bottom: 3px; }
-  .nook { position: relative; width: 100%; height: 72%; border-radius: 13px; transform-style: preserve-3d; background: radial-gradient(60% 20% at 50% 88%, rgb(6 32 74 / 0.45), transparent), linear-gradient(#0c3c86, #2f86dd 62%, #8fd0fb 74%, #4d97dc 75%, #2a6fbd); box-shadow: inset 0 6px 9px rgb(4 22 56 / 0.65), inset 0 -2px 0 rgb(200 230 255 / 0.35), 0 1px 0 rgb(170 215 255 / 0.4); }
+  .nook { position: relative; width: 100%; height: 70%; border-radius: 11px; transform-style: preserve-3d; background: radial-gradient(60% 20% at 50% 88%, rgb(6 32 74 / 0.45), transparent), linear-gradient(#0c3c86, #2f86dd 62%, #8fd0fb 74%, #4d97dc 75%, #2a6fbd); box-shadow: inset 0 6px 9px rgb(4 22 56 / 0.65), inset 0 -2px 0 rgb(200 230 255 / 0.35), 0 1px 0 rgb(170 215 255 / 0.4); }
   .nook .character { position: absolute; left: 50%; bottom: 0; width: calc(var(--tile) * 0.64); height: calc(var(--tile) * 0.64); margin-left: calc(var(--tile) * -0.32); transform: translateZ(26px); transition: transform 0.2s ease-out; }
-  .extra .lock, .news { position: absolute; top: 15px; left: 15px; transform: translateZ(40px); }
-  .extra:nth-child(n + 3) :is(.lock, .news) { left: 24px; }
-  .extra .lock { box-sizing: content-box; padding: 5px; background: var(--navy-edge); border-radius: 9px; }
+  .extra .lock, .news { position: absolute; top: 10px; left: 10px; transform: translateZ(40px); }
+  .extra:nth-child(n + 3) :is(.lock, .news) { left: 15px; }
+  .extra .lock { box-sizing: content-box; width: 13px; height: 13px; padding: 4px; background: var(--navy-edge); border-radius: 9px; }
 }
 @media (min-width: 900px) and (hover: hover) {
   .extra:hover:not(:active) { --turn: 5deg; transform: perspective(900px) rotateY(var(--turn)) translateZ(16px); }
@@ -224,21 +225,36 @@ i.number { background: #ffe1d8; }
 
 /* With enough room the bar is two plates, and the arena rises between them. */
 @media (min-width: 1200px) {
-  .lodge { --above: 86px; }
+  .lodge { --above: 86px; --below: 272px; }
   .top-bar { justify-content: space-between; min-height: 0; padding: 0; background: none; border: 0; box-shadow: none; }
   .top-bar::before { content: none; }
   .bar-part { position: relative; max-width: calc(50% - var(--wide) * 0.18); display: flex; align-items: center; gap: 10px; min-height: 66px; padding: 9px 16px; background: var(--face); border: 1.5px solid var(--edge-tone); border-radius: 20px; box-shadow: inset 0 2px 0 var(--shine), inset 0 -10px 16px -10px rgb(0 0 0 / 0.35), 0 7px 0 var(--lip), 0 8.5px 0 var(--edge-tone), var(--drop); }
   .bar-part::before { content: ''; }
   .player-name { margin-right: 8px; }
-  .play-button .medal { width: 68px; height: 68px; }
-  .play-button .medal svg { width: 49px; height: 49px; }
-  .words strong, .solo-card h2 { font-size: 29px; }
-  .words small { font-size: 16px; }
-  .solo-card { column-gap: 17px; }
-  .solo-card p { font-size: 18px; }
+  .play-button { min-height: 150px; border-radius: 26px; }
+  .play-button.trim::before { border-radius: 20px; }
+  .play-button .medal { width: 86px; height: 86px; }
+  .play-button .medal svg { width: 62px; height: 62px; }
+  .solo-card .medal { font-size: 38px; }
+  .words strong, .solo-card h2 { font-size: clamp(33px, 2.6vw, 42px); }
+  .words { gap: 7px; }
+  .words small { font-size: 18px; }
+  .pips i { width: 19px; height: 9px; }
+  a.play-button { gap: 17px; }
+  .solo-card { column-gap: 18px; padding-inline: 20px 24px; }
+  .solo-card p { font-size: 20px; }
+  .solo-card p small { font-size: 16px; }
+  .go { min-height: 62px; padding-inline: 24px; font-size: clamp(19px, 1.5vw, 24px); border-radius: 17px; }
+  .go::after { border-radius: 26px; }
+  .all-levels { font-size: 17px; }
 }
 
 @media (min-width: 1200px) and (max-width: 1319px) {
+  .solo-card { column-gap: 13px; padding-inline: 16px 20px; }
+  .play-button .medal { width: 66px; height: 66px; }
+  .solo-card p { font-size: 18px; }
+  .go { padding-inline: 14px; font-size: 17px; }
+  .all-levels { font-size: 16px; }
   .chip small { display: none; }
   .chip.arena small { display: inline; }
 }
@@ -260,9 +276,12 @@ i.number { background: #ffe1d8; }
   .arena-scene .arena-sign { translate: 0 0 26px; }
 }
 
-@media (min-width: 900px) and (max-width: 1149px) {
-  .solo-card { column-gap: 10px; }
-  .go { padding: 0 12px; font-size: 15px; }
+@media (min-width: 900px) and (max-width: 1199px) {
+  .solo-card { column-gap: 10px; padding-inline: 14px 16px; }
+  .solo-card .medal { width: 48px; height: 48px; }
+  .solo-card p { font-size: 16px; }
+  .go { padding: 0 10px; font-size: 14px; }
+  .all-levels { gap: 6px; font-size: 15px; }
 }
 
 /* Accounts */

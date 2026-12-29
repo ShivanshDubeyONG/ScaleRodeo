@@ -124,7 +124,7 @@ function Ranked({ levels, guest, standing }: { levels?: LevelSummary[]; guest: b
   const path = (levels ?? []).filter((level) => level.number <= needed)
   const cleared = path.at(-1)?.bestStars !== 0
   const locked = guest || !cleared
-  const status = !cleared ? (guest ? `Clear Level ${needed} and sign in` : `Clear Solo Level ${needed}`) : guest ? 'Sign in to play' : 'Play for rating'
+  const status = !cleared ? (guest ? `Clear Level\u00a0${needed} and sign in` : `Clear Solo Level\u00a0${needed}`) : guest ? 'Sign in to play' : 'Play for rating'
   return (
     <a className={`slab trim play-button ${locked ? 'iron' : 'metal'}`} href="#/ranked" aria-label={`${MODES.ranked}. ${locked ? 'Locked. ' : ''}${status}`}>
       <span className="medal">{locked ? <Padlock /> : <Shield />}</span>
