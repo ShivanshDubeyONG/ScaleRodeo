@@ -1,0 +1,128 @@
+{
+  "id": "ranked-7",
+  "number": 7,
+  "chapter": 4,
+  "needsAccount": true,
+  "title": "One slow list",
+  "story": "Reelhouse is a film app, and nobody on the team has slept well this month. Opening the app asks for lists of films, and most people want the same few hundred. The posters are files, and nobody needs the database for those. But some evenings the database turns slow for a while, and then nothing works, not even the posters. Every server is busy waiting. From second 60 the evening crowd comes in on top. You start with an empty board.",
+  "goal": "Answer at least 95% of requests within 300 ms, on a normal evening and on a bad one.",
+  "seconds": 120,
+  "trafficVariation": 0.04,
+  "seed": 4607,
+  "flows": [
+    { "kind": "READ", "perSecond": 1500, "from": 0, "to": 120 },
+    { "kind": "STATIC", "perSecond": 700, "from": 0, "to": 120 },
+    { "kind": "WRITE", "perSecond": 150, "from": 0, "to": 120 },
+    { "kind": "READ", "perSecond": 500, "from": 60, "to": 120 }
+  ],
+  "hiddenFlows": [
+    { "kind": "STATIC", "perSecond": 200, "from": 80, "to": 95 }
+  ],
+  "popular": { "READ": { "share": 0.6, "items": 600 } },
+  "queriesPerRead": 1,
+  "queriesPerWrite": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 0,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "SLOW", "type": "database", "from": 32, "to": 52, "slowBy": 12 },
+    { "effect": "SLOW", "type": "nosql-database", "from": 32, "to": 52, "slowBy": 12 },
+    { "effect": "KILL", "type": "app-server", "from": 96, "to": 104, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 500,
+  "goodCost": 390,
+  "offered": ["app-server", "database", "load-balancer", "cache", "object-storage", "read-replica", "nosql-database", "rate-limiter", "api-gateway", "sharding", "circuit-breaker", "health-check"],
+  "limits": { "object-storage": 1 },
+  "startingDesign": {
+    "nodes": [],
+    "links": []
+  },
+  "source": {
+    "title": "Fault Tolerance in a High Volume, Distributed System, by Ben Christensen, Netflix",
+    "url": "https://netflixtechblog.com/fault-tolerance-in-a-high-volume-distributed-system-91ab4faae74a"
+  },
+  "lesson": "A slow part can do more harm than a dead one, because everyone who asks it keeps waiting, and soon no server has a hand free for anything else. A circuit breaker notices the bad answers, says no at once, and lets a few requests through to see whether things are better. A cache keeps answering the popular questions meanwhile. Read replicas are another way out: they cost more, but the reads never meet the slow database.",
+  "simplified": "The article is about an API that calls dozens of other systems, with over a billion calls a day coming in, and about how one of them getting slow can fill every request thread within seconds. The fix was a wrapper around each call, with its own small pool of threads, timeouts, a circuit breaker and something to answer with when a call fails. Here there is one database instead of dozens of systems, and the breaker opens at once instead of counting errors for ten seconds. Posters, servers you add by hand, read replicas and the crash of a server are our additions. The company, traffic, limits, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Cache and circuit breaker",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "app-server-4", "type": "app-server" },
+          { "id": "cache-1", "type": "cache" },
+          { "id": "circuit-breaker-1", "type": "circuit-breaker" },
+          { "id": "object-storage-1", "type": "object-storage" },
+          { "id": "database-1", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "load-balancer-1", "to": "app-server-4" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-1", "to": "circuit-breaker-1" },
+          { "from": "app-server-1", "to": "object-storage-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-2", "to": "circuit-breaker-1" },
+          { "from": "app-server-2", "to": "object-storage-1" },
+          { "from": "app-server-3", "to": "cache-1" },
+          { "from": "app-server-3", "to": "circuit-breaker-1" },
+          { "from": "app-server-3", "to": "object-storage-1" },
+          { "from": "app-server-4", "to": "cache-1" },
+          { "from": "app-server-4", "to": "circuit-breaker-1" },
+          { "from": "app-server-4", "to": "object-storage-1" },
+          { "from": "circuit-breaker-1", "to": "database-1" }
+        ]
+      }
+    },
+    {
+      "name": "Two read replicas",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "app-server-4", "type": "app-server" },
+          { "id": "read-replica-1", "type": "read-replica" },
+          { "id": "read-replica-2", "type": "read-replica" },
+          { "id": "database-1", "type": "database" },
+          { "id": "object-storage-1", "type": "object-storage" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "load-balancer-1", "to": "app-server-4" },
+          { "from": "app-server-1", "to": "read-replica-1" },
+          { "from": "app-server-1", "to": "read-replica-2" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "object-storage-1" },
+          { "from": "app-server-2", "to": "read-replica-1" },
+          { "from": "app-server-2", "to": "read-replica-2" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-2", "to": "object-storage-1" },
+          { "from": "app-server-3", "to": "read-replica-1" },
+          { "from": "app-server-3", "to": "read-replica-2" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "app-server-3", "to": "object-storage-1" },
+          { "from": "app-server-4", "to": "read-replica-1" },
+          { "from": "app-server-4", "to": "read-replica-2" },
+          { "from": "app-server-4", "to": "database-1" },
+          { "from": "app-server-4", "to": "object-storage-1" },
+          { "from": "database-1", "to": "read-replica-1" },
+          { "from": "database-1", "to": "read-replica-2" }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "id": "ranked-8",
+  "number": 8,
+  "chapter": 5,
+  "needsAccount": true,
+  "title": "Who said that?",
+  "story": "Chatterbarn is a chat app for clubs, and its newest button is Search. People love it. But finding one word means looking through the whole history, and for the database that is as much work as 20 reads. Every message with a link in it also needs a little preview picture, which is slow work. From second 60 the clubs are done with practice and everyone is online. You start with an empty board.",
+  "goal": "Answer at least 95% of requests within 400 ms. Search may be up to 5 seconds behind.",
+  "seconds": 120,
+  "trafficVariation": 0.04,
+  "seed": 5108,
+  "flows": [
+    { "kind": "READ", "perSecond": 900, "from": 0, "to": 120 },
+    { "kind": "SEARCH", "perSecond": 120, "from": 0, "to": 120 },
+    { "kind": "WRITE", "perSecond": 250, "from": 0, "to": 120 },
+    { "kind": "TASK", "perSecond": 60, "from": 0, "to": 120 },
+    { "kind": "READ", "perSecond": 450, "from": 60, "to": 120 },
+    { "kind": "SEARCH", "perSecond": 60, "from": 60, "to": 120 }
+  ],
+  "hiddenFlows": [
+    { "kind": "WRITE", "perSecond": 280, "from": 76, "to": 86 }
+  ],
+  "popular": { "READ": { "share": 0.5, "items": 800 } },
+  "queriesPerRead": 1,
+  "queriesPerWrite": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 5,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "app-server", "from": 40, "to": 50, "slowBy": 1 },
+    { "effect": "SLOW", "type": "database", "from": 96, "to": 106, "slowBy": 2 }
+  ],
+  "delayLimitMs": 400,
+  "target": 0.95,
+  "budget": 650,
+  "goodCost": 480,
+  "offered": ["app-server", "database", "load-balancer", "cache", "read-replica", "sharding", "circuit-breaker", "health-check", "event-stream", "worker", "search-index", "autoscaler"],
+  "limits": {},
+  "startingDesign": {
+    "nodes": [],
+    "links": []
+  },
+  "source": {
+    "title": "How Discord Indexes Billions of Messages, by Jake Heinz, Discord",
+    "url": "https://discord.com/blog/how-discord-indexes-billions-of-messages"
+  },
+  "lesson": "Looking for a word in a database means reading everything, so a few searches cost as much as thousands of reads. A search index keeps a list of words with the messages they are in, and finds them at once. It is a copy, so it is always a little behind and has to keep up with every new message. The rest is about the evening crowd and the slow work: more servers when they are needed, or an event stream that keeps the previews out of everyone's way.",
+  "simplified": "Discord sends messages through a queue to workers, which add them to the index in bulk. They accept that a new message can be found a little later. They spread the index over many small clusters, only index a server once somebody searches there, and fetch the messages themselves from the main database. Here there is one index, it copies straight from the database at a fixed speed, and its answers count as out of date once it is more than 5 seconds behind. The previews, the autoscaler, the lost server and the slow database are our additions. The company, traffic, limits, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Search index and autoscaler",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "autoscaler-1", "type": "autoscaler" },
+          { "id": "search-index-1", "type": "search-index" },
+          { "id": "database-1", "type": "database" },
+          { "id": "cache-1", "type": "cache" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "load-balancer-1", "to": "autoscaler-1" },
+          { "from": "app-server-1", "to": "search-index-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-2", "to": "search-index-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-3", "to": "search-index-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "app-server-3", "to": "cache-1" },
+          { "from": "database-1", "to": "search-index-1" }
+        ]
+      }
+    },
+    {
+      "name": "Search index and event stream",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "app-server-4", "type": "app-server" },
+          { "id": "search-index-1", "type": "search-index" },
+          { "id": "event-stream-1", "type": "event-stream" },
+          { "id": "database-1", "type": "database" },
+          { "id": "worker-1", "type": "worker" },
+          { "id": "worker-2", "type": "worker" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "load-balancer-1", "to": "app-server-4" },
+          { "from": "app-server-1", "to": "search-index-1" },
+          { "from": "app-server-1", "to": "event-stream-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "search-index-1" },
+          { "from": "app-server-2", "to": "event-stream-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "search-index-1" },
+          { "from": "app-server-3", "to": "event-stream-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "app-server-4", "to": "search-index-1" },
+          { "from": "app-server-4", "to": "event-stream-1" },
+          { "from": "app-server-4", "to": "database-1" },
+          { "from": "database-1", "to": "search-index-1" },
+          { "from": "event-stream-1", "to": "worker-1" },
+          { "from": "event-stream-1", "to": "worker-2" }
+        ]
+      }
+    }
+  ]
+}

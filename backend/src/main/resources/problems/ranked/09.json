@@ -1,0 +1,108 @@
+{
+  "id": "ranked-9",
+  "number": 9,
+  "chapter": 6,
+  "needsAccount": true,
+  "title": "Pull the plug",
+  "story": "Vaultberry keeps people's documents, and everything it has runs in one region, right beside an earthquake fault. The owners want proof that the app survives without it. So one day this season, nobody says when, they will pull the plug on the whole region for a while. On other days smaller things break. From second 70 the offices open and traffic grows. You start with an empty board.",
+  "goal": "Answer at least 95% of requests within 300 ms. Copies may be up to 2 seconds behind.",
+  "seconds": 120,
+  "trafficVariation": 0.04,
+  "seed": 6109,
+  "flows": [
+    { "kind": "READ", "perSecond": 1300, "from": 0, "to": 120 },
+    { "kind": "WRITE", "perSecond": 200, "from": 0, "to": 120 },
+    { "kind": "STATIC", "perSecond": 300, "from": 0, "to": 120 },
+    { "kind": "READ", "perSecond": 500, "from": 70, "to": 120 }
+  ],
+  "hiddenFlows": [
+    { "kind": "WRITE", "perSecond": 100, "from": 78, "to": 90 }
+  ],
+  "popular": { "READ": { "share": 0.5, "items": 700 } },
+  "queriesPerRead": 2,
+  "queriesPerWrite": 1,
+  "distanceMs": 0,
+  "maxLagSeconds": 2,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "database", "from": 28, "to": 40, "slowBy": 1 },
+    { "effect": "OUTAGE", "type": null, "from": 92, "to": 112, "slowBy": 1 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 800,
+  "goodCost": 500,
+  "offered": ["app-server", "database", "load-balancer", "cache", "read-replica", "object-storage", "sharding", "circuit-breaker", "health-check", "second-region", "global-router", "standby-database"],
+  "limits": { "object-storage": 2 },
+  "startingDesign": {
+    "nodes": [],
+    "links": []
+  },
+  "source": {
+    "title": "That time we unplugged a data center to test our disaster readiness, by Krishelle Hardson-Hurley, Ross Delinger and Tong Pham, Dropbox",
+    "url": "https://dropbox.tech/infrastructure/disaster-readiness-test-failover-blackhole-sjc"
+  },
+  "lesson": "Copies inside one region all disappear together. A second region with its own servers and its own copy of the data is the only thing here that survives losing the first, and a global router has to notice and send people there. It costs a lot, and while nothing is wrong it can earn its place by answering part of the reads. A standby database is much cheaper and covers a smaller accident: one lost database. Beside a second region it keeps the first one whole on the other days.",
+  "simplified": "Dropbox spent years on this. File contents were already served from several places at once. The data about files was kept in one main region, with copies elsewhere that are always a little behind, and a team moved it over for practice every month until it was routine. Then they unplugged the fiber of the whole San Jose site for 30 minutes, and nobody outside noticed. They knew the day; in the game you do not. Here the second region takes over by itself within seconds, answers part of the reads all the time, and moving back is free. Tools, checklists and hidden links between services are left out. The company, the traffic, the broken database, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Second region",
+      "design": {
+        "nodes": [
+          { "id": "global-router-1", "type": "global-router" },
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "second-region-1", "type": "second-region" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "database-1", "type": "database" },
+          { "id": "cache-1", "type": "cache" }
+        ],
+        "links": [
+          { "from": "users", "to": "global-router-1" },
+          { "from": "global-router-1", "to": "load-balancer-1" },
+          { "from": "global-router-1", "to": "second-region-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-1", "to": "cache-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-2", "to": "cache-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "app-server-3", "to": "cache-1" },
+          { "from": "database-1", "to": "second-region-1" }
+        ]
+      }
+    },
+    {
+      "name": "Second region and standby database",
+      "design": {
+        "nodes": [
+          { "id": "global-router-1", "type": "global-router" },
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "second-region-1", "type": "second-region" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "database-1", "type": "database" },
+          { "id": "standby-database-1", "type": "standby-database" }
+        ],
+        "links": [
+          { "from": "users", "to": "global-router-1" },
+          { "from": "global-router-1", "to": "load-balancer-1" },
+          { "from": "global-router-1", "to": "second-region-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "database-1", "to": "second-region-1" },
+          { "from": "database-1", "to": "standby-database-1" }
+        ]
+      }
+    }
+  ]
+}

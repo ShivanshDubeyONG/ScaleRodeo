@@ -1,0 +1,142 @@
+{
+  "id": "ranked-10",
+  "number": 10,
+  "chapter": 7,
+  "needsAccount": true,
+  "title": "Closest ride",
+  "story": "Tukaroo finds you the nearest free tuk-tuk. Every driver's phone reports its place all the time, and each report is a new record with a number of its own. Riders ask who is near, and for the database that is as much work as 20 reads, because it has to look at everyone. Every finished ride also leaves slow work behind, such as the receipt and the route on a map. At second 60 the rain starts, and the whole city wants a ride. You start with an empty board.",
+  "goal": "Answer at least 95% of requests within 300 ms. Places may be up to 2 seconds old.",
+  "seconds": 120,
+  "trafficVariation": 0.04,
+  "seed": 7110,
+  "flows": [
+    { "kind": "NEARBY", "perSecond": 250, "from": 0, "to": 120 },
+    { "kind": "WRITE", "perSecond": 450, "from": 0, "to": 120 },
+    { "kind": "READ", "perSecond": 200, "from": 0, "to": 120 },
+    { "kind": "TASK", "perSecond": 70, "from": 0, "to": 120 },
+    { "kind": "NEARBY", "perSecond": 250, "from": 60, "to": 120 },
+    { "kind": "WRITE", "perSecond": 150, "from": 60, "to": 120 },
+    { "kind": "TASK", "perSecond": 60, "from": 60, "to": 120 }
+  ],
+  "hiddenFlows": [
+    { "kind": "WRITE", "perSecond": 30, "from": 80, "to": 92 },
+    { "kind": "NEARBY", "perSecond": 200, "from": 80, "to": 92 }
+  ],
+  "popular": {},
+  "queriesPerRead": 1,
+  "queriesPerWrite": 4,
+  "distanceMs": 0,
+  "maxLagSeconds": 2,
+  "maxWaitSeconds": 0,
+  "fairWithinSeconds": 0,
+  "failures": [
+    { "effect": "KILL", "type": "app-server", "from": 34, "to": 44, "slowBy": 1 },
+    { "effect": "SLOW", "type": "database", "from": 100, "to": 106, "slowBy": 1.5 }
+  ],
+  "delayLimitMs": 300,
+  "target": 0.95,
+  "budget": 850,
+  "goodCost": 620,
+  "offered": ["app-server", "database", "load-balancer", "cache", "read-replica", "sharding", "id-generator", "geo-index", "event-stream", "stream-processor", "autoscaler", "circuit-breaker"],
+  "limits": {},
+  "uniqueIds": true,
+  "startingDesign": {
+    "nodes": [],
+    "links": []
+  },
+  "source": {
+    "title": "Pharos: Searching Nearby Drivers on Road Network at Scale, Grab",
+    "url": "https://engineering.grab.com/pharos-searching-nearby-drivers-on-road-network-at-scale"
+  },
+  "lesson": "Who is near? A database has to look at everyone to answer that. A geo index keeps drivers sorted by where they are, so it only looks around the corner. It has to take in every report, so it must be good at writing too. After that the database itself is the tight spot. Either split the reports over two databases, with an ID generator so that no number is given twice, or keep one database and move all slow work to a stream processor.",
+  "simplified": "Grab keeps the places of drivers in memory, on several machines, with two copies of each city's map. It measures along the road instead of in a straight line, and favours speed over perfectly fresh answers. In the game the geo index only finds who is near, copies every report from the database, and its answers count as out of date once it is more than 2 seconds behind. Numbered reports, sharding, receipts and the stream processor are our additions, and so are the lost server and the slow database. The company, traffic, limits, capacities and prices are made up.",
+  "referenceDesigns": [
+    {
+      "name": "Geo index and sharding",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "app-server-4", "type": "app-server" },
+          { "id": "app-server-5", "type": "app-server" },
+          { "id": "app-server-6", "type": "app-server" },
+          { "id": "geo-index-1", "type": "geo-index" },
+          { "id": "sharding-1", "type": "sharding" },
+          { "id": "id-generator-1", "type": "id-generator" },
+          { "id": "database-1", "type": "database" },
+          { "id": "database-2", "type": "database" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "load-balancer-1", "to": "app-server-4" },
+          { "from": "load-balancer-1", "to": "app-server-5" },
+          { "from": "load-balancer-1", "to": "app-server-6" },
+          { "from": "app-server-1", "to": "geo-index-1" },
+          { "from": "app-server-1", "to": "sharding-1" },
+          { "from": "app-server-1", "to": "id-generator-1" },
+          { "from": "app-server-2", "to": "geo-index-1" },
+          { "from": "app-server-2", "to": "sharding-1" },
+          { "from": "app-server-2", "to": "id-generator-1" },
+          { "from": "app-server-3", "to": "geo-index-1" },
+          { "from": "app-server-3", "to": "sharding-1" },
+          { "from": "app-server-3", "to": "id-generator-1" },
+          { "from": "app-server-4", "to": "geo-index-1" },
+          { "from": "app-server-4", "to": "sharding-1" },
+          { "from": "app-server-4", "to": "id-generator-1" },
+          { "from": "app-server-5", "to": "geo-index-1" },
+          { "from": "app-server-5", "to": "sharding-1" },
+          { "from": "app-server-5", "to": "id-generator-1" },
+          { "from": "app-server-6", "to": "geo-index-1" },
+          { "from": "app-server-6", "to": "sharding-1" },
+          { "from": "app-server-6", "to": "id-generator-1" },
+          { "from": "sharding-1", "to": "database-1" },
+          { "from": "sharding-1", "to": "database-2" },
+          { "from": "database-1", "to": "geo-index-1" },
+          { "from": "database-2", "to": "geo-index-1" }
+        ]
+      }
+    },
+    {
+      "name": "Geo index and stream processor",
+      "design": {
+        "nodes": [
+          { "id": "load-balancer-1", "type": "load-balancer" },
+          { "id": "app-server-1", "type": "app-server" },
+          { "id": "app-server-2", "type": "app-server" },
+          { "id": "app-server-3", "type": "app-server" },
+          { "id": "app-server-4", "type": "app-server" },
+          { "id": "geo-index-1", "type": "geo-index" },
+          { "id": "event-stream-1", "type": "event-stream" },
+          { "id": "database-1", "type": "database" },
+          { "id": "stream-processor-1", "type": "stream-processor" }
+        ],
+        "links": [
+          { "from": "users", "to": "load-balancer-1" },
+          { "from": "load-balancer-1", "to": "app-server-1" },
+          { "from": "load-balancer-1", "to": "app-server-2" },
+          { "from": "load-balancer-1", "to": "app-server-3" },
+          { "from": "load-balancer-1", "to": "app-server-4" },
+          { "from": "app-server-1", "to": "geo-index-1" },
+          { "from": "app-server-1", "to": "event-stream-1" },
+          { "from": "app-server-1", "to": "database-1" },
+          { "from": "app-server-2", "to": "geo-index-1" },
+          { "from": "app-server-2", "to": "event-stream-1" },
+          { "from": "app-server-2", "to": "database-1" },
+          { "from": "app-server-3", "to": "geo-index-1" },
+          { "from": "app-server-3", "to": "event-stream-1" },
+          { "from": "app-server-3", "to": "database-1" },
+          { "from": "app-server-4", "to": "geo-index-1" },
+          { "from": "app-server-4", "to": "event-stream-1" },
+          { "from": "app-server-4", "to": "database-1" },
+          { "from": "event-stream-1", "to": "stream-processor-1" },
+          { "from": "database-1", "to": "geo-index-1" }
+        ]
+      }
+    }
+  ]
+}
