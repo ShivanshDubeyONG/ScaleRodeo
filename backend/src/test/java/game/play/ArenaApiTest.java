@@ -20,6 +20,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 
+import game.engine.Attacks;
 import game.engine.Balance;
 import game.engine.Design;
 import game.engine.Design.Link;
@@ -59,6 +60,9 @@ class ArenaApiTest {
 	@Autowired
 	private Attempts attempts;
 
+	@Autowired
+	private Attacks attacks;
+
 	private UUID player;
 
 	@BeforeEach
@@ -89,10 +93,17 @@ class ArenaApiTest {
 			.update();
 	}
 
+	/** A bot may be close enough for quick-fire. Then its time runs out here, because these tests are about the match before it. */
 	private MockHttpServletResponse send(String path, Object body, UUID as) throws Exception {
-		return web.perform(post("/api/ranked" + path).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)).with(SignedIn.as(as)))
+		MockHttpServletResponse response = web
+			.perform(post("/api/ranked" + path).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)).with(SignedIn.as(as)))
 			.andReturn()
 			.getResponse();
+		if (!response.getContentAsString().contains("\"phase\":\"QUICK\"")) {
+			return response;
+		}
+		db.sql("update casual_match set quick_at = now() - interval '1 hour' where outcome is null").update();
+		return web.perform(get("/api/ranked/" + json.readTree(response.getContentAsString()).get("id").asString()).with(SignedIn.as(as))).andReturn().getResponse();
 	}
 
 	private JsonNode look(String path, UUID as) throws Exception {
@@ -144,7 +155,8 @@ class ArenaApiTest {
 
 	@Test
 	void arenasOpenOnTheirLines() throws Exception {
-		for (int[] each : new int[][] { { 899, 1, 180 }, { 900, 2, 300 }, { 1049, 2, 300 }, { 1050, 3, 420 } }) {
+		for (int[] each : new int[][] { { 899, 1, 180 }, { 900, 2, 300 }, { 1049, 2, 300 }, { 1050, 3, 420 }, { 1199, 3, 420 }, { 1200, 4, 480 },
+				{ 1349, 4, 480 }, { 1350, 5, 600 }, { 1549, 5, 600 }, { 1550, 6, 900 }, { 1749, 6, 900 }, { 1750, 7, 1200 }, { 2400, 7, 1200 } }) {
 			UUID guest = account("at" + each[0]);
 			reach(guest, each[0], 1);
 			JsonNode lobby = look("", guest);
@@ -159,7 +171,8 @@ class ArenaApiTest {
 
 	@Test
 	void arenasAreLeftFiftyPointsBelowTheirLines() throws Exception {
-		for (int[] each : new int[][] { { 899, 2, 2 }, { 851, 2, 2 }, { 850, 2, 1 }, { 1049, 3, 3 }, { 1001, 3, 3 }, { 1000, 3, 2 } }) {
+		for (int[] each : new int[][] { { 899, 2, 2 }, { 851, 2, 2 }, { 850, 2, 1 }, { 1049, 3, 3 }, { 1001, 3, 3 }, { 1000, 3, 2 }, { 1151, 4, 4 }, { 1150, 4, 3 },
+				{ 1301, 5, 5 }, { 1300, 5, 4 }, { 1501, 6, 6 }, { 1500, 6, 5 }, { 1701, 7, 7 }, { 1700, 7, 6 }, { 1150, 7, 3 } }) {
 			UUID guest = account("from" + each[1] + "at" + each[0]);
 			reach(guest, each[0], each[1]);
 			assertThat(arena(guest)).as("%d in arena %d", each[0], each[1]).isEqualTo(each[2]);
@@ -351,7 +364,7 @@ class ArenaApiTest {
 		pass(match, 31);
 		shown += look(match, player).toString();
 		assertThat(shown).doesNotContainIgnoringCase("opponentDesign").doesNotContain("opponentPicks", "seed", "hidden", "failures", "savedFrom");
-		assertThat(look(match, player).get("opponent").propertyNames()).containsExactlyInAnyOrder("name", "status", "rating");
+		assertThat(look(match, player).get("opponent").propertyNames()).containsExactlyInAnyOrder("name", "status", "rating", "msToReturn");
 	}
 
 	@Test
@@ -372,6 +385,120 @@ class ArenaApiTest {
 			types.removeAll(balance.ranked().free());
 			assertThat(types).hasSizeLessThanOrEqualTo(4).isSubsetOf(level(3).offered());
 		}
+	}
+
+	/** In Arena 4, with a design submitted and the attacks to choose. */
+	private String attacking() throws Exception {
+		reach(player, 1250, 4);
+		String match = start(player);
+		pass(match, 31);
+		ok(send(match + "/pick", Map.of("picks", List.of("load-balancer", "cache", "object-storage", "circuit-breaker")), player));
+		pass(match, 31);
+		assertThat(look(match, player).get("msLeft").asLong()).isBetween(470_000L, 480_000L);
+		assertThat(ok(send(match + "/submit", level(4).referenceDesigns().getFirst().design(), player)).get("phase").asString()).isEqualTo("ATTACK");
+		return match;
+	}
+
+	@Test
+	void aBotAttacksTooAndNothingOfItShowsBefore() throws Exception {
+		assertThat(look("", player).get("attacks").asInt()).isZero();
+		String match = attacking();
+		assertThat(look("", player).get("attacks").asInt()).isEqualTo(2);
+		JsonNode shown = look(match, player);
+		Set<String> fields = new HashSet<>();
+		shown.get("attack").propertyNames().forEach(fields::add);
+		assertThat(fields).containsExactlyInAnyOrder("count", "points", "design", "options", "chosen", "ready");
+		String theirs = db.sql("select opponent_attacks from casual_match where outcome is null").query(String.class).single();
+		Attacks.Attack[] planned = json.readValue(theirs, Attacks.Attack[].class);
+		Design own = level(4).referenceDesigns().getFirst().design();
+		assertThat(planned).hasSize(2).doesNotHaveDuplicates().allMatch(attacks.on(own)::contains);
+		long seed = db.sql("select seed from casual_match where outcome is null").query(Long.class).single();
+		assertThat(List.of(planned)).as("worked out from what players know").isEqualTo(attacks.bot(own, level(4).known(), 2, seed, 4));
+
+		assertThat(shown.at("/attack/points").asInt()).isEqualTo(20);
+		Object options = json.treeToValue(shown.at("/attack/options"), Object.class);
+		List<?> two = ((List<?>) options).subList(0, 2);
+		JsonNode over = ok(send(match + "/attack", Map.of("attacks", two, "ready", true), player));
+		if (over.get("phase").asString().equals("QUICK")) {
+			db.sql("update casual_match set quick_at = now() - interval '1 hour' where outcome is null").update();
+			over = look(match, player);
+		}
+		assertThat(over.at("/result/you/attacked/hits").size()).isEqualTo(2);
+		assertThat(over.at("/result/you/attacked/hits/0/effect").asString()).isEqualTo(planned[0].effect().name());
+		assertThat(over.at("/result/opponent/attacked/points").asDouble()).isBetween(0.0, 20.0);
+		int expected = (int) Math.round(0.8 * (over.at("/result/you/score/goalPoints").asDouble() + over.at("/result/you/score/costPoints").asDouble()
+				+ over.at("/result/you/score/failurePoints").asDouble()) + over.at("/result/you/attacked/points").asDouble());
+		assertThat(over.at("/result/you/total").asInt()).isEqualTo(expected);
+	}
+
+	/** With nobody else around, the case, its bot, three tests, attacks and a result with real advice. */
+	@Test
+	void everyUpperArenaPlaysFromStartToEnd() throws Exception {
+		for (int arena = 5; arena <= 7; arena++) {
+			UUID guest = account("upper" + arena);
+			reach(guest, balance.ranked().arena(arena).fromRating(), arena);
+			String match = start(guest);
+			Design design = level(arena).referenceDesigns().getFirst().design();
+			assertThat(strings(look(match, guest).at("/picking/from"))).hasSize(10).isSubsetOf(level(arena).offered());
+			pass(match, 31);
+			List<String> picks = design.nodes().stream().map(Design.Node::type).distinct().filter(type -> !balance.ranked().free().contains(type)).toList();
+			ok(send(match + "/pick", Map.of("picks", picks), guest));
+			pass(match, 31);
+			for (int test = 0; test < 3; test++) {
+				assertThat(ok(send(match + "/test", design, guest)).toString()).doesNotContain("\"score\"", "hidden");
+			}
+			refused(send(match + "/test", design, guest), 409, "no_tests");
+			assertThat(ok(send(match + "/submit", design, guest)).get("phase").asString()).isEqualTo("ATTACK");
+			db.sql("update casual_match set attack_at = now() - interval '1 hour' where outcome is null").update();
+			look(match, guest);
+			db.sql("update casual_match set quick_at = now() - interval '1 hour' where outcome is null").update();
+			JsonNode over = look(match, guest);
+			assertThat(over.at("/result/you/score/total").asInt()).isGreaterThanOrEqualTo(85);
+			assertThat(over.at("/result/you/attacked/hits").size()).as("drawn, because nobody chose").isEqualTo(2);
+			assertThat(over.at("/result/review/marks").size()).isEqualTo(design.nodes().size());
+			assertThat(over.at("/result/source/url").asString()).isEqualTo(level(arena).source().url());
+			Set<String> types = new HashSet<>();
+			over.at("/result/opponent/design/nodes").forEach(node -> types.add(node.get("type").asString()));
+			types.removeAll(balance.ranked().free());
+			assertThat(types).hasSizeLessThanOrEqualTo(4).isSubsetOf(level(arena).offered());
+			assertThat(over.at("/result/opponent/overall/cost").asInt()).isLessThanOrEqualTo(level(arena).budget());
+		}
+	}
+
+	@Test
+	void aBotAttacksForASavedDesignAndACloseCallGoesToTheCheaperOne() throws Exception {
+		UUID other = account("other");
+		reach(other, 1250, 4);
+		UUID first = player;
+		player = other;
+		String theirs = attacking();
+		pass(theirs, 0);
+		db.sql("update casual_match set attack_at = now() - interval '1 hour' where outcome is null").update();
+		look(theirs, other);
+		db.sql("update casual_match set quick_at = now() - interval '1 hour' where outcome is null").update();
+		assertThat(look(theirs, other).get("phase").asString()).isEqualTo("OVER");
+		int rating = matches.rating(other);
+
+		player = first;
+		String match = attacking();
+		assertThat(db.sql("select kind from casual_match where outcome is null").query(String.class).single()).isEqualTo("SAVED");
+		assertThat(db.sql("select opponent_attacks is not null from casual_match where outcome is null").query(Boolean.class).single()).isTrue();
+		// The same attacks on the same design leave the same score, and saved designs answer no questions.
+		db.sql("update casual_match set attacks = opponent_attacks, attack_at = now() - interval '1 hour' where outcome is null").update();
+		JsonNode over = look(match, player);
+		assertThat(over.at("/result/reason").asString()).isEqualTo("EVEN");
+		assertThat(over.at("/result/you/total")).isEqualTo(over.at("/result/opponent/total"));
+		assertThat(matches.rating(other)).as("whoever is saved keeps their rating").isEqualTo(rating);
+		refused(send(match + "/attack", Map.of("attacks", List.of(), "ready", false), player), 409, "attacks_final");
+	}
+
+	@Test
+	void noAttacksBeforeArenaFour() throws Exception {
+		reach(player, 1100, 3);
+		String match = start(player);
+		pass(match, 61);
+		refused(send(match + "/attack", Map.of("attacks", List.of(), "ready", false), player), 409, "no_attacks");
+		assertThat(db.sql("select count(*) from casual_match where attack_at is not null").query(Integer.class).single()).isZero();
 	}
 
 	@Test

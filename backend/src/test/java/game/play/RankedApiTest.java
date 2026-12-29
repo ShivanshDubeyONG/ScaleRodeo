@@ -100,7 +100,13 @@ class RankedApiTest {
 
 	private MockHttpServletResponse send(String path, String body, UUID as) throws Exception {
 		var request = post("/api" + path).contentType(MediaType.APPLICATION_JSON).content(body);
-		return web.perform(as == null ? request : request.with(SignedIn.as(as))).andReturn().getResponse();
+		MockHttpServletResponse response = web.perform(as == null ? request : request.with(SignedIn.as(as))).andReturn().getResponse();
+		if (!response.getContentAsString().contains("\"phase\":\"QUICK\"")) {
+			return response;
+		}
+		// A bot was close enough for quick-fire. Its time runs out here, because these tests are about the match before it.
+		db.sql("update casual_match set quick_at = now() - interval '1 hour' where outcome is null").update();
+		return look(path.substring(0, path.lastIndexOf('/')), as);
 	}
 
 	private MockHttpServletResponse look(String path, UUID as) throws Exception {
@@ -132,7 +138,7 @@ class RankedApiTest {
 		String id = startBuilding(player);
 		long seed = db.sql("select seed from casual_match where id = ?::uuid").param(id).query(Long.class).single();
 		Result own = engine.run(best(levelOf(id)), levelOf(id).complete(), seed);
-		db.sql("update casual_match set opponent_rating = rating, opponent_score = ?, opponent_cost = ? where id = ?::uuid")
+		db.sql("update casual_match set kind = 'SAVED', opponent_rating = rating, opponent_score = ?, opponent_cost = ? where id = ?::uuid")
 			.params(own.score().total() + gap, own.overall().cost(), id)
 			.update();
 		return id;

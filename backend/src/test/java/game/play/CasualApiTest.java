@@ -63,6 +63,9 @@ class CasualApiTest {
 	@Autowired
 	private Matches matches;
 
+	@Autowired
+	private QuickFire quickFire;
+
 	private Cookie player;
 
 	@BeforeEach
@@ -121,13 +124,17 @@ class CasualApiTest {
 
 	/** Gives the opponent this result, and submits a reference design. Both numbers are compared with that design's own. */
 	private JsonNode play(int gap, int extraCost) throws Exception {
+		return submit(gap, extraCost, "SAVED").get("result");
+	}
+
+	private JsonNode submit(int gap, int extraCost, String kind) throws Exception {
 		String id = startBuilding();
 		Level level = caseOf(id);
 		Result own = engine.run(level.referenceDesigns().getFirst().design(), level.complete(), seed(id));
-		db.sql("update casual_match set opponent_score = ?, opponent_cost = ? where id = ?::uuid")
-			.params(own.score().total() + gap, own.overall().cost() + extraCost, id)
+		db.sql("update casual_match set opponent_score = ?, opponent_cost = ?, kind = ? where id = ?::uuid")
+			.params(own.score().total() + gap, own.overall().cost() + extraCost, kind, id)
 			.update();
-		return read(send("/" + id + "/submit", reference(id), player)).get("result");
+		return read(send("/" + id + "/submit", reference(id), player));
 	}
 
 	private static void isDecided(JsonNode result, String outcome, String reason) {
@@ -322,6 +329,43 @@ class CasualApiTest {
 	}
 
 	@Test
+	void aBotWithinTwoPointsPlaysQuickFire() throws Exception {
+		assertThat(submit(3, 0, "BOT").get("phase").asString()).isEqualTo("OVER");
+		db.sql("truncate casual_match cascade").update();
+		JsonNode match = submit(-2, 50, "BOT");
+		String id = match.get("id").asString();
+		assertThat(match.get("phase").asString()).isEqualTo("QUICK");
+		assertThat(match.get("result").isNull()).isTrue();
+		assertThat(match.at("/quick/asked").size()).isZero();
+		assertThat(match.at("/opponent/status").asString()).isEqualTo("ANSWERING");
+		send("/" + id + "/submit", reference(id), player).andExpect(status().isConflict()).andExpect(jsonPath("$.issues[0].code").value("submitted"));
+		assertThat(start()).isEqualTo(id);
+
+		// Knowing every answer at once is faster than any bot.
+		for (int question = 0; question < balance.quick().questions(); question++) {
+			db.sql("update casual_match set quick_at = now() - make_interval(secs => ?)").param(quickFire.opensAfterSeconds(question) + 1).update();
+			JsonNode open = show(id);
+			assertThat(open.at("/quick/asked").size()).isEqualTo(question + 1);
+			assertThat(open.toString()).doesNotContain("BOT", "fastest", "opponentAnswers", "answers\"");
+			assertThat(open.at("/quick/asked/" + question + "/right").isNull()).isTrue();
+			assertThat(read(send("/" + id + "/answer", "{\"question\":" + question + ",\"choice\":" + right(id, question) + "}", player))
+				.at("/quick/asked/" + question + "/yours").asInt()).isEqualTo(right(id, question));
+		}
+		db.sql("update casual_match set quick_at = now() - interval '1 hour'").update();
+		JsonNode over = show(id);
+		isDecided(over.get("result"), "WIN", "QUICK");
+		assertThat(over.at("/quick/asked").valueStream().map(asked -> asked.get("point").asString())).containsOnly("YOU");
+		assertThat(over.at("/quick/asked").valueStream().map(asked -> asked.get("theirMs").asInt()))
+			.allMatch(ms -> ms >= 5000 && ms < balance.quick().answerSeconds() * 1000);
+		assertThat(matches.skill(guest())).isEqualTo(balance.casual().startSkill() + balance.casual().skillStep());
+	}
+
+	private int right(String id, int question) {
+		String asked = db.sql("select questions ->> ? from casual_match where id = ?::uuid").params(question, id).query(String.class).single();
+		return quickFire.ask(asked, seed(id)).right();
+	}
+
+	@Test
 	void bothDesignsFaceTheSameFinalTest() throws Exception {
 		String id = startBuilding();
 		Level level = caseOf(id);
@@ -329,7 +373,7 @@ class CasualApiTest {
 		for (String side : List.of("you", "opponent")) {
 			Design design = json.treeToValue(result.get(side).get("design"), Design.class);
 			Result again = engine.run(design, level.complete(), seed(id));
-			assertThat(result.get(side)).isEqualTo(json.valueToTree(MatchController.Side.of(design, again)));
+			assertThat(result.get(side)).isEqualTo(json.valueToTree(new MatchController.Side(design, again.score().total(), again.score(), again.overall(), again.timeline(), null)));
 		}
 		assertThat(result.get("opponent").get("score").get("total").asInt())
 			.isEqualTo(db.sql("select opponent_score from casual_match").query(Integer.class).single());

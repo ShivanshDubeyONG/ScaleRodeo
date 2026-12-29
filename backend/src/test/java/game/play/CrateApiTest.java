@@ -93,9 +93,16 @@ class CrateApiTest {
 	}
 
 	private MockHttpServletResponse send(String path, Object body, UUID as) throws Exception {
-		return web.perform(from(post("/api" + path).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)), as))
+		MockHttpServletResponse response = web
+			.perform(from(post("/api" + path).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)), as))
 			.andReturn()
 			.getResponse();
+		if (!path.endsWith("/submit") || !response.getContentAsString().contains("\"phase\":\"QUICK\"")) {
+			return response;
+		}
+		// A bot was close enough for quick-fire. Its time runs out here, because these tests are about crates.
+		db.sql("update casual_match set quick_at = now() - interval '1 hour' where outcome is null").update();
+		return web.perform(from(get("/api" + path.substring(0, path.lastIndexOf('/'))), as)).andReturn().getResponse();
 	}
 
 	private JsonNode look(String path, UUID as) throws Exception {
@@ -265,7 +272,7 @@ class CrateApiTest {
 		Design design = reference(even);
 		var row = db.sql("select case_id, seed from casual_match where id = ?::uuid").param(id(even)).query().singleRow();
 		Result own = engine.run(design, cases.find(Mode.CASUAL, (String) row.get("case_id")).orElseThrow().complete(), (Long) row.get("seed"));
-		db.sql("update casual_match set opponent_cost = ?, opponent_score = ? where id = ?::uuid")
+		db.sql("update casual_match set opponent_cost = ?, opponent_score = ?, kind = 'SAVED' where id = ?::uuid")
 			.params(own.overall().cost(), own.score().total(), id(even))
 			.update();
 		assertThat(ok(send(even + "/submit", design, guest)).at("/result/outcome").asString()).isEqualTo("DRAW");

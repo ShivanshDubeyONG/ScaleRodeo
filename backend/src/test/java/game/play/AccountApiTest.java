@@ -216,7 +216,7 @@ class AccountApiTest {
 		browser.signUp("asha");
 		assertThat(browser.ok("/api/casual", null).get("open").get("match").asString()).isEqualTo(id);
 		assertThat(browser.ok("/api/casual/" + id, null).get("phase").asString()).isEqualTo("READ");
-		db.sql("update casual_match set outcome = 'WIN', finished_at = now()").update();
+		db.sql("update casual_match set outcome = 'WIN', design = opponent_design, score = 1, cost = 1, finished_at = now()").update();
 		assertThat(browser.profile()).isEqualTo("0 XP, level 1, 0 cleared, 0 stars, [first-casual-win]");
 
 		browser.signOut();
@@ -503,10 +503,10 @@ class AccountApiTest {
 			cleared++;
 			assertThat(browser.profile()).startsWith(xp + " XP, level " + (1 + xp / 50) + ", " + cleared + " cleared, ");
 		}
-		assertThat(browser.profile()).isEqualTo("300 XP, level 7, 10 cleared, 30 stars, [first-clear, three-stars]");
+		assertThat(browser.profile()).isEqualTo("600 XP, level 13, 20 cleared, 60 stars, [first-clear, three-stars]");
 		JsonNode progress = browser.ok("/api/profile", null).get("progress");
-		assertThat(progress.get("levels").asInt()).isEqualTo(15);
-		assertThat(progress.get("mostStars").asInt()).isEqualTo(45);
+		assertThat(progress.get("levels").asInt()).isEqualTo(25);
+		assertThat(progress.get("mostStars").asInt()).isEqualTo(75);
 
 		Browser other = new Browser();
 		other.signUp("other");
