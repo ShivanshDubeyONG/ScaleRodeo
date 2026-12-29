@@ -931,7 +931,7 @@ Started on 2026-12-29, asked for by the owner. Commits and pushes wait for a sep
 
 ## 31. Checkpoint 2: quick-fire
 
-**Already settled:** scores within 2 points, 3 questions about the case, the faster correct answer gets the point. If it stays even, the cheaper design wins, then the faster one, then it is a draw.
+**Already settled:** scores within 2 points, 3 questions about the case, the faster correct answer gets the point. Equal points after all three questions mean a draw. Against a saved design there is no quick-fire: the cheaper design wins, and the same cost is a draw.
 
 **Decided here.** Numbers are in `balance.json`, under `quick`, and the 36 questions in `quick-fire.json`:
 
@@ -958,7 +958,7 @@ Started on 2026-12-29, asked for by the owner. Commits and pushes wait for a sep
 | Hot key | Half as many reads again, all for one record |
 | Slow database | It takes four times as long. Only databases |
 | When they run | The same final test once more, without the failures of the case. The first attack starts a quarter into it and the second at 60%, for 12 seconds each, in the order they were chosen |
-| Points | 10 for each attack, times the share of good answers while it lasts |
+| Points | 10 for each attack, times the share of good answers while it lasts. Both count the same, however much traffic there is meanwhile |
 | Twice the same | Not allowed |
 | Missing ones | Drawn from the match's seed when time is up, so a retry gives the same ones |
 | Done early | Each tap is saved. The Attack button is final, and once both have pressed it nobody waits for the 60 seconds |
@@ -1006,11 +1006,11 @@ A player drops out of an arena 50 points below its line, as before. Every case o
 | 22. Three million followers | Build feeds ahead, but not for the biggest accounts | [High Scalability on Twitter](https://highscalability.com/the-architecture-twitter-uses-to-deal-with-150m-active-users/) | 10 ($280) | 97 ($350), 92 ($500) |
 | 23. Who is near? | An index sorted by place | [Uber](https://www.uber.com/blog/h3/) | 0 ($200) | 97 ($320), 93 ($430) |
 | 24. Two minutes to the toss | A crowd that is known in advance needs servers before it comes | [The New Stack on JioHotstar](https://thenewstack.io/live-streaming-engineering-lessons/) | 47 ($360) | 91 ($390), 96 ($470) |
-| 25. A whole region gone | More of the same place does not help when the place is gone | [AWS](https://aws.amazon.com/blogs/architecture/disaster-recovery-dr-architecture-on-aws-part-iv-multi-site-active-active/) | 24 ($320) | 98 ($460), 86 ($450) |
+| 25. A whole region gone | More of the same place does not help when the place is gone | [Netflix](https://netflixtechblog.com/active-active-for-multi-regional-resiliency-c47719f6685b) | 24 ($320) | 98 ($460), 86 ($450) |
 
 What each level leaves out of its source is in its JSON file, under `simplified`.
 
-**Level 25 has another source than `MVP.md` names, and this waits for the owner.** The InfoQ page shows only a summary of the talk, and Netflix's own articles on it refuse to be read by a tool. So the level uses the fourth part of AWS's articles on disaster recovery, which was read in full. It explains how to run two regions at once. It does not tell the story of one outage, and the level says so.
+**Level 25 has another source than `MVP.md` names, approved by the owner on 2026-12-29.** The InfoQ page shows only a summary of the talk. The level now uses Netflix's own article on the same work, read in full in the Internet Archive's copy from 2014, because the blog refuses to be read by a tool. Its section "Real-life failover" tells of a service in one region that stopped answering, and of the users being sent to the healthy region. Marlowbank's complete loss of power and all times are made up, and the level says so. Background for the region that only starts when needed, and for time against cost: [AWS on running two regions](https://aws.amazon.com/blogs/architecture/disaster-recovery-dr-architecture-on-aws-part-iv-multi-site-active-active/), also read in full.
 
 **Parts for one lesson only,** each offered in one level: Backoff, Backoff with jitter, Key cache, Key store, Load shedder, Confirmed standby, Settings copy, Second storage, CPU autoscaler, Feed builder, Mixed feed builder, Scheduled scaler and Cold region. Simulation still has nine parts.
 
@@ -1020,7 +1020,7 @@ What each level leaves out of its source is in its JSON file, under `simplified`
 
 Run on 2026-12-29, on this computer, with throwaway accounts and databases.
 
-- [x] The whole backend suite on empty PostgreSQL databases: 399 tests, 0 failures. The frontend builds for production.
+- [x] The whole backend suite on empty PostgreSQL databases: 399 tests, 0 failures. The frontend builds for production. Run again after the closeout below: 401 tests, 0 failures.
 - [x] The 23 cases and levels from before Phase 4 give exactly the same results with the new engine.
 - [x] In two separate browser sessions, with real clocks: a live Casual match with 6 seconds offline and back, a player who stays away longer than 30 seconds, and a real tie that went to quick-fire. Both sides still see the same result after a reload.
 - [x] Live Ranked in Arena 4 and in Arena 7, from picking to the attacks and their replay. Forced by SQL: the ratings, the star at Level 5 and shorter waits for reading and picking. The boards were put into the browser's draft.
@@ -1033,7 +1033,7 @@ Run on 2026-12-29, on this computer, with throwaway accounts and databases.
 
 **A rating of 1200 or more** from Phase 3 opens Arena 4 with the update, because that is where its line is. The rating itself does not change.
 
-**Fairness with Big Cache,** equal bots, only one of them owns it, each pair plays from both sides. The rule is at most 55%.
+**Fairness with Big Cache, the baseline check,** equal bots, only one of them owns it, each pair plays from both sides. It compares the designs before any attack, and close scores go to the cheaper one. The rule is at most 55%.
 
 | | Matches | Rate | Matches in which it was picked |
 |---|---|---|---|
@@ -1042,16 +1042,45 @@ Run on 2026-12-29, on this computer, with throwaway accounts and databases.
 | Arena 5, 25 seeds | 150 | 48.3% | 3 |
 | Arena 6, 25 seeds | 150 | 54.3% | 9 |
 | Arena 7, 25 seeds | 150 | 51.0% | 0 |
-| **Arenas 4 to 7** | **600** | **50.9%** | **14** |
+| **Arenas 4 to 7, before attacks** | **600** | **50.9%** | **14** |
 
 With only 150 matches each, a single arena can be off by about 4 points either way. The bots hardly ever pick Big Cache up there, because other parts help more. So this shows that owning it is no advantage for a bot, and says little about a player who finds a use for it.
 
 The 51.0% in section 27, from 3,200 matches on 2026-12-28, stays the number for Arena 3. The upper arenas are new and counted on their own.
 
+**Fairness in Arena 6 with attacks.** Arena 6 came closest to the limit, so it was checked again as a whole match, with the same bots, seeds and swapped sides. Each bot attacks the other's design like a Ranked bot of its strength, and the score is 80% design and 20% attacks. Scores within 2 points count as a draw here. In the game quick-fire decides those, so this leaves out who is better at quick-fire.
+
+| Bots from | Matches | Wins | Losses | Draws | Rate | Big Cache picked in |
+|---|---|---|---|---|---|---|
+| 0 | 50 | 19 | 24 | 7 | 45.0% | 4 |
+| 1550 | 50 | 17 | 16 | 17 | 51.0% | 3 |
+| 1650 | 50 | 21 | 19 | 10 | 52.0% | 2 |
+| **Arena 6 with attacks** | **150** | **57** | **59** | **34** | **49.3%** | **9** |
+
+It is below 55%, so no more seeds were needed and no number was changed. The same run gave the 54.3% from before again. It is part of the normal tests, and `"-Dfairness.attacked=100"` runs it with more seeds.
+
+**Closeout, also on 2026-12-29.** Changes after the first check:
+
+- Both attacks count the same, up to 10 points each. Before, the requests of both were counted together, so the attack in busier seconds counted more.
+- Level 25 uses Netflix's own article. Its two references still score 98 ($460) and 86 ($450), and its start 24.
+- Section 31 now says what `MVP.md` and the game do when quick-fire is level: a draw.
+- One test of a server restart failed once in this closeout, because the server that was still running could see the match in the middle of the test's preparation. The test now hides that. Four real restarts during a live match went as section 30 says.
+
+| Command | Result |
+|---|---|
+| `.\mvnw.cmd test` in `backend`, on empty databases, run in ten parallel parts | 401 tests, 0 failures |
+| `npm run build` in `frontend` | Builds |
+| `FairnessTest` with 25 seeds for Arena 6 | 49.3%, table above |
+| One Ranked match in Arena 4 in two browser sessions, 360 px and 1366 px | 81 to 78. Server, database and both screens show the same after a reload, and the seconds of the replay give the same shares. 100% and 0% survived gave 10 points |
+
+*Forced in that match:* the ratings (1240 and 1250) and the star at Level 5 by SQL, 29 seconds less for each of reading and picking, and the boards of the two reference designs put into the browser's draft. The attacks were chosen by tapping.
+
+*A match from before the change:* one finished by the build of `baf4fcb` and opened with the new one keeps its winner, rating change and totals (79 to 74). Its attack points are worked out again when it is shown, by the new rule, so there the parts can add up to a little more or less than the total. The owner's own database has no such match.
+
 **How to do the check with two people.** Both devices have to be in the same Wi-Fi.
 
 1. Start the app as in `README.md`, and find this computer's address with `ipconfig`.
 2. On both devices, open `http://<address>:8080`. Choose Casual and Play on both within 10 seconds. The match shows the other player.
-3. Build on both. On one, turn Wi-Fi off for about 10 seconds and on again. The other one sees "away" and a countdown. The first one gets the board back.
+3. Build on both. On the phone, use one test and turn the connection off. The laptop shows "away" and a countdown, up to 12 seconds later, because the server has to notice first. Turn the connection on again before the countdown ends. The phone gets the same board and the tests that were left, and the clock has gone on.
 4. Submit on both. Both show the same scores and the same winner, also after a reload.
-5. Play once more and leave one device offline for more than 30 seconds. The other one wins.
+5. Play once more and leave the phone offline until the countdown ends. The laptop wins, and the phone says so once it is back.
