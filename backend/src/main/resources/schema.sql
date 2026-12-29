@@ -68,6 +68,41 @@ alter table casual_match add column if not exists arena int;
 alter table casual_match add column if not exists pick_at timestamptz;
 alter table casual_match add column if not exists picks jsonb;
 
+-- Who the opponent is: LIVE, SAVED, BOT or CHALLENGE. Older matches get theirs from what was known about them.
+alter table casual_match add column if not exists kind text;
+update casual_match set kind = case when bot_tries is not null or saved_from is null then 'BOT' when mode = 'RANKED' then 'SAVED' else 'CHALLENGE' end
+where kind is null;
+alter table casual_match alter column kind set default 'BOT';
+alter table casual_match alter column kind set not null;
+
+-- A live match is two rows, one for each player, that point at each other in rival_match. Both have the same case, seed and
+-- times. The opponent's design and score stay empty until this player may see them. gone_at is since when this player has no
+-- connection. home_arena is the player's own, where the match was played in a lower one. reason is what decided the match.
+alter table casual_match alter column opponent_design drop not null;
+alter table casual_match alter column opponent_score drop not null;
+alter table casual_match alter column opponent_cost drop not null;
+alter table casual_match add column if not exists rival_match uuid references casual_match (id);
+alter table casual_match add column if not exists gone_at timestamptz;
+alter table casual_match add column if not exists tested_at timestamptz;
+alter table casual_match add column if not exists home_arena int;
+alter table casual_match add column if not exists reason text;
+
+-- Quick-fire, only after a close match. It runs from quick_at. questions are ids from quick-fire.json. answers are this
+-- player's, by question, with how long each took. opponent_answers are a bot's from the start, and a live opponent's only at the end.
+alter table casual_match add column if not exists quick_at timestamptz;
+alter table casual_match add column if not exists questions jsonb;
+alter table casual_match add column if not exists answers jsonb;
+alter table casual_match add column if not exists opponent_answers jsonb;
+
+-- The attack phase, from the first arena that has one. It runs from attack_at. attacks are what this player does to the other
+-- design, and attacks_ready is whether that is final. opponent_attacks are a bot's from the start, and a live opponent's only
+-- once attacked says that they ran. From then on both scores are for the whole match, before that only for the design.
+alter table casual_match add column if not exists attack_at timestamptz;
+alter table casual_match add column if not exists attacks jsonb;
+alter table casual_match add column if not exists attacks_ready boolean not null default false;
+alter table casual_match add column if not exists opponent_attacks jsonb;
+alter table casual_match add column if not exists attacked boolean not null default false;
+
 -- The one Supply Crate a player can earn, and the match that earned it. The key refuses a second one. Only the statement that
 -- ends a match writes here, so matches won before this table was there never count. Whoever opened it has what is in it.
 create table if not exists supply_crate (

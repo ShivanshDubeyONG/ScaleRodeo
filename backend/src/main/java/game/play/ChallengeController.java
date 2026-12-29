@@ -24,6 +24,7 @@ import game.play.Errors.Refused;
 import game.play.FriendController.Name;
 import game.play.Friends.Relation;
 import game.play.Matches.Answer;
+import game.play.Matches.Kind;
 import game.play.Matches.Open;
 import game.play.Matches.Rival;
 import game.play.Matches.Shared;
@@ -57,6 +58,8 @@ class ChallengeController {
 
 	private final Matches matches;
 
+	private final Referee referee;
+
 	private final Guests guests;
 
 	private final Accounts accounts;
@@ -73,9 +76,10 @@ class ChallengeController {
 
 	private final JsonMapper json;
 
-	ChallengeController(Matches matches, Guests guests, Accounts accounts, Friends friends, Cases cases, Components components,
+	ChallengeController(Matches matches, Referee referee, Guests guests, Accounts accounts, Friends friends, Cases cases, Components components,
 			Engine engine, Balance balance, JsonMapper json) {
 		this.matches = matches;
+		this.referee = referee;
 		this.guests = guests;
 		this.accounts = accounts;
 		this.friends = friends;
@@ -103,7 +107,7 @@ class ChallengeController {
 		if (guest.equals(shared.guestId())) {
 			throw new Refused("yours", "This is your own challenge. Send the link to a friend.");
 		}
-		Optional<Open> open = matches.open(guest); // first, because this ends a match that is out of time
+		Optional<Open> open = referee.open(guest); // first, because this ends a match that is out of time
 		Optional<UUID> answer = matches.answer(guest, id);
 		if (answer.isPresent() && open.map(Open::match).equals(answer)) {
 			return open.get();
@@ -117,7 +121,7 @@ class ChallengeController {
 		Design design = design(shared);
 		Result result = engine.run(design, level(shared).orElseThrow().complete(), shared.seed());
 		return matches.start(guest, Mode.CASUAL, shared.caseId(), shared.seed(), null, null, new Rival(
-				shared.name() == null ? NAMELESS : shared.name(), null, design, result.score().total(), result.overall().cost(), null, id));
+				Kind.CHALLENGE, shared.name() == null ? NAMELESS : shared.name(), null, design, result.score().total(), result.overall().cost(), null, id));
 	}
 
 	/** Puts it on a friend's list. */

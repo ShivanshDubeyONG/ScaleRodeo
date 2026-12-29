@@ -43,7 +43,7 @@ class ProfileController {
 	 * @param id only in a player's own profile, because it opens the match and works as a challenge
 	 * @param score null if nothing was submitted in time
 	 */
-	record Played(UUID id, Mode mode, String opponent, Outcome outcome, Integer score, int opponentScore, int ratingChange) {
+	record Played(UUID id, Mode mode, String opponent, Outcome outcome, Integer score, Integer opponentScore, int ratingChange) {
 	}
 
 	record Settings(String college, List<Colleges.College> colleges) {
@@ -65,15 +65,18 @@ class ProfileController {
 
 	private final Matches matches;
 
+	private final Referee referee;
+
 	private final Balance balance;
 
-	ProfileController(Accounts accounts, Friends friends, Colleges colleges, Attempts attempts, Levels levels, Matches matches, Balance balance) {
+	ProfileController(Accounts accounts, Friends friends, Colleges colleges, Attempts attempts, Levels levels, Matches matches, Referee referee, Balance balance) {
 		this.accounts = accounts;
 		this.friends = friends;
 		this.colleges = colleges;
 		this.attempts = attempts;
 		this.levels = levels;
 		this.matches = matches;
+		this.referee = referee;
 		this.balance = balance;
 	}
 
@@ -106,7 +109,7 @@ class ProfileController {
 			return new ProfileView(player.name(), relation, true, null, null, null, List.of(), null);
 		}
 		UUID id = player.guestId();
-		matches.open(id); // ends a match that is out of time, so its loss is in here
+		referee.open(id); // ends a match that is out of time, so its loss is in here
 		Progress progress = Progress.of(balance.progress(), levels.all(), attempts.best(id), matches.casualWins(id));
 		Ranked ranked = matches.hasRating(id) ? new Ranked(matches.rating(id), matches.arena(id).number()) : null;
 		return new ProfileView(player.name(), relation, player.hidden(), colleges.nameOf(player.college()), progress, ranked,

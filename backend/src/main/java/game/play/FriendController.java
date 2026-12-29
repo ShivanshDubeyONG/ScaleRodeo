@@ -43,12 +43,15 @@ class FriendController {
 
 	private final Matches matches;
 
+	private final Referee referee;
+
 	private final Colleges colleges;
 
-	FriendController(Friends friends, Accounts accounts, Matches matches, Colleges colleges) {
+	FriendController(Friends friends, Accounts accounts, Matches matches, Referee referee, Colleges colleges) {
 		this.friends = friends;
 		this.accounts = accounts;
 		this.matches = matches;
+		this.referee = referee;
 		this.colleges = colleges;
 	}
 
@@ -79,6 +82,7 @@ class FriendController {
 	@GetMapping("/api/leaderboard/{board:global|friends|college}")
 	BoardView board(@PathVariable Board board) {
 		Shown me = accounts.get(Guests.mustBeSignedIn().guestId());
+		referee.settleLateRanked();
 		return new BoardView(matches.board(board, me.guestId()), me.hidden(), colleges.nameOf(me.college()));
 	}
 }

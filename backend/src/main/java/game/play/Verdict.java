@@ -14,11 +14,28 @@ record Verdict(Outcome outcome, Reason reason) {
 		COST,
 		/** Close scores for the same money. */
 		EVEN,
+		/** The scores were too close, so quick-fire decided. */
+		QUICK,
+		/** Quick-fire was level too. */
+		QUICK_EVEN,
 		/** The player submitted nothing in time. */
-		TIME
-	}
+		TIME,
+		/** The opponent submitted nothing in time. */
+		THEIR_TIME,
+		/** Neither did, and both lose. */
+		BOTH_TIME,
+		/** The player was gone from a live match for too long. */
+		LEFT,
+		/** The opponent was. */
+		THEY_LEFT,
+		/** Both were, since the same moment, and both lose. */
+		BOTH_LEFT;
 
-	static final Verdict TOO_LATE = new Verdict(Outcome.LOSS, Reason.TIME);
+		/** Whether nothing was handed in while there was time. */
+		boolean isLate() {
+			return this == TIME || this == THEIR_TIME || this == BOTH_TIME;
+		}
+	}
 
 	/** @param tieWithin points between the scores up to which the cheaper design wins */
 	static Verdict of(int score, int cost, int theirScore, int theirCost, int tieWithin) {

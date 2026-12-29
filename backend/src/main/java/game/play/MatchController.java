@@ -2,13 +2,12 @@ package game.play;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Stream;
 
 import org.springframework.http.HttpStatus;
@@ -20,10 +19,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import game.engine.Attacks;
+import game.engine.Attacks.Attack;
 import game.engine.Balance;
 import game.engine.Balance.Arena;
 import game.engine.Balance.Badge;
-import game.engine.Balance.BotLevel;
 import game.engine.Component;
 import game.engine.Components;
 import game.engine.Design;
@@ -31,6 +31,7 @@ import game.engine.DesignCheck;
 import game.engine.Engine;
 import game.engine.InvalidDesignException;
 import game.engine.InvalidDesignException.Issue;
+import game.engine.Problem.Effect;
 import game.engine.Result;
 import game.engine.Result.Overall;
 import game.engine.Result.Score;
@@ -41,15 +42,16 @@ import game.play.LevelController.TestResult;
 import game.play.Matches.Match;
 import game.play.Matches.Missed;
 import game.play.Matches.Open;
-import game.play.Matches.Rival;
-import game.play.Matches.Saved;
+import game.play.Matches.Seen;
+import game.play.QuickFire.Reply;
+import game.play.QuickFire.Asked;
+import game.play.QuickFire.Point;
+import game.play.QuickFire.Step;
 import game.play.Verdict.Outcome;
 import game.play.Verdict.Reason;
 import game.problem.Cases;
 import game.problem.Level;
-import game.problem.Levels;
 import game.problem.Mode;
-import game.search.Bot;
 import game.search.Review;
 import game.search.Reviewer;
 import jakarta.servlet.http.HttpServletRequest;
@@ -68,12 +70,16 @@ class MatchController {
 	 * What to know before playing.
 	 *
 	 * @param open the match this player is in, in either mode. Null if there is none
-	 * @param missed the last one, if its time ran out. Otherwise null
+	 * @param missed the last one, if it was lost by being away. Otherwise null
 	 * @param crate the match with a Supply Crate that is still closed, in either mode. Null if there is none
+	 * @param searchSeconds how long the search for a live opponent takes at most
+	 * @param graceSeconds how long a player may be away from a live opponent
 	 * @param picks components to pick before building, 0 if the case comes with them
+	 * @param attacks how many each player chooses for the other design, 0 without an attack phase
+	 * @param attackSeconds for choosing them
 	 * @param standing null in Casual
 	 */
-	record Lobby(Open open, Missed missed, Open crate, int readSeconds, int picks, int pickSeconds, int buildSeconds, int tests, int tieWithin, Standing standing) {
+	record Lobby(Open open, Missed missed, Open crate, int searchSeconds, int graceSeconds, int readSeconds, int picks, int pickSeconds, int buildSeconds, int tests, int tieWithin, int attacks, int attackSeconds, Standing standing) {
 	}
 
 	/**
@@ -88,30 +94,74 @@ class MatchController {
 	}
 
 	enum Phase {
-		READ, PICK, BUILD, OVER
+		/** WAIT is after submitting, until the other one has too. ATTACK is for choosing attacks. QUICK is the quick-fire round after a close match. */
+		READ, PICK, BUILD, WAIT, ATTACK, QUICK, OVER
 	}
 
 	enum Status {
-		READING, PICKING, BUILDING, TESTING, DONE
+		READING, PICKING, BUILDING, TESTING, DONE, ATTACKING, ANSWERING, AWAY
 	}
 
 	/**
 	 * All that a player may know about the other one before the final test.
 	 *
 	 * @param rating null in Casual
+	 * @param msToReturn how long someone who is away has left before the match is lost for them. Null if they are not
 	 */
-	record Opponent(String name, Status status, Integer rating) {
+	record Opponent(String name, Status status, Integer rating, Long msToReturn) {
 	}
 
 	/**
 	 * @param msLeft until this phase ends
+	 * @param connected false if the server hears nothing from this player, though a live match needs that
 	 * @param rating the player's when the match began, null in Casual
 	 * @param arena null in Casual
 	 * @param picking null in a match without it
+	 * @param design what this player submitted, null if nothing yet
+	 * @param attack null unless it is the time to choose attacks
+	 * @param quick null without quick-fire
 	 * @param result null until the match is over
 	 */
-	record MatchView(UUID id, Phase phase, long msLeft, int testsLeft, Integer rating, Integer arena, Picking picking, Opponent opponent,
-			LevelView problem, MatchResult result) {
+	record MatchView(UUID id, Phase phase, long msLeft, boolean connected, int testsLeft, Integer rating, Integer arena, Picking picking, Opponent opponent,
+			LevelView problem, Design design, AttackPhase attack, Quick quick, MatchResult result) {
+	}
+
+	/**
+	 * @param design what the other player built
+	 * @param points of the 100 that surviving the attacks is worth
+	 * @param options every attack it can get
+	 * @param chosen so far
+	 * @param ready whether that is final
+	 */
+	record AttackPhase(int count, int points, Design design, List<Attack> options, List<Attack> chosen, boolean ready) {
+	}
+
+	/** @param ready whether these are final */
+	record Chosen(List<Attack> attacks, boolean ready) {
+	}
+
+	/**
+	 * The quick-fire round.
+	 *
+	 * @param questions how many there will be
+	 * @param open whether the last one in the list takes answers now
+	 * @param asked those that have opened so far
+	 */
+	record Quick(int score, int opponentScore, int questions, boolean open, List<QuickQuestion> asked) {
+	}
+
+	/**
+	 * While a question is open, nothing below {@code yours} is there.
+	 *
+	 * @param yours what this player answered, null if nothing yet
+	 * @param theirs null if they did not answer
+	 */
+	record QuickQuestion(String question, List<String> options, Integer yours, Integer theirs, Integer yourMs, Integer theirMs, Integer right, String why,
+			Point point) {
+	}
+
+	/** @param question counted from 0 */
+	record QuickAnswer(int question, int choice) {
 	}
 
 	/**
@@ -134,15 +184,32 @@ class MatchController {
 	record Picked(List<String> picks) {
 	}
 
-	record Side(Design design, Score score, Overall overall, List<Second> timeline) {
-
-		static Side of(Design design, Result result) {
-			return new Side(design, result.score(), result.overall(), result.timeline());
-		}
+	/**
+	 * @param total what counted, with the attacks if there were any
+	 * @param score of the design alone
+	 * @param attacked null without attacks
+	 */
+	record Side(Design design, int total, Score score, Overall overall, List<Second> timeline, Attacked attacked) {
 	}
 
 	/**
-	 * @param you null if the player submitted nothing in time, and then there is no review either
+	 * How a design did in the test with the attacks.
+	 *
+	 * @param points for surviving, of {@code most}
+	 */
+	record Attacked(List<Hit> hits, double points, int most, Overall overall, List<Second> timeline) {
+	}
+
+	/**
+	 * @param node null for one that hit the traffic
+	 * @param survived share of requests that got a good answer meanwhile
+	 */
+	record Hit(Effect effect, String node, int from, int to, double survived) {
+	}
+
+	/**
+	 * @param you null if the player submitted nothing, and then there is no review either
+	 * @param opponent null if they submitted nothing
 	 * @param badge earned with this match, null if none was
 	 * @param crate the Supply Crate this match earned, null if it earned none
 	 * @param rating null in Casual
@@ -161,8 +228,6 @@ class MatchController {
 
 	private final Engine engine;
 
-	private final Bot bot;
-
 	private final Reviewer reviewer;
 
 	private final Balance balance;
@@ -173,25 +238,36 @@ class MatchController {
 
 	private final Guests guests;
 
-	private final Attempts attempts;
+	private final Opponents opponents;
 
-	private final Levels levels;
+	private final Matchmaker matchmaker;
+
+	private final Referee referee;
+
+	private final QuickFire quickFire;
+
+	private final Attacks attacks;
+
+	private final Live live;
 
 	private final JsonMapper json;
 
-	MatchController(Cases cases, Components components, Engine engine, Bot bot, Reviewer reviewer, Balance balance,
-			Matches matches, Crates crates, Guests guests, Attempts attempts, Levels levels, JsonMapper json) {
+	MatchController(Cases cases, Components components, Engine engine, Reviewer reviewer, Balance balance, Matches matches, Crates crates,
+			Guests guests, Opponents opponents, Matchmaker matchmaker, Referee referee, QuickFire quickFire, Attacks attacks, Live live, JsonMapper json) {
 		this.cases = cases;
 		this.components = components;
 		this.engine = engine;
-		this.bot = bot;
 		this.reviewer = reviewer;
 		this.balance = balance;
 		this.matches = matches;
 		this.crates = crates;
 		this.guests = guests;
-		this.attempts = attempts;
-		this.levels = levels;
+		this.opponents = opponents;
+		this.matchmaker = matchmaker;
+		this.referee = referee;
+		this.quickFire = quickFire;
+		this.attacks = attacks;
+		this.live = live;
 		this.json = json;
 	}
 
@@ -199,20 +275,22 @@ class MatchController {
 	Lobby lobby(@PathVariable Mode mode, HttpServletRequest request) {
 		mayPlay(mode);
 		Balance.Casual rules = balance.casual();
+		int search = balance.live().searchSeconds();
+		int grace = balance.live().graceSeconds();
 		Optional<UUID> guest = guests.find(request);
-		Open open = guest.flatMap(matches::open).orElse(null); // first, because this ends a match that is out of time
+		Open open = guest.flatMap(referee::open).orElse(null); // first, because this ends a match that is out of time
 		Missed missed = guest.flatMap(player -> matches.missed(player, mode)).orElse(null);
 		Open crate = guest.flatMap(crates::waiting).orElse(null);
 		if (mode == Mode.CASUAL) {
-			return new Lobby(open, missed, crate, rules.readSeconds(), 0, 0, rules.buildSeconds(), rules.tests(), rules.tieWithin(), null);
+			return new Lobby(open, missed, crate, search, grace, rules.readSeconds(), 0, 0, rules.buildSeconds(), rules.tests(), rules.tieWithin(), 0, 0, null);
 		}
 		Balance.Ranked ranked = balance.ranked();
 		Arena arena = matches.arena(guest.orElseThrow());
 		Standing standing = new Standing(matches.rating(guest.orElseThrow()), arena.number(),
 				arena.number() == ranked.arenas().size() ? null : (Integer) ranked.arena(arena.number() + 1).fromRating(),
 				arena.number() == 1 ? null : (Integer) ranked.leaveAt(arena), clearFirst(guest.orElseThrow()));
-		return new Lobby(open, missed, crate, rules.readSeconds(), arena.picks(), ranked.pickSeconds(), arena.buildSeconds(), rules.tests(),
-				rules.tieWithin(), standing);
+		return new Lobby(open, missed, crate, search, grace, rules.readSeconds(), arena.picks(), ranked.pickSeconds(), arena.buildSeconds(), arena.tests(),
+				rules.tieWithin(), arena.attacks(), balance.attacks().chooseSeconds(), standing);
 	}
 
 	private static void mayPlay(Mode mode) {
@@ -223,78 +301,48 @@ class MatchController {
 
 	/** The Solo level this player has to clear before Ranked, or null. */
 	private LevelName clearFirst(UUID player) {
-		Level needed = levels.all().stream().filter(level -> level.number() == balance.ranked().afterLevel()).findFirst().orElseThrow();
-		Attempts.Best best = attempts.best(player).get(needed.id());
-		return best != null && best.stars() > 0 ? null : new LevelName(needed.id(), needed.number());
+		Level needed = opponents.clearFirst(player);
+		return needed == null ? null : new LevelName(needed.id(), needed.number());
 	}
 
-	/** Finds an opponent and starts the clock, or goes on with the match this player is in. */
+	/** Comes before a search, which cannot answer with a reason or a cookie. @return the match this player is in, null if there is none */
+	record Joined(Open open) {
+	}
+
+	@PostMapping(path = "/join", consumes = MediaType.APPLICATION_JSON_VALUE)
+	Joined join(@PathVariable Mode mode, HttpServletRequest request, HttpServletResponse response) {
+		mayPlay(mode);
+		UUID guest = guests.findOrCreate(request, response);
+		Optional<Open> open = referee.open(guest);
+		if (open.isEmpty()) {
+			mustBeFree(guest, mode);
+		}
+		return new Joined(open.orElse(null));
+	}
+
+	private void mustBeFree(UUID guest, Mode mode) {
+		opponents.mustBeOpen(guest, mode);
+		if (matchmaker.isElsewhere(guest, mode)) {
+			throw new Refused("searching", "You are looking for a match in another tab. Stop that one first.");
+		}
+	}
+
+	UUID maySearch(Mode mode, HttpServletRequest request) {
+		mayPlay(mode);
+		UUID guest = guests.find(request).orElseThrow(() -> new Refused("not_joined", "Start from the lobby."));
+		mustBeFree(guest, mode);
+		return guest;
+	}
+
+	/** Starts against a saved design or a bot at once, without a search. Or goes on with the match this player is in. */
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
 	Open start(@PathVariable Mode mode, HttpServletRequest request, HttpServletResponse response) {
 		mayPlay(mode);
 		UUID guest = guests.findOrCreate(request, response);
-		Optional<Open> open = matches.open(guest);
-		if (open.isPresent()) {
-			return open.get();
-		}
-		LevelName needed = mode == Mode.RANKED ? clearFirst(guest) : null;
-		if (needed != null) {
-			throw new Refused("not_open", "Get a star at Solo Level " + needed.number() + " first. Then Ranked opens.");
-		}
-		long seed = ThreadLocalRandom.current().nextLong();
-		Integer rating = mode == Mode.RANKED ? matches.rating(guest) : null;
-		Arena arena = mode == Mode.RANKED ? matches.arena(guest) : null;
-		Level level = next(guest, mode, arena);
-		Rival rival = (rating == null ? Optional.<Rival>empty() : saved(guest, level, seed, rating))
-			.orElseGet(() -> bot(guest, level, seed, rating, arena));
-		return matches.start(guest, mode, level.id(), seed, rating, arena, rival);
-	}
-
-	/**
-	 * The first case this player has not had yet, or else the one from longest ago. So none comes twice in a row, as long as
-	 * there are two.
-	 *
-	 * @param arena null in Casual
-	 */
-	private Level next(UUID guest, Mode mode, Arena arena) {
-		List<String> played = matches.playedCases(guest, mode);
-		return cases.of(mode)
-			.stream()
-			.filter(level -> arena == null || level.chapter() == arena.number())
-			.min(Comparator.comparingInt(level -> played.indexOf(level.id())))
-			.orElseThrow();
-	}
-
-	/** What another player submitted for this case, tested again with the traffic of this match. */
-	private Optional<Rival> saved(UUID guest, Level level, long seed, int rating) {
-		for (Saved saved : matches.saved(guest, level.id(), rating)) {
-			Design design = saved(saved.design());
-			// The case may have changed since it was played.
-			if (DesignCheck.all(design, withVariant(level).known(), components).isEmpty()) {
-				Result result = engine.run(design, level.complete(), seed);
-				return Optional.of(new Rival(saved.name(), saved.rating(), design, result.score().total(), result.overall().cost(), null,
-						saved.match()));
-			}
-		}
-		return Optional.empty();
-	}
-
-	/**
-	 * A bot gets what a player gets: the case, the same components and as many picks. It cannot see what the player picks.
-	 *
-	 * @param rating the player's, null in Casual
-	 * @param arena null in Casual
-	 */
-	private Rival bot(UUID guest, Level level, long seed, Integer rating, Arena arena) {
-		Balance.Casual rules = balance.casual();
-		Random random = new Random(seed);
-		String name = rules.names().get(random.nextInt(rules.names().size()));
-		int within = balance.ranked().botWithin();
-		Integer botRating = rating == null ? null : (Integer) Math.max(0, rating + random.nextInt(-within, within + 1));
-		BotLevel strength = botRating == null ? rules.botFor(matches.skill(guest)) : arena.botFor(botRating);
-		Design design = bot.play(level.startingDesign(), level.known(), arena == null ? 0 : arena.picks(), balance.ranked().free(), seed, strength);
-		Result result = engine.run(design, level.complete(), seed);
-		return new Rival(name, botRating, design, result.score().total(), result.overall().cost(), strength.most(), null);
+		return referee.open(guest).orElseGet(() -> {
+			opponents.mustBeOpen(guest, mode);
+			return opponents.fallback(guest, mode, () -> true).orElseThrow();
+		});
 	}
 
 	@GetMapping("/{id}")
@@ -320,7 +368,7 @@ class MatchController {
 		}
 		if (!matches.pick(match, picks)) {
 			Match now = find(mode, id, request);
-			throw phase(now) == Phase.BUILD ? new Refused("picks_final", "Picking is over. Build with the parts you have.") : refusal(now);
+			throw phase(now) == Phase.BUILD || phase(now) == Phase.WAIT ? new Refused("picks_final", "Picking is over. Build with the parts you have.") : refusal(now);
 		}
 		return view(find(mode, id, request));
 	}
@@ -338,11 +386,6 @@ class MatchController {
 		return new Variant(components.find(balance.crate().gives()), balance.crate().insteadOf());
 	}
 
-	/** For a design from someone who may have had the variant. */
-	private Level withVariant(Level level) {
-		return level.offering(Stream.concat(level.offered().stream(), Stream.of(balance.crate().gives())).toList());
-	}
-
 	private boolean usesVariant(String design) {
 		return design != null && saved(design).nodes().stream().anyMatch(node -> node.type().equals(balance.crate().gives()));
 	}
@@ -355,7 +398,7 @@ class MatchController {
 	/** What the player picked. When the time is up, whatever is missing is drawn from the rest, the same after every reload. */
 	private List<String> picks(Match match) {
 		List<String> picks = match.picks() == null ? new ArrayList<>() : new ArrayList<>(List.of(json.readValue(match.picks(), String[].class)));
-		if (phase(match) == Phase.BUILD || phase(match) == Phase.OVER) {
+		if (match.toBuildMs() <= 0 || match.isOver()) {
 			List<String> others = new ArrayList<>(pool(fullLevel(match)));
 			others.removeAll(basic(picks));
 			Collections.shuffle(others, new Random(match.seed()));
@@ -373,6 +416,7 @@ class MatchController {
 		if (!matches.takeTest(match)) {
 			throw refusal(find(mode, id, request));
 		}
+		live.changed(match);
 		Result result = engine.run(design, level.known(), match.seed());
 		return new TestResult(result.overall(), result.timeline());
 	}
@@ -384,12 +428,63 @@ class MatchController {
 		Level level = level(match);
 		DesignCheck.require(design, level.known(), components);
 		Result result = engine.run(design, level.complete(), match.seed());
-		int score = result.score().total();
-		int cost = result.overall().cost();
-		if (!matches.finish(match, design, score, cost, verdict(match, score, cost).outcome())) {
+		if (!referee.submit(match, design, result.score().total(), result.overall().cost())) {
 			throw refusal(find(mode, id, request));
 		}
+		live.changed(match);
 		return view(find(mode, id, request));
+	}
+
+	/**
+	 * Keeps what the player has chosen so far, so it is still there after a reload. When the time is up, that counts, and what
+	 * is missing is drawn. Being ready is final, and sending the same again then does no harm.
+	 */
+	@PostMapping("/{id}/attack")
+	MatchView attack(@PathVariable Mode mode, @PathVariable UUID id, @RequestBody Chosen chosen, HttpServletRequest request) {
+		Match match = find(mode, id, request);
+		boolean attacking = phase(match) == Phase.ATTACK;
+		if (!attacking && !match.attacked()) {
+			throw match.isOver() ? refusal(match) : new Refused("no_attacks", "It is not the time to attack.");
+		}
+		int most = referee.count(match);
+		List<Attack> wanted = chosen.attacks();
+		if (wanted == null || wanted.size() > most || new HashSet<>(wanted).size() < wanted.size() || (chosen.ready() && wanted.size() < most)
+				|| !attacks.on(matches.design(match.opponentDesign())).containsAll(wanted)) {
+			throw new Refused(HttpStatus.UNPROCESSABLE_CONTENT, "bad_attacks", "Choose " + most + " different attacks on the other design.");
+		}
+		boolean taken = attacking && referee.attack(match, wanted, chosen.ready());
+		Match now = find(mode, id, request);
+		if (!taken && !(now.attacksReady() && matches.attacks(now.attacks()).equals(wanted))) {
+			throw new Refused("attacks_final", "Your attacks are final.");
+		}
+		if (chosen.ready()) {
+			live.changed(now);
+		}
+		else {
+			live.changedFor(now); // the opponent only gets to know when they are final, and never which
+		}
+		return view(now);
+	}
+
+	/** The first answer to a question is final. A second one changes nothing, so sending it again does no harm. */
+	@PostMapping("/{id}/answer")
+	MatchView answer(@PathVariable Mode mode, @PathVariable UUID id, @RequestBody QuickAnswer answer, HttpServletRequest request) {
+		Match match = find(mode, id, request);
+		if (phase(match) != Phase.QUICK) {
+			throw match.isOver() ? refusal(match) : new Refused("no_quick", "There is no question to answer now.");
+		}
+		Balance.Quick rules = balance.quick();
+		if (answer.question() < 0 || answer.question() >= rules.questions()
+				|| answer.choice() < 0 || answer.choice() >= quickFire.ask(matches.questions(match).get(answer.question()), match.seed()).options().size()) {
+			throw new Refused(HttpStatus.UNPROCESSABLE_CONTENT, "bad_answer", "Choose one of the answers.");
+		}
+		boolean taken = matches.answerQuick(match, answer.question(), answer.choice(), quickFire.opensAfterSeconds(answer.question()), rules.answerSeconds());
+		Match now = find(mode, id, request);
+		if (!taken && !matches.answers(now.answers()).containsKey(answer.question())) {
+			throw new Refused("not_open", "This question is not open.");
+		}
+		live.changedFor(now); // not the opponent, who may only know once the question is closed
+		return view(now);
 	}
 
 	/** Opens the Supply Crate this match earned. A second time shows what was in it again. */
@@ -402,10 +497,10 @@ class MatchController {
 		return view(match);
 	}
 
-	private Match find(Mode mode, UUID id, HttpServletRequest request) {
+	Match find(Mode mode, UUID id, HttpServletRequest request) {
 		mayPlay(mode);
 		return guests.find(request)
-			.flatMap(guest -> matches.find(guest, id))
+			.flatMap(guest -> referee.find(guest, id))
 			.filter(match -> match.mode() == mode)
 			.orElseThrow(() -> new Refused(HttpStatus.NOT_FOUND, "no_match", "There is no such match here. Only its own player can open it."));
 	}
@@ -425,14 +520,25 @@ class MatchController {
 		if (match.isOver()) {
 			return Phase.OVER;
 		}
+		if (match.isQuick()) {
+			return Phase.QUICK;
+		}
+		if (match.isAttacking()) {
+			return Phase.ATTACK;
+		}
 		if (match.toBuildMs() <= 0) {
-			return Phase.BUILD;
+			return match.design() == null ? Phase.BUILD : Phase.WAIT;
 		}
 		return match.hasPicking() && match.toPickMs() <= 0 ? Phase.PICK : Phase.READ;
 	}
 
-	private Verdict verdict(Match match, int score, int cost) {
-		return Verdict.of(score, cost, match.opponentScore(), match.opponentCost(), balance.casual().tieWithin());
+	/** Matches from before Phase 4 did not keep what decided them, but it follows from the rest. */
+	private Reason reason(Match match) {
+		if (match.reason() != null) {
+			return Reason.valueOf(match.reason());
+		}
+		return match.design() == null ? Reason.TIME
+				: Verdict.of(match.score(), match.cost(), match.opponentScore(), match.opponentCost(), balance.casual().tieWithin()).reason();
 	}
 
 	private static Refused refusal(Match now) {
@@ -442,6 +548,7 @@ class MatchController {
 		return switch (phase(now)) {
 			case READ -> new Refused("reading", "Read the case first. " + (now.hasPicking() ? "Picking" : "Building") + " starts in a moment.");
 			case PICK -> new Refused("picking", "Pick your parts first. Building starts in a moment.");
+			case WAIT, ATTACK, QUICK -> new Refused("submitted", "Your design is in. It is final.");
 			default -> new Refused("no_tests", "You have no tests left. Submit when you are ready.");
 		};
 	}
@@ -449,38 +556,91 @@ class MatchController {
 	private MatchView view(Match match) {
 		Phase phase = phase(match);
 		// The review stays with the player's own parts, but the page also draws the other design.
-		Level shown = phase == Phase.OVER ? fullLevel(match) : level(match);
-		if (phase == Phase.OVER && (usesVariant(match.design()) || usesVariant(match.opponentDesign()))) {
-			shown = withVariant(shown);
+		boolean both = phase == Phase.OVER || phase == Phase.ATTACK;
+		Level shown = both ? fullLevel(match) : level(match);
+		if (both && (usesVariant(match.design()) || usesVariant(match.opponentDesign()))) {
+			shown = opponents.withVariant(shown);
 		}
 		long msLeft = switch (phase) {
 			case READ -> match.hasPicking() ? match.toPickMs() : match.toBuildMs();
 			case PICK -> match.toBuildMs();
-			case BUILD -> Math.max(0, match.toEndMs());
+			case BUILD, WAIT -> Math.max(0, match.toEndMs());
+			case ATTACK -> Math.max(0, balance.attacks().chooseSeconds() * 1000L - match.attackMs());
+			case QUICK -> quickFire.step(match.quickMs()).msLeft();
 			case OVER -> 0;
 		};
 		Picking picking = match.hasPicking() ? new Picking(most(match), pool(fullLevel(match)), picks(match),
 				crates.hasOpened(match.guestId()) ? variant() : null) : null;
-		return new MatchView(match.id(), phase, msLeft, match.testsLeft(), match.rating(), match.arena(), picking,
-				new Opponent(match.opponent(), status(match, phase), match.opponentRating()), LevelView.of(shown, components, null),
+		return new MatchView(match.id(), phase, msLeft, match.goneMs() == null, match.testsLeft(), match.rating(), match.arena(), picking,
+				opponent(match, phase), LevelView.of(shown, components, null), phase == Phase.WAIT || phase == Phase.ATTACK ? saved(match.design()) : null, attack(match, phase), quick(match),
 				phase == Phase.OVER ? result(match, level(match)) : null);
+	}
+
+	private AttackPhase attack(Match match, Phase phase) {
+		if (phase != Phase.ATTACK) {
+			return null;
+		}
+		Design theirs = saved(match.opponentDesign());
+		return new AttackPhase(referee.count(match), balance.attacks().points(), theirs, attacks.on(theirs), matches.attacks(match.attacks()), match.attacksReady());
+	}
+
+	/** An open question is there without its answer, or anything that the opponent did with it. */
+	private Quick quick(Match match) {
+		if (!match.isQuick()) {
+			return null;
+		}
+		Map<Integer, Reply> yours = matches.answers(match.answers());
+		Map<Integer, Reply> theirs = matches.answers(match.isLive() && !match.isOver() ? matches.seen(match.rivalMatch()).answers() : match.opponentAnswers());
+		Step step = match.isOver() ? new Step(balance.quick().questions() - 1, false, 0) : quickFire.step(match.quickMs());
+		List<String> ids = matches.questions(match);
+		List<QuickQuestion> asked = new ArrayList<>();
+		for (int i = 0; i <= step.question(); i++) {
+			Asked question = quickFire.ask(ids.get(i), match.seed());
+			Reply mine = yours.get(i);
+			Integer choice = mine == null ? null : (Integer) mine.choice();
+			if (question != null && i == step.question() && step.open()) {
+				asked.add(new QuickQuestion(question.question(), question.options(), choice, null, null, null, null, null, null));
+			}
+			else if (question != null) {
+				Reply other = theirs.get(i);
+				asked.add(new QuickQuestion(question.question(), question.options(), choice, other == null ? null : (Integer) other.choice(),
+						mine == null ? null : (Integer) mine.ms(), other == null ? null : (Integer) other.ms(), question.right(), question.why(),
+						QuickFire.point(question.right(), mine, other)));
+			}
+		}
+		return new Quick(match.score(), match.opponentScore(), balance.quick().questions(), step.open(), asked);
 	}
 
 	/** Worked out again from the saved designs, which always gives the same. */
 	private MatchResult result(Match match, Level level) {
-		Design theirs = saved(match.opponentDesign());
-		RatingChange rating = ratingChange(match);
-		Side opponent = Side.of(theirs, engine.run(theirs, level.complete(), match.seed()));
-		if (match.design() == null) {
-			return new MatchResult(Verdict.TOO_LATE.outcome(), Verdict.TOO_LATE.reason(), null, opponent, null, level.lesson(),
-					level.source(), null, null, rating);
+		Design theirs = match.opponentDesign() == null ? null : saved(match.opponentDesign());
+		Side opponent = theirs == null ? null
+				: side(match, theirs, engine.run(theirs, level.complete(), match.seed()), match.opponentScore(), match.attacks(), level);
+		Side you = null;
+		Review review = null;
+		if (match.design() != null) {
+			Design design = saved(match.design());
+			Result result = engine.run(design, level.complete(), match.seed());
+			you = side(match, design, result, match.score(), match.opponentAttacks(), level);
+			review = reviewer.review(design, level.complete(), match.seed(), result);
 		}
-		Design design = saved(match.design());
-		Result result = engine.run(design, level.complete(), match.seed());
-		Verdict verdict = verdict(match, match.score(), match.cost());
-		return new MatchResult(verdict.outcome(), verdict.reason(), Side.of(design, result), opponent,
-				reviewer.review(design, level.complete(), match.seed(), result), level.lesson(), level.source(), badge(match),
-				crates.openedFrom(match.id()).map(opened -> new Crate(opened ? variant() : null)).orElse(null), rating);
+		return new MatchResult(Outcome.valueOf(match.outcome()), reason(match), you, opponent, review, level.lesson(), level.source(), badge(match),
+				crates.openedFrom(match.id()).map(opened -> new Crate(opened ? variant() : null)).orElse(null), ratingChange(match));
+	}
+
+	private Side side(Match match, Design design, Result result, int total, String against, Level level) {
+		Attacked attacked = null;
+		if (match.attacked()) {
+			List<Attack> all = matches.attacks(against);
+			Result run = attacks.run(design, level.complete(), match.seed(), all);
+			List<Hit> hits = new ArrayList<>();
+			for (int i = 0; i < all.size(); i++) {
+				int from = attacks.from(i, level.seconds());
+				hits.add(new Hit(all.get(i).effect(), all.get(i).node(), from, from + balance.attacks().lastsSeconds(), attacks.survived(run, i)));
+			}
+			attacked = new Attacked(hits, attacks.points(run), balance.attacks().points(), run.overall(), run.timeline());
+		}
+		return new Side(design, total, result.score(), result.overall(), result.timeline(), attacked);
 	}
 
 	private RatingChange ratingChange(Match match) {
@@ -488,11 +648,11 @@ class MatchController {
 			return null;
 		}
 		int after = match.rating() + match.ratingChange();
-		return new RatingChange(match.rating(), after, match.arena(), balance.ranked().arenaAt(match.arena(), after).number());
+		return new RatingChange(match.rating(), after, match.homeArena(), balance.ranked().arenaAt(match.homeArena(), after).number());
 	}
 
 	private String badge(Match match) {
-		if (!match.countsForCasual() || !Outcome.WIN.name().equals(match.outcome())) {
+		if (!match.countsForCasual() || match.design() == null || !Outcome.WIN.name().equals(match.outcome())) {
 			return null;
 		}
 		int win = matches.casualWinNumber(match);
@@ -505,10 +665,32 @@ class MatchController {
 			.orElse(null);
 	}
 
-	/** What the opponent seems to be doing. The seed decides when, so it is the same after a reload. */
+	private Opponent opponent(Match match, Phase phase) {
+		if (!match.isLive() || phase == Phase.OVER) {
+			return new Opponent(match.opponent(), status(match, phase), match.opponentRating(), null);
+		}
+		Seen seen = matches.seen(match.rivalMatch());
+		if (seen.goneMs() != null) {
+			return new Opponent(match.opponent(), Status.AWAY, match.opponentRating(), Math.max(0, balance.live().graceSeconds() * 1000L - seen.goneMs()));
+		}
+		Status status = switch (phase) {
+			case READ -> Status.READING;
+			case PICK -> Status.PICKING;
+			case QUICK -> Status.ANSWERING;
+			case ATTACK -> seen.attacksReady() ? Status.DONE : Status.ATTACKING;
+			default -> seen.in() ? Status.DONE
+					: seen.testedMs() != null && seen.testedMs() < balance.casual().testingSeconds() * 1000L ? Status.TESTING : Status.BUILDING;
+		};
+		return new Opponent(match.opponent(), status, match.opponentRating(), null);
+	}
+
+	/** What an opponent who is not live seems to be doing. The seed decides when, so it is the same after a reload. */
 	private Status status(Match match, Phase phase) {
 		if (match.isChallenge()) {
 			return Status.DONE; // the player knows that this design was there before
+		}
+		if (phase == Phase.QUICK) {
+			return Status.ANSWERING;
 		}
 		if (phase != Phase.BUILD) {
 			return phase == Phase.READ ? Status.READING : phase == Phase.PICK ? Status.PICKING : Status.DONE;
@@ -521,8 +703,9 @@ class MatchController {
 		if (now >= done) {
 			return Status.DONE;
 		}
-		for (int test = 1; test <= rules.tests(); test++) {
-			double from = done * test / (rules.tests() + 1);
+		int tests = match.arena() == null ? rules.tests() : balance.ranked().arena(match.arena()).tests();
+		for (int test = 1; test <= tests; test++) {
+			double from = done * test / (tests + 1);
 			if (now >= from && now < from + rules.testingSeconds()) {
 				return Status.TESTING;
 			}
