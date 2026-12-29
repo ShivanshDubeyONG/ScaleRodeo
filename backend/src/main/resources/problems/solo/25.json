@@ -53,11 +53,11 @@
     ]
   },
   "source": {
-    "title": "Disaster Recovery (DR) Architecture on AWS, Part IV: Multi-site Active/Active, by Seth Eliot, Amazon Web Services",
-    "url": "https://aws.amazon.com/blogs/architecture/disaster-recovery-dr-architecture-on-aws-part-iv-multi-site-active-active/"
+    "title": "Active-Active for Multi-Regional Resiliency, by Ruslan Meshenberg, Naresh Gopalani and Luke Kosewski, Netflix",
+    "url": "https://netflixtechblog.com/active-active-for-multi-regional-resiliency-c47719f6685b"
   },
-  "lesson": "More servers in the same place protect you from a broken server, not from losing the place. For that you need a second region with its own copy of the data, and a router that notices and sends everyone there. If it runs all the time it takes over in seconds, and it can share the work on normal days. If it only starts when needed it is cheaper, and people wait while it starts.",
-  "simplified": "The article compares ways to use two regions at once: write everywhere, write in one region, or give each record a home region. The more that runs all the time, the less time and data you lose, and the more it costs. Here writes always go to the first region while it is there, reads are shared, and when the region is gone the second one takes writes too. Moving back and joining the changes afterwards is free, which it is not in real life. The article says how to do it, and does not tell the story of one breakdown. The region that starts when needed is based on the cheaper strategies it mentions. The company, the traffic, the outage, start times, capacities and prices are made up.",
+  "lesson": "More servers in the same place protect you from a broken server, not from losing the place. For that you need a second region with its own copy of the data, and a router that sends everyone there. Netflix needed this soon after building it: most of one service stopped answering in one region, so they sent the users to the healthy region and repaired the first one in peace. A region that runs all the time takes over in seconds and shares the work on normal days. One that only starts when needed is cheaper, and people wait while it starts.",
+  "simplified": "At Netflix no region was lost. One service in one region stopped answering, and people decided to move the traffic. The article even calls losing a whole region extremely unlikely. The complete power loss at Marlowbank is made up, and so are its 25 seconds and every other time here. Here the router notices by itself. At Netflix both regions take writes and copy them to each other. Here writes go to the first region while it is there, and moving back and joining the changes afterwards is free, which it is not in real life. The region that only starts when needed is not in the article. It is the cheaper choice that cloud providers describe for the same problem. The company, the traffic, capacities and prices are made up.",
   "referenceDesigns": [
     {
       "name": "Two regions that both work",
