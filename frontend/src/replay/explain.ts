@@ -1,17 +1,16 @@
 import type { ComponentSecond, Design, Rules, Second } from '../api.ts'
 import { answers } from '../board/PartCard.tsx'
-import { copied, lastId, holdsPeople, holdsTasks, isCache, nodeName, recordsOf, STATES, unitOf, whole } from '../names.ts'
+import { copied, holdsPeople, holdsTasks, isCache, isDatabase, isHelper, isIndex, isPacer, isRegion, isStandby, isWorker, lastId, limitsCallers, list, nodeName, recordsOf, serversOf, STATES, unitOf, whole } from '../names.ts'
 
 const unit = (c: ComponentSecond) => unitOf(c.type)
 const total = (some: ComponentSecond[], what: (c: ComponentSecond) => number) => some.reduce((sum, c) => sum + what(c), 0)
 const percent = (share: number) => `${Math.round(share * 100)}%`
-const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 const seconds = (n: number) => `${n} ${n === 1 ? 'second' : 'seconds'}`
 
 /** The component to look at: the one that loses the most, or else the fullest. */
 export function worstOf(moment: Second): ComponentSecond {
   // A long line or a busy worker is doing its job, so they only come up when something is lost.
-  const quiet = (c: ComponentSecond) => c.type === 'worker' || holdsTasks(c.type) || holdsPeople(c.type)
+  const quiet = (c: ComponentSecond) => isWorker(c.type) || holdsTasks(c.type) || holdsPeople(c.type)
   return [...moment.components]
     .filter((c) => c.errors > 0 || !quiet(c))
     .sort((a, b) => b.errors - a.errors || b.load - a.load)[0] ?? moment.components[0]
@@ -19,11 +18,16 @@ export function worstOf(moment: Second): ComponentSecond {
 
 /** One component's second in words. */
 export function describe(design: Design, c: ComponentSecond, rules: Rules): string {
+  if (isHelper(c.type)) return `${nodeName(design, c.id)}, ${c.state === 'DOWN' ? 'down' : 'at work'}. It gets no requests.`
   const start = `${nodeName(design, c.id)}, ${STATES[c.state].toLowerCase()}. ${whole(c.received)} ${unit(c)} arrive`
+  if (c.limited !== null && !limitsCallers(c.type)) return `${start}. ${whole(c.limited)} of them can wait and are turned away, so there is room for the rest.`
   if (c.limited !== null) return `${start}. ${whole(c.limited)} of them are turned away, because one caller sent more than its share.`
   const { line, shard } = c
   return [
     line ? `${start}, ${whole(line.letIn)} ${holdsPeople(c.type) ? 'get in' : 'are started'}.` : `${start}, it can handle ${whole(c.capacity)}.`,
+    c.size !== null && `It counts for ${serversOf(c.size)} now.`,
+    c.behindSeconds !== null && c.behindSeconds >= 0.1 && `It is ${c.behindSeconds.toFixed(1)} seconds behind the database.`,
+    c.apart !== null && `${whole(c.apart)} writes are only on the other database.`,
     shard && !rules.move && !rules.busiest && !rules.uniqueIds && `It has records ${recordsOf(shard)} and so on.`,
     shard && rules.busiest && shard.busiest >= 1 && `${whole(shard.busiest)} of them are for the busiest one.`,
     shard && rules.move && (shard.inUse ? shard.copied < 1 && `It has only ${copied(shard)} of its records.` : `It has ${copied(shard)} of its records and is still copying.`),
@@ -50,7 +54,7 @@ function lost(design: Design, moment: Second, rules: Rules, worst: ComponentSeco
 
 /** What several databases have to do with it, if anything. */
 function wrongPlace(design: Design, moment: Second, rules: Rules): string | undefined {
-  if (moment.old < 1 || moment.components.some((c) => c.behindSeconds)) return undefined
+  if (moment.old < 1 || moment.components.some((c) => c.behindSeconds || c.apart)) return undefined
   const databases = moment.components.filter((c) => c.type === 'database')
   const missing = databases.filter((c) => c.shard?.inUse && c.shard.copied < 1)
   if (missing.length) return `${list(missing.map((c) => nodeName(design, c.id)))} took over with only ${copied(missing[0].shard!)} of the records. ${whole(moment.old)} reads asked for one that was left behind.`
@@ -92,12 +96,56 @@ function stampede(design: Design, moment: Second, rules: Rules): string | undefi
     : `${start} and all ask for it: ${queries} queries at once.`
 }
 
+/** What the parts for breakdowns and big systems make of this second, if that is the news. */
+function bigNews(design: Design, moment: Second, worst: ComponentSecond): string | undefined {
+  const all = moment.components
+  const down = all.filter((c) => c.state === 'DOWN')
+  const region = all.find((c) => isRegion(c.type))
+  const name = (c: ComponentSecond) => nodeName(design, c.id)
+  const here = all.filter((c) => !isRegion(c.type) && !isPacer(c.type) && c.type !== 'global-router' && c.type !== 'cdn')
+  if (here.length > 2 && down.length === here.length && here.every((c) => c.state === 'DOWN')) {
+    const gone = 'The first region is gone, with everything in it.'
+    if (!region) return `${gone} Nothing is anywhere else, so ${whole(moment.failed)} requests fail.`
+    if (region.received < 1) return `${gone} ${name(region)} does not answer yet. ${whole(moment.failed)} requests fail.`
+    return `${gone} ${name(region)} answers ${whole(region.received)} requests${moment.failed >= 1 ? `, and ${whole(moment.failed)} still fail` : ', and nobody notices'}.`
+  }
+  const storage = down.find((c) => c.type === 'object-storage')
+  const servers = all.filter((c) => c.type === 'app-server')
+  if (storage && servers.length && servers.every((c) => c.state === 'DOWN')) return `${name(storage)} is down, and every server went down with it, because they need it to work. ${whole(moment.failed)} requests fail.`
+
+  if (moment.twice >= 1) {
+    const forgot = all.find((c) => c.type === 'key-cache')
+    return `${whole(moment.twice)} writes are done a second time. ${forgot ? `${name(forgot)} lost what it knew when it went down.` : 'Their first answer got lost, and nothing here remembers that they were done.'}`
+  }
+  const split = all.find((c) => c.apart !== null && c.apart >= 1)
+  if (split && moment.old >= 1) return `The databases took different writes, and ${whole(split.apart!)} still have to be sorted out. ${whole(moment.old)} answers miss something.`
+  if (split) return `The databases cannot reach each other, and both take writes. ${whole(split.apart!)} are only on one side by now.`
+
+  const behind = all.filter((c) => isIndex(c.type) || isStandby(c.type)).sort((a, b) => (b.behindSeconds ?? 0) - (a.behindSeconds ?? 0))[0]
+  if (moment.old >= 1 && behind?.behindSeconds) return `${name(behind)} cannot copy new writes fast enough. It is ${behind.behindSeconds.toFixed(1)} seconds behind, so ${whole(moment.old)} answers miss what is new.`
+
+  const standby = all.find((c) => isStandby(c.type) && c.received >= 1)
+  const main = down.find((c) => isDatabase(c.type))
+  if (standby && main && moment.failed < 1) return `${name(main)} is down. ${name(standby)} does its work.`
+
+  if (worst.errors < 1 || worst.load > 1 || worst.state === 'DOWN') return undefined
+  if (worst.type === 'circuit-breaker') return `${name(worst)} stopped asking the database, because it answers badly. ${whole(worst.errors)} requests get an error at once, and the servers stay free for the rest.`
+  if (isDatabase(worst.type) && !worst.ids) {
+    const confirms = all.find((c) => c.type === 'confirmed-standby')
+    return `${name(worst)} is up, but part of the servers cannot reach it.${confirms ? ` Neither can ${name(confirms)}, so it refuses writes.` : ''} ${whole(worst.errors)} queries failed.`
+  }
+  if (worst.type === 'global-router') return `${name(worst)} has not noticed yet that nobody answers there. ${whole(worst.errors)} requests failed.`
+  return undefined
+}
+
 /** Puts one second of the server's timeline into words. */
 export function explain(design: Design, moment: Second, rules: Rules): string {
   const worst = worstOf(moment)
   const name = nodeName(design, worst.id)
   const down = moment.components.find((c) => c.state === 'DOWN')
   const without = down ? `${nodeName(design, down.id)} is down. ` : ''
+  const big = bigNews(design, moment, worst)
+  if (big) return big
   if (worst.state === 'DOWN') return `${name} is down. ${whole(worst.errors)} ${unit(worst)} failed.`
   const lostInLine = lost(design, moment, rules, worst)
   if (lostInLine) return without + lostInLine
@@ -112,7 +160,7 @@ export function explain(design: Design, moment: Second, rules: Rules): string {
     // A server waiting on something slow has room for less, so the slow one is the real problem.
     const normal = rules.offered.find((c) => c.type === worst.type)?.capacity ?? worst.capacity
     const slowest = moment.components
-      .filter((c) => isCache(c.type) || ['database', 'nosql-database', 'read-replica', 'object-storage'].includes(c.type))
+      .filter((c) => isCache(c.type) || ['database', 'nosql-database', 'read-replica', 'object-storage'].includes(c.type) || isIndex(c.type) || isStandby(c.type))
       .sort((a, b) => b.delayMs - a.delayMs)[0]
     const stuck = worst.type === 'app-server' && worst.capacity < normal * 0.9 && slowest?.delayMs > 100
     const arrive = `${whole(worst.received)} ${unit(worst)} arrive, it can handle ${whole(worst.capacity)}.`
@@ -120,6 +168,10 @@ export function explain(design: Design, moment: Second, rules: Rules): string {
       ? `${name} is stuck waiting for ${nodeName(design, slowest.id)}. ${arrive}`
       : worst.received > worst.capacity ? `${name} is overloaded. ${arrive}` : `${name} is still catching up.`)
     const hot = stuck ? slowest : worst
+    const scaler = worst.size !== null && moment.components.find((c) => c.type.endsWith('scaler') && c.state !== 'DOWN')
+    // Requests that wait for an answer from elsewhere fill a server, and its processor has nothing to do.
+    if (scaler && scaler.type === 'cpu-autoscaler' && worst.capacity < normal * worst.size! * 0.9) return `${line} It is full of requests that only wait, so its processor has little to do and ${nodeName(design, scaler.id)} adds nothing.`
+    if (scaler && !stuck) return `${line} ${worst.size === rules.offered.find((c) => c.type === scaler.type)?.special?.scaling?.most ? 'There are no more servers to add.' : `${nodeName(design, scaler.id)} has ${serversOf(worst.size!)} for each one, and new ones take a while to start.`}`
     if (rules.busiest && hot.shard && hot.shard.busiest >= 1) {
       const others = moment.components.filter((c) => c.shard?.inUse && c.type === 'database' && c.id !== hot.id)
       return `${line} ${hot === worst ? 'It' : nodeName(design, hot.id)} has what everyone wants.${others.length ? ` The others are ${fullness(others)} full.` : ''}`
@@ -132,7 +184,7 @@ export function explain(design: Design, moment: Second, rules: Rules): string {
   const shards = moment.components.filter((c) => c.shard && c.type === 'database')
   if (moment.late >= 1 && rules.move && shards.every((c) => c.shard!.inUse && c.shard!.copied === 1) && worst.delayMs <= rules.delayLimitMs) return `${without}Every record is copied. ${whole(moment.late)} requests for the ones that moved were held for a second, and now go to their new database.`
   // Nobody waits for a worker, so it is never why an answer is late.
-  const slow = moment.components.find((c) => c.type !== 'worker' && c.delayMs > rules.delayLimitMs)
+  const slow = moment.components.find((c) => !isWorker(c.type) && c.delayMs > rules.delayLimitMs)
   if (moment.late >= 1 && slow) return `${without}${nodeName(design, slow.id)} takes ${whole(slow.delayMs)} ms to answer, so answers are late.`
   if (moment.late >= 1 && rules.distanceMs > 0) {
     const cdn = moment.components.find((c) => c.type === 'cdn')
@@ -151,12 +203,14 @@ export function explain(design: Design, moment: Second, rules: Rules): string {
   }
   const queue = moment.components.find((c) => holdsTasks(c.type) && c.waiting >= 1)
   if (queue) {
-    const pace = total(moment.components, (c) => (c.type === 'worker' ? c.capacity : 0))
+    const pace = total(moment.components, (c) => (isWorker(c.type) ? c.capacity : 0))
     const growing = queue.received > pace
     return `${without}${whole(queue.received)} tasks arrive and the workers can take ${whole(pace)}. ${whole(queue.waiting)} wait in ${nodeName(design, queue.id)}${growing ? ', and it keeps filling up' : ', and it is emptying'}.`
   }
   const copying = shards.filter((c) => !c.shard!.inUse)
   if (copying.length) return `${without}${list(copying.map((c) => nodeName(design, c.id)))} ${copying.length > 1 ? 'have' : 'has'} ${copied(copying[0].shard!)} of the records. Until the switch, the old databases answer everything and make the copies as well.`
+  const shedder = moment.components.find((c) => c.type === 'load-shedder' && c.limited)
+  if (shedder) return `${without}There is too much to do. ${nodeName(design, shedder.id)} turns away ${whole(moment.limited)} requests that can wait, so the important ones get through.`
   if (moment.limited >= 1) return `${without}One caller sends far too much. The ${nodeName(design, moment.components.find((c) => c.limited)!.id)} turns away ${whole(moment.limited)} of its requests, and nobody else notices.`
   if (down) {
     const alone = !moment.components.some((c) => c.type === down.type && c.state !== 'DOWN')

@@ -15,6 +15,8 @@ const FAMILIES: Record<string, Family> = {
   'app-server': 'compute',
   worker: 'compute',
   'id-generator': 'compute',
+  'circuit-breaker': 'protection',
+  'health-check': 'protection',
   database: 'storage',
   'nosql-database': 'storage',
   cache: 'storage',
@@ -28,6 +30,26 @@ const FAMILIES: Record<string, Family> = {
   'api-gateway': 'protection',
   'waiting-room': 'protection',
   'fair-queue': 'protection',
+  'search-index': 'storage',
+  'geo-index': 'storage',
+  autoscaler: 'compute',
+  'cpu-autoscaler': 'compute',
+  'scheduled-scaler': 'compute',
+  'global-router': 'traffic',
+  'second-region': 'storage',
+  'cold-region': 'storage',
+  'standby-database': 'storage',
+  'confirmed-standby': 'storage',
+  'second-storage': 'storage',
+  'stream-processor': 'compute',
+  backoff: 'protection',
+  'jitter-backoff': 'protection',
+  'key-cache': 'storage',
+  'key-store': 'storage',
+  'load-shedder': 'protection',
+  'settings-copy': 'storage',
+  'feed-builder': 'storage',
+  'mixed-feed-builder': 'storage',
 }
 
 export const familyOf = (type: string): Family => FAMILIES[type] ?? 'compute'
@@ -702,6 +724,58 @@ const ApiGateway: Drawing = ({ state }) => {
   )
 }
 
+/** A fuse box with a big switch in its hand. The switch falls once things go wrong. */
+const CircuitBreaker: Drawing = ({ state }) => {
+  const p = paint(state, PINK)
+  const off = state === 'STRUGGLING' || state === 'DOWN'
+  return (
+    <>
+      <Smoke state={state} />
+      <Arm d="M64 146 Q30 150 34 182" fill={p.shade} />
+      <Feet fill={p.feet} xs={[74, 134]} />
+      <rect x={54} y={52} width={132} height={154} rx={18} fill={p.base} />
+      <path d="M57 160 H183 V188 Q183 203 168 203 H72 Q57 203 57 188Z" fill={p.shade} stroke="none" />
+      <rect x={70} y={168} width={100} height={24} rx={6} fill={gear(state, '#2b3f78')} strokeWidth={6} />
+      <path d="M86 174 v12 M104 174 v12 M136 174 v12 M154 174 v12" stroke={gear(state, '#ffe06a', OFF.light)} strokeWidth={6} />
+      <path d="M126 14 L100 48 H116 L108 76 L140 38 H122Z" fill={gear(state, '#ffd02e', OFF.light)} strokeWidth={6} />
+      <Eyes state={state} y={108} apart={26} size={[16, 18]} lid={p.shade} />
+      <Mouth state={state} y={136}><path d="M104 134 Q120 150 136 134" fill="none" /></Mouth>
+      <Sweat state={state} x={72} y={86} />
+      <rect x={190} y={112} width={30} height={76} rx={8} fill={gear(state, '#2b3f78')} />
+      <path d={off ? 'M205 150 L224 186' : 'M205 150 L224 100'} strokeWidth={19} />
+      <path d={off ? 'M205 150 L224 186' : 'M205 150 L224 100'} stroke={gear(state, '#e8453c', OFF.light)} strokeWidth={8} />
+      <circle cx={off ? 224 : 224} cy={off ? 186 : 100} r={12} fill={gear(state, '#e8453c', OFF.light)} strokeWidth={6} />
+      <circle cx={34} cy={186} r={15} fill={p.hand} />
+    </>
+  )
+}
+
+/** A nurse who listens to every server, again and again. */
+const HealthCheck: Drawing = ({ state }) => {
+  const p = paint(state, PINK)
+  const steel = gear(state, '#5b7fc4')
+  return (
+    <>
+      <Smoke state={state} />
+      <Arm d="M74 158 Q40 158 38 184" fill={p.shade} />
+      <Arm d="M166 158 Q200 150 204 124" fill={p.shade} />
+      <Feet fill={p.feet} xs={[82, 128]} width={32} />
+      <path d="M64 124 Q64 70 120 70 Q176 70 176 124 V178 Q176 206 150 206 H90 Q64 206 64 178Z" fill={p.base} />
+      <path d="M67 158 H173 V178 Q173 203 150 203 H90 Q67 203 67 178Z" fill="#FFFFFF" stroke="none" />
+      <path d="M70 74 Q72 30 120 30 Q168 30 170 74 Q120 54 70 74Z" fill="#FFFFFF" />
+      <path d="M120 36 v22 M109 47 h22" stroke={gear(state, '#e8453c', OFF.shade)} strokeWidth={9} />
+      <Eyes state={state} y={108} apart={24} size={[16, 19]} lid={p.shade} />
+      <Mouth state={state} y={138}><path d="M104 134 Q120 154 136 134Z" fill="#6B1F3C" strokeWidth={6} /></Mouth>
+      <Sweat state={state} x={172} y={86} />
+      <path d="M88 156 Q92 188 120 188 Q148 188 152 156" fill="none" stroke={steel} strokeWidth={8} />
+      <path d="M152 170 Q196 182 206 116" fill="none" stroke={steel} strokeWidth={8} />
+      <circle cx={206} cy={102} r={17} fill={gear(state, '#c9d8f5', OFF.light)} strokeWidth={6} />
+      <circle cx={204} cy={126} r={14} fill={p.hand} />
+      <circle cx={38} cy={188} r={15} fill={p.hand} />
+    </>
+  )
+}
+
 /** A doorman behind a velvet rope. */
 const WaitingRoom: Drawing = ({ state }) => {
   const p = paint(state, PINK)
@@ -761,6 +835,364 @@ const FairQueue: Drawing = ({ state }) => {
   )
 }
 
+const GREEN: Paint = { base: '#4cc75f', shade: '#2f9e45', feet: '#1b6b3a', light: '#a6f2b8', hand: '#74dc84' }
+const BLUE: Paint = { base: '#4C8DFF', shade: '#2F62D9', feet: '#1C3C8F', light: '#A9CBFF', hand: '#8DBBFF' }
+
+/** A round body with room for a hat behind the face and something in its right hand. */
+const figure = (own: Paint, hat: (state: State, p: Paint) => ReactNode, item: (state: State, p: Paint) => ReactNode): Drawing => ({ state }) => {
+  const p = paint(state, own)
+  return (
+    <>
+      <Smoke state={state} />
+      <Arm d="M64 146 Q32 150 34 182" fill={p.shade} />
+      <Arm d="M176 146 Q206 150 204 172" fill={p.shade} />
+      <Feet fill={p.feet} xs={[76, 132]} />
+      <path d="M56 112 Q56 62 120 62 Q184 62 184 112 V178 Q184 206 156 206 H84 Q56 206 56 178Z" fill={p.base} />
+      <path d="M59 164 H181 V178 Q181 203 156 203 H84 Q59 203 59 178Z" fill={p.shade} stroke="none" />
+      {hat(state, p)}
+      <Eyes state={state} y={116} apart={24} size={[16, 19]} lid={p.shade} />
+      <Mouth state={state} y={146}><path d="M104 142 Q120 160 136 142" fill="none" /></Mouth>
+      <Sweat state={state} x={70} y={90} />
+      <circle cx={34} cy={186} r={15} fill={p.hand} />
+      {item(state, p)}
+      <circle cx={204} cy={178} r={14} fill={p.hand} />
+    </>
+  )
+}
+
+const cap = (colour: string) => (state: State) => (
+  <>
+    <path d="M64 78 Q66 34 120 34 Q174 34 176 78 Q120 60 64 78Z" fill={gear(state, colour)} />
+    <path d="M54 82 Q120 58 186 82 Q166 96 120 90 Q74 96 54 82Z" fill={gear(state, INK, OFF.feet)} />
+  </>
+)
+
+/** Drawers full of cards on its head, and a magnifying glass: it knows where every word is. */
+const drawers = (state: State) => (
+  <>
+    <rect x={60} y={24} width={120} height={56} rx={8} fill={gear(state, '#C98A4B', OFF.light)} />
+    <path d="M62 52 H178 M120 26 V78" fill="none" strokeWidth={6} />
+    <path d="M82 39 h16 M142 39 h16 M82 66 h16 M142 66 h16" stroke={gear(state, '#ffe06a', OFF.feet)} strokeWidth={7} />
+  </>
+)
+
+const SearchIndex = figure(GREEN, drawers, (state) => (
+  <>
+    <path d="M204 176 L198 138" strokeWidth={19} />
+    <path d="M204 176 L198 138" stroke={gear(state, '#C98A4B', OFF.light)} strokeWidth={8} />
+    <circle cx={194} cy={110} r={28} fill={gear(state, '#c9f1ff', OFF.light)} />
+    <path d="M178 106 q4 -12 16 -13" fill="none" stroke="#FFFFFF" strokeWidth={6} />
+  </>
+))
+
+const pin = (x: number, y: number, state: State) => (
+  <>
+    <path d={`M${x} ${y + 44} Q${x - 26} ${y + 14} ${x - 22} ${y - 4} A22 22 0 0 1 ${x + 22} ${y - 4} Q${x + 26} ${y + 14} ${x} ${y + 44}Z`} fill={gear(state, '#e8453c')} />
+    <circle cx={x} cy={y - 2} r={8} fill="#FFFFFF" strokeWidth={5} />
+  </>
+)
+
+/** A folded map in its hand and a pin on its head. */
+const GeoIndex = figure(GREEN, (state) => <g transform="translate(0 -4)">{pin(120, 32, state)}</g>, (state) => (
+  <g transform="rotate(6 200 146)" strokeWidth={6}>
+    <path d="M168 120 L190 112 L212 120 L234 112 V168 L212 176 L190 168 L168 176Z" fill={gear(state, '#fff2b0', '#eef2f8')} />
+    <path d="M190 112 V168 M212 120 V176" fill="none" strokeWidth={4} />
+    <path d="M174 156 Q188 136 200 148 T228 132" fill="none" stroke={gear(state, '#2f7bff', OFF.feet)} strokeWidth={5} />
+  </g>
+))
+
+/** A stage manager who sends servers on and off. What it goes by is in its hand. */
+const manager = (item: (state: State) => ReactNode) => figure(BLUE, cap('#ffd02e'), (state) => (
+  <>
+    {item(state)}
+    <g strokeWidth={5}>
+      <rect x={82} y={174} width={18} height={18} rx={4} fill={gear(state, '#ffd02e', OFF.light)} />
+      <rect x={111} y={174} width={18} height={18} rx={4} fill={gear(state, '#ffd02e', OFF.light)} />
+      <rect x={140} y={174} width={18} height={18} rx={4} fill="none" strokeDasharray="5 6" />
+    </g>
+  </>
+))
+
+/** A gauge with the needle up. */
+const Autoscaler = manager((state) => (
+  <>
+    <path d="M168 154 A32 32 0 0 1 232 154Z" fill="#FFFFFF" strokeWidth={6} />
+    <path d="M178 146 A24 24 0 0 1 200 130" fill="none" stroke={gear(state, '#45cf72', OFF.base)} strokeWidth={8} />
+    <path d="M208 131 A24 24 0 0 1 222 146" fill="none" stroke={gear(state, '#e8453c', OFF.feet)} strokeWidth={8} />
+    <path d="M200 150 L212 134" strokeWidth={6} />
+  </>
+))
+
+/** A chip. */
+const CpuAutoscaler = manager((state) => (
+  <>
+    <path d="M186 106 v-10 M200 106 v-10 M214 106 v-10 M186 164 v-10 M200 164 v-10 M214 164 v-10 M176 120 h-10 M176 140 h-10 M224 120 h10 M224 140 h10" strokeWidth={6} />
+    <rect x={176} y={106} width={48} height={48} rx={7} fill={gear(state, '#38c172', OFF.light)} />
+    <rect x={189} y={119} width={22} height={22} rx={4} fill={gear(state, '#a6f2b8', OFF.base)} strokeWidth={5} />
+  </>
+))
+
+/** A calendar with one day marked. */
+const ScheduledScaler = manager((state) => (
+  <g transform="rotate(6 200 134)" strokeWidth={6}>
+    <rect x={172} y={108} width={56} height={54} rx={7} fill="#FFFFFF" />
+    <path d="M172 124 V115 Q172 108 179 108 H221 Q228 108 228 115 V124Z" fill={gear(state, '#e8453c')} />
+    <path d="M186 102 v10 M214 102 v10" />
+    <circle cx={207} cy={143} r={9} fill={gear(state, '#ffd02e', OFF.light)} strokeWidth={5} />
+    <path d="M182 136 h8 M182 149 h8" strokeWidth={5} />
+  </g>
+))
+
+/** A signpost between two parts of the world. */
+const GlobalRouter: Drawing = ({ state }) => {
+  const p = paint(state, { base: '#ff9a1f', shade: '#e0740a', feet: '#9c4a06', light: '#ffc061', hand: '#ffb84f' })
+  return (
+    <>
+      <Arm d="M62 154 Q34 158 34 184" fill={p.shade} />
+      <Arm d="M178 154 Q206 158 206 184" fill={p.shade} />
+      <path d="M120 80 V18" strokeWidth={21} />
+      <path d="M120 80 V18" stroke={gear(state, '#C98A4B', OFF.light)} strokeWidth={9} />
+      <path d="M126 16 H198 L218 32 L198 48 H126Z" fill={gear(state, '#2f7bff')} />
+      <path d="M114 44 H42 L22 60 L42 76 H114Z" fill={gear(state, '#FFFFFF', OFF.light)} />
+      <Smoke state={state} />
+      <Feet fill={p.feet} xs={[78, 130]} />
+      <circle cx={120} cy={142} r={65} fill={p.base} />
+      <path d="M58 160 Q120 216 182 160 Q170 204 120 204 Q70 204 58 160Z" fill={p.shade} stroke="none" />
+      <path d="M72 100 Q92 92 96 108 Q90 122 74 118 Q66 128 58 126 M184 128 Q166 122 162 106 Q170 98 172 104 M100 186 Q112 172 130 180 Q136 194 124 206" fill="none" stroke={p.light} strokeWidth={8} />
+      <Eyes state={state} y={134} apart={23} size={[16, 19]} lid={p.shade} />
+      <Mouth state={state} y={164}><path d="M104 160 Q120 176 136 160" fill="none" /></Mouth>
+      <Sweat state={state} x={176} y={112} />
+      <circle cx={34} cy={188} r={15} fill={p.hand} />
+      <circle cx={206} cy={188} r={15} fill={p.hand} />
+    </>
+  )
+}
+
+/** A block of houses: servers and data in one. */
+const region = (roof: (state: State) => ReactNode): Drawing => ({ state }) => {
+  const p = paint(state, GREEN)
+  const lit = gear(state, '#ffe14d', OFF.light)
+  const window = (x: number, y: number) => <rect x={x} y={y} width={15} height={17} rx={3} fill={lit} strokeWidth={5} />
+  return (
+    <>
+      <Smoke state={state} />
+      <Feet fill={p.feet} xs={[72, 136]} />
+      <rect x={22} y={104} width={60} height={102} rx={8} fill={p.shade} />
+      <rect x={158} y={90} width={60} height={116} rx={8} fill={p.shade} />
+      {window(34, 120)}
+      {window(34, 150)}
+      {window(34, 180)}
+      {window(192, 106)}
+      {window(192, 138)}
+      {window(192, 170)}
+      <rect x={62} y={52} width={116} height={154} rx={12} fill={p.base} />
+      <path d="M65 166 H175 V194 Q175 203 166 203 H74 Q65 203 65 194Z" fill={p.shade} stroke="none" />
+      <path d="M106 206 V184 Q106 172 120 172 Q134 172 134 184 V206Z" fill={gear(state, INK, OFF.feet)} />
+      {roof(state)}
+      <Eyes state={state} y={106} apart={25} size={[16, 19]} lid={p.shade} />
+      <Mouth state={state} y={138}><path d="M104 134 Q120 152 136 134" fill="none" /></Mouth>
+      <Sweat state={state} x={166} y={78} />
+    </>
+  )
+}
+
+const SecondRegion = region((state) => (
+  <>
+    <path d="M120 50 V14" strokeWidth={9} />
+    <path d="M122 14 H162 L152 26 L162 38 H122Z" fill={gear(state, '#2f7bff')} strokeWidth={6} />
+    <path d="M56 52 H184" strokeWidth={17} />
+    <path d="M58 52 H182" stroke={gear(state, '#a6f2b8', OFF.light)} strokeWidth={6} />
+  </>
+))
+
+/** Asleep under a nightcap until someone needs it. */
+const ColdRegion = region((state) => (
+  <>
+    <path d="M62 62 Q70 14 128 16 Q176 18 200 52 Q168 42 178 62Z" fill={gear(state, '#8fb8ff', OFF.light)} />
+    <circle cx={202} cy={56} r={11} fill="#FFFFFF" strokeWidth={6} />
+    <path d="M56 62 H184" strokeWidth={21} />
+    <path d="M58 62 H182" stroke="#FFFFFF" strokeWidth={9} />
+  </>
+))
+
+/** The database with a sash: it is ready to take over. */
+const second = (badge: (state: State) => ReactNode): Drawing => ({ state }) => (
+  <>
+    <Database state={state} />
+    <path d="M58 156 Q120 190 182 156" fill="none" strokeWidth={23} />
+    <path d="M58 156 Q120 190 182 156" fill="none" stroke={gear(state, '#2f7bff')} strokeWidth={11} />
+    {badge(state)}
+  </>
+)
+
+const StandbyDatabase = second((state) => (
+  <>
+    <circle cx={120} cy={176} r={19} fill={gear(state, '#ffd02e', OFF.light)} strokeWidth={6} />
+    <path d="M113 170 Q120 162 127 170 Q127 176 113 185 H128" fill="none" strokeWidth={5} />
+  </>
+))
+
+/** Two ticks: a write counts once both have it. */
+const ConfirmedStandby = second((state) => (
+  <>
+    <rect x={90} y={158} width={60} height={34} rx={9} fill={gear(state, '#ffd02e', OFF.light)} strokeWidth={6} />
+    <path d="M99 174 l6 7 l11 -13 M122 174 l6 7 l11 -13" fill="none" stroke={gear(state, '#1b6b3a', OFF.feet)} strokeWidth={6} />
+  </>
+))
+
+/** Object storage with a second bucket in front. */
+const SecondStorage: Drawing = ({ state }) => {
+  const p = paint(state, { ...GREEN, base: '#8fe6a5', shade: '#56c97a' })
+  return (
+    <>
+      <ObjectStorage state={state} />
+      <path d="M156 158 L164 204 Q166 212 174 212 H210 Q218 212 220 204 L228 158Z" fill={p.base} />
+      <rect x={150} y={148} width={84} height={16} rx={8} fill={p.light} />
+      <path d="M182 180 Q192 170 201 180 Q200 188 182 199 H203" fill="none" strokeWidth={6} />
+    </>
+  )
+}
+
+/** The worker with a belt that brings the tasks along. */
+const StreamProcessor: Drawing = ({ state }) => (
+  <>
+    <Worker state={state} />
+    <rect x={84} y={188} width={148} height={28} rx={14} fill={gear(state, '#17aeb0', OFF.feet)} />
+    {[104, 142, 180, 212].map((x) => <circle key={x} cx={x} cy={202} r={5} fill={gear(state, '#a5f3ee', OFF.light)} strokeWidth={4} />)}
+    <rect x={116} y={162} width={26} height={24} rx={5} fill={gear(state, '#ffd02e', OFF.light)} strokeWidth={6} />
+    <rect x={160} y={162} width={26} height={24} rx={5} fill="#FFFFFF" strokeWidth={6} />
+  </>
+)
+
+/** An hourglass on its head: wait before you try again. */
+const hourglass = (state: State) => (
+  <>
+    <path d="M92 22 H148 L124 48 L148 74 H92 L116 48Z" fill="#FFFFFF" />
+    <path d="M102 28 H138 L122 44 H118Z M120 54 L136 70 H104Z" fill={gear(state, '#ffd02e', OFF.base)} stroke="none" />
+    <path d="M86 20 H154 M86 76 H154" strokeWidth={13} />
+  </>
+)
+
+
+/** Three steps, each longer than the one before. */
+const Backoff = figure(PINK, hourglass, (state) => (
+  <g strokeWidth={6}>
+    <rect x={170} y={104} width={60} height={62} rx={8} fill="#FFFFFF" />
+    <path d="M180 118 h10 M180 135 h22 M180 152 h38" stroke={gear(state, '#ee5486', OFF.feet)} strokeWidth={9} />
+  </g>
+))
+
+/** Dice: everyone waits for a different time. */
+const JitterBackoff = figure(PINK, hourglass, (state) => (
+  <g strokeWidth={6}>
+    <rect x={166} y={126} width={36} height={36} rx={8} fill="#FFFFFF" transform="rotate(-14 184 144)" />
+    <rect x={194} y={98} width={36} height={36} rx={8} fill={gear(state, '#ffd02e', OFF.light)} transform="rotate(12 212 116)" />
+    <g fill={INK} stroke="none">
+      <circle cx={176} cy={138} r={4} />
+      <circle cx={184} cy={144} r={4} />
+      <circle cx={192} cy={150} r={4} />
+      <circle cx={206} cy={109} r={4} />
+      <circle cx={219} cy={123} r={4} />
+    </g>
+  </g>
+))
+
+const key = (x: number, y: number, state: State) => (
+  <g transform={`rotate(24 ${x} ${y})`}>
+    <path d={`M${x} ${y + 12} V${y + 52} M${x} ${y + 36} h13 M${x} ${y + 50} h13`} fill="none" strokeWidth={17} />
+    <circle cx={x} cy={y} r={16} fill={gear(state, '#ffd02e', OFF.light)} />
+    <path d={`M${x} ${y + 12} V${y + 52} M${x} ${y + 36} h13 M${x} ${y + 50} h13`} fill="none" stroke={gear(state, '#ffd02e', OFF.light)} strokeWidth={6} />
+    <circle cx={x} cy={y} r={5} fill="#FFFFFF" strokeWidth={5} />
+  </g>
+)
+
+/** The cache with a key: it remembers which ones it has seen. */
+const KeyCache: Drawing = ({ state }) => (
+  <>
+    <Cache state={state} />
+    {key(206, 146, state)}
+  </>
+)
+
+/** A safe. What is in it survives a restart. */
+const KeyStore: Drawing = ({ state }) => {
+  const p = paint(state, GREEN)
+  return (
+    <>
+      <Smoke state={state} />
+      <Arm d="M58 142 Q28 146 32 180" fill={p.shade} />
+      <Feet fill={p.feet} xs={[70, 138]} />
+      <rect x={48} y={48} width={144} height={158} rx={16} fill={p.shade} />
+      <rect x={64} y={64} width={112} height={126} rx={10} fill={p.base} />
+      <path d="M54 88 v20 M54 146 v20" stroke={p.feet} strokeWidth={12} />
+      <Eyes state={state} y={98} apart={24} size={[15, 18]} lid={p.shade} />
+      <Mouth state={state} y={126}><path d="M106 124 Q120 138 134 124" fill="none" /></Mouth>
+      <circle cx={120} cy={164} r={18} fill={gear(state, '#e6ecf8', OFF.light)} strokeWidth={6} />
+      <path d="M120 150 V178 M106 164 H134" strokeWidth={5} />
+      <Sweat state={state} x={74} y={70} />
+      <circle cx={32} cy={184} r={15} fill={p.hand} />
+      {key(210, 134, state)}
+    </>
+  )
+}
+
+/** A captain with a lifebelt: whoever matters most stays on board. */
+const LoadShedder = figure(PINK, (state) => (
+  <>
+    <path d="M70 60 Q72 26 120 26 Q168 26 170 60Z" fill="#FFFFFF" />
+    <path d="M62 76 Q120 54 178 76 V60 Q120 42 62 60Z" fill={gear(state, '#2b3f78', OFF.feet)} />
+    <circle cx={120} cy={50} r={8} fill={gear(state, '#ffd02e', OFF.light)} strokeWidth={5} />
+  </>
+), (state) => (
+  <>
+    <circle cx={200} cy={140} r={24} fill="none" strokeWidth={27} />
+    <circle cx={200} cy={140} r={24} fill="none" stroke="#FFFFFF" strokeWidth={14} />
+    <circle cx={200} cy={140} r={24} fill="none" stroke={gear(state, '#e8453c')} strokeWidth={14} strokeDasharray="19 18.7" strokeLinecap="butt" />
+  </>
+))
+
+const cog = (x: number, y: number, r: number, fill: string) => (
+  <>
+    {[0, 45, 90, 135].map((turn) => <path key={turn} d={`M${x} ${y - r - 6} V${y + r + 6}`} strokeWidth={17} transform={`rotate(${turn} ${x} ${y})`} />)}
+    {[0, 45, 90, 135].map((turn) => <path key={turn} d={`M${x} ${y - r - 6} V${y + r + 6}`} stroke={fill} strokeWidth={6} transform={`rotate(${turn} ${x} ${y})`} />)}
+    <circle cx={x} cy={y} r={r} fill={fill} strokeWidth={6} />
+    <circle cx={x} cy={y} r={r * 0.4} fill="#FFFFFF" strokeWidth={5} />
+  </>
+)
+
+/** A cog on its head and the settings in its hand. */
+const SettingsCopy = figure(GREEN, (state) => cog(120, 46, 21, gear(state, '#5b7fc4', OFF.light)), (state) => (
+  <g transform="rotate(7 202 138)">
+    <rect x={172} y={104} width={56} height={64} rx={7} fill="#FFFFFF" strokeWidth={6} />
+    <path d="M182 122 H218 M182 138 H218 M182 154 H218" strokeWidth={5} />
+    <g fill={gear(state, '#2f7bff')} strokeWidth={4}>
+      <circle cx={192} cy={122} r={6} />
+      <circle cx={210} cy={138} r={6} />
+      <circle cx={198} cy={154} r={6} />
+    </g>
+  </g>
+))
+
+/** Someone who brings everyone a paper of their own. */
+const paper = (extra: (state: State) => ReactNode) => figure(GREEN, cap('#2f7bff'), (state) => (
+  <>
+    <g transform="rotate(8 200 140)">
+      <rect x={168} y={106} width={62} height={66} rx={5} fill="#FFFFFF" />
+      <path d="M178 119 H220" strokeWidth={9} />
+      <rect x={178} y={132} width={18} height={18} rx={3} fill={gear(state, '#5CE1FF', OFF.light)} strokeWidth={4} />
+      <path d="M204 134 H220 M204 147 H220 M178 161 H220" strokeWidth={4} />
+    </g>
+    {extra(state)}
+  </>
+))
+
+const FeedBuilder = paper(() => null)
+
+/** Famous accounts are added later. */
+const MixedFeedBuilder = paper((state) => (
+  <path d="M222 82 l7 14 l16 2 l-12 11 l3 16 l-14 -8 l-14 8 l3 -16 l-12 -11 l16 -2Z" transform="translate(-6 0)" fill={gear(state, '#ffd02e', OFF.light)} strokeWidth={6} />
+))
+
 const DRAWINGS: Record<string, Drawing> = {
   cdn: Cdn,
   'load-balancer': LoadBalancer,
@@ -784,6 +1216,28 @@ const DRAWINGS: Record<string, Drawing> = {
   'api-gateway': ApiGateway,
   'waiting-room': WaitingRoom,
   'fair-queue': FairQueue,
+  'circuit-breaker': CircuitBreaker,
+  'health-check': HealthCheck,
+  'search-index': SearchIndex,
+  'geo-index': GeoIndex,
+  autoscaler: Autoscaler,
+  'cpu-autoscaler': CpuAutoscaler,
+  'scheduled-scaler': ScheduledScaler,
+  'global-router': GlobalRouter,
+  'second-region': SecondRegion,
+  'cold-region': ColdRegion,
+  'standby-database': StandbyDatabase,
+  'confirmed-standby': ConfirmedStandby,
+  'second-storage': SecondStorage,
+  'stream-processor': StreamProcessor,
+  backoff: Backoff,
+  'jitter-backoff': JitterBackoff,
+  'key-cache': KeyCache,
+  'key-store': KeyStore,
+  'load-shedder': LoadShedder,
+  'settings-copy': SettingsCopy,
+  'feed-builder': FeedBuilder,
+  'mixed-feed-builder': MixedFeedBuilder,
 }
 
 interface Props {

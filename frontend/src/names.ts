@@ -1,4 +1,4 @@
-import type { BoardName, ComponentSecond, Design, Ids, Kind, Mode, Part, Rules, Shard, State } from './api.ts'
+import type { Attack, BoardName, ComponentSecond, Design, Ids, Kind, Mode, Part, Rules, Shard, State } from './api.ts'
 
 export const APP_NAME = 'Scale Rodeo'
 
@@ -27,6 +27,29 @@ const COMPONENTS: Record<string, string> = {
   'early-switch': 'Early switch',
   'checked-switch': 'Checked switch',
   'id-generator': 'ID generator',
+  'circuit-breaker': 'Circuit breaker',
+  'health-check': 'Health check',
+  'search-index': 'Search index',
+  autoscaler: 'Autoscaler',
+  'global-router': 'Global router',
+  'second-region': 'Second region',
+  'standby-database': 'Standby database',
+  'geo-index': 'Geo index',
+  'stream-processor': 'Stream processor',
+  // Only in the Solo level that is about them.
+  backoff: 'Backoff',
+  'jitter-backoff': 'Backoff with jitter',
+  'key-cache': 'Key cache',
+  'key-store': 'Key store',
+  'load-shedder': 'Load shedder',
+  'confirmed-standby': 'Confirmed standby',
+  'settings-copy': 'Settings copy',
+  'second-storage': 'Second storage',
+  'cpu-autoscaler': 'CPU autoscaler',
+  'feed-builder': 'Feed builder',
+  'mixed-feed-builder': 'Mixed feed builder',
+  'scheduled-scaler': 'Scheduled scaler',
+  'cold-region': 'Cold region',
 }
 
 /** What it does, in a few words. */
@@ -53,6 +76,28 @@ const ROLES: Record<string, string> = {
   'early-switch': 'Sharding that moves to new databases on a fixed second, ready or not',
   'checked-switch': 'Sharding that moves to new databases once they have every record',
   'id-generator': 'Gives every record a number nobody else has',
+  'circuit-breaker': 'Stops asking a database that answers badly, so the servers stay free',
+  'health-check': 'Tells the load balancer within a second when a server is down',
+  'search-index': 'A copy of the records, sorted by the words in them. A little behind',
+  autoscaler: 'Adds servers when all of them are busy, and takes them away again',
+  'global-router': 'Sends people to a region that is up',
+  'second-region': 'Servers and a copy of the data, far away. Shares the reads',
+  'standby-database': 'Copies the database and takes over when it is out of reach',
+  'geo-index': 'A copy of the records, sorted by place. Knows what is near',
+  'stream-processor': 'Does slow jobs from an event stream in big batches',
+  backoff: 'Makes apps wait longer before each new try',
+  'jitter-backoff': 'The same, but every app waits a different time',
+  'key-cache': 'Knows which writes were done already, until it restarts',
+  'key-store': 'Knows which writes were done already, even after a restart',
+  'load-shedder': 'Turns away what can wait when there is too much',
+  'confirmed-standby': 'A standby that must have every write before it counts',
+  'settings-copy': 'Keeps the settings of the servers close to them',
+  'second-storage': 'The same files again, for when object storage is down',
+  'cpu-autoscaler': 'Adds servers when their processors are busy',
+  'feed-builder': 'Puts every new post into the feeds of all followers',
+  'mixed-feed-builder': 'The same, but posts of the biggest accounts are looked up later',
+  'scheduled-scaler': 'Has more servers ready from the start',
+  'cold-region': 'Like a second region, but it only starts when the first is gone',
 }
 
 export const MODES: Record<Mode, string> = { casual: 'Casual', ranked: 'Ranked' }
@@ -60,7 +105,7 @@ export const MODES: Record<Mode, string> = { casual: 'Casual', ranked: 'Ranked' 
 export const BOARDS: Record<BoardName, string> = { global: 'Everyone', friends: 'Friends', college: 'College' }
 
 /** Solo chapters, by number. */
-export const CHAPTERS: Record<number, string> = { 1: 'First users', 2: 'Traffic spikes', 3: 'Growing data' }
+export const CHAPTERS: Record<number, string> = { 1: 'First users', 2: 'Traffic spikes', 3: 'Growing data', 4: 'Things break', 5: 'Full systems' }
 
 /** What each badge is called, what it is for, and who is on it. */
 export const BADGES: Record<string, { name: string; meaning: string; character: string }> = {
@@ -97,18 +142,41 @@ export const limitsCallers = (type: string) => type === 'rate-limiter' || type =
 /** Not the lease cache, which only the levels about it have. */
 export const isCache = (type: string) => type === 'cache' || type === 'big-cache'
 export const isDatabase = (type: string) => type === 'database' || type === 'nosql-database'
+export const isWorker = (type: string) => type === 'worker' || type === 'stream-processor'
+export const isRegion = (type: string) => type === 'second-region' || type === 'cold-region'
+export const isStandby = (type: string) => type === 'standby-database' || type === 'confirmed-standby'
+/** Answers one kind of question from a copy of the database. */
+export const isIndex = (type: string) => ['search-index', 'geo-index', 'feed-builder', 'mixed-feed-builder'].includes(type)
+export const isPacer = (type: string) => type === 'backoff' || type === 'jitter-backoff'
+/** Gets no requests of its own. */
+export const isHelper = (type: string) => ['health-check', 'autoscaler', 'cpu-autoscaler', 'scheduled-scaler', 'settings-copy'].includes(type)
 
 /** A read can take many queries, so a database has its own unit. */
 export const unitOf = (type: string) =>
-  isDatabase(type) || type === 'read-replica' ? 'queries' : holdsTasks(type) || type === 'worker' ? 'tasks' : 'requests'
+  isDatabase(type) || isStandby(type) || type === 'read-replica' ? 'queries' : holdsTasks(type) || isWorker(type) ? 'tasks' : 'requests'
 
 export const whole = (n: number) => Math.round(n).toLocaleString('en')
+
+export const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
+
+const ATTACKS = { SPIKE: 'Traffic spike', HOT_KEY: 'Hot key' }
+
+/** "Kill App server 2", or "Hot key" for one that hits the traffic. */
+export const attackName = (design: Design, { effect, node }: Attack) =>
+  effect === 'KILL' || effect === 'SLOW' ? `${effect === 'KILL' ? 'Kill' : 'Slow'} ${nodeName(design, node ?? '')}` : ATTACKS[effect]
 
 /** The number that matters most about a component, such as "8,000 requests/s". */
 export function abilityOf(part: Part): string {
   if (holdsTasks(part.type)) return `Room for ${whole(part.holds)} tasks`
   if (holdsPeople(part.type)) return `Lets in ${whole(part.admits)}/s`
   if (limitsCallers(part.type)) return `${whole(part.admits)}/s for each caller`
+  if (part.type === 'health-check') return 'Looks every second'
+  if (part.type === 'settings-copy') return 'For all servers'
+  if (part.special?.scaling) return `Up to ${part.special.scaling.most} servers for each one`
+  if (part.special?.retryAfter) return `Tries again ${part.special.spread ? 'within' : 'after'} ${list(part.special.retryAfter.map(String))} seconds`
+  if (part.type === 'global-router') return `Notices in ${part.healthCheckSeconds} seconds`
+  if (isStandby(part.type) || part.type === 'second-storage') return `Takes over in ${part.healthCheckSeconds} seconds`
+  if (part.type === 'cold-region') return `Starts in ${part.healthCheckSeconds} seconds`
   const ability = `${whole(part.capacity)} ${unitOf(part.type)}/s`
   return isCache(part.type) ? `${ability}, room for ${whole(part.holds)} items` : ability
 }
@@ -119,11 +187,16 @@ export const copied = (shard: Shard) => `${Math.floor(shard.copied * 100 + 1e-9)
 /** Record number r lives on shard r % of, so shard 2 of 3 has records 2, 5, 8 and so on. */
 export const recordsOf = ({ number, of }: Shard) => [number, number + of, number + 2 * of].join(', ')
 
+/** How many servers one on the board counts for, such as 2.4. */
+export const timesOf = (size: number) => String(Math.round(size * 10) / 10)
+export const serversOf = (size: number) => `${timesOf(size)} ${timesOf(size) === '1' ? 'server' : 'servers'}`
+
 /** The last number it handed out, such as 512, or 2-512 for the second ID generator. */
 export const lastId = ({ generator, last }: Ids) => (generator ? `${generator}-${whole(last)}` : whole(last))
 
 /** The one thing about a component worth showing on the board itself, if there is one. */
-export function badgeOf(rules: Pick<Rules, 'busiest' | 'move' | 'uniqueIds'>, { shard, ids }: ComponentSecond): { text: string; bad: boolean } | undefined {
+export function badgeOf(rules: Pick<Rules, 'busiest' | 'move' | 'uniqueIds'>, { shard, ids, size }: ComponentSecond): { text: string; bad: boolean } | undefined {
+  if (size !== null) return { text: `×${timesOf(size)}`, bad: false }
   if (ids) return { text: `No. ${lastId(ids)}`, bad: ids.taken >= 1 }
   if (!shard || rules.uniqueIds) return undefined
   if (rules.move) return shard.copied < 1 ? { text: `${copied(shard)} copied`, bad: shard.inUse } : undefined

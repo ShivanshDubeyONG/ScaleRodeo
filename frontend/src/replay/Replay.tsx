@@ -10,7 +10,7 @@ import { describe, explain, worstOf } from './explain.ts'
 const MS_PER_SECOND = 350
 const CHART = { width: 360, height: 40 }
 
-const PART_NAMES = { good: 'Good', late: 'Late', old: 'Old', unfair: 'Out of turn', failed: 'Failed', limited: 'Turned away' }
+const PART_NAMES = { good: 'Good', late: 'Late', old: 'Old', twice: 'Done twice', unfair: 'Out of turn', failed: 'Failed', limited: 'Turned away' }
 const PARTS = Object.keys(PART_NAMES) as (keyof typeof PART_NAMES)[]
 const ALWAYS: string[] = ['good', 'late', 'failed']
 
