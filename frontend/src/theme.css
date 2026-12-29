@@ -1,5 +1,5 @@
-/* The look of the game in one place: colours, paint and buttons.
-   Everything is matte paint inside a dark outline, with one darker band at the bottom instead of a shine. */
+/* The look of the game in one place: colours, light, materials and buttons.
+   The light always comes from above: a bright top edge, a darker bottom lip and a soft shadow underneath. */
 :root {
   --sky: #5cc6fa;
   --water: #3db4f2;
@@ -18,25 +18,57 @@
   --limited: #ff9cc0;
   --bad-text: #c22a1b;
 
-  /* Paint, each with the band below it */
-  --cream: #fff8ea;
-  --cream-band: #e8dabb;
-  --blue-band: #1150b4;
-  --yellow-band: #e3a512;
-  --grey: #dbe5ef;
-  --grey-band: #b7c6d8;
-  --signal: #d9f4ff;
-  --press: 0.08s ease-out;
+  /* Light */
+  --drop: 0 14px 22px -6px rgb(6 32 74 / 0.5);
+  --drop-small: 0 8px 14px -5px rgb(6 32 74 / 0.42);
+  --press: 0.09s cubic-bezier(0.3, 0, 0.4, 1);
+
+  /* Materials. Each has a face, an edge in its own darker shade, a lip below it and a shine on top. */
+  --wood: url('./textures/wood.webp'), linear-gradient(#b4692c, #8a4b1d 62%, #7b4119);
+  --wood-edge: #5d2f10;
+  --wood-lip: #4d260c;
+  --metal: url('./textures/metal.webp'), linear-gradient(#4683c6, #2a5d9f 52%, #21508f);
+  --metal-edge: #163a6c;
+  --metal-lip: #122f58;
+  --iron: url('./textures/metal.webp'), linear-gradient(#73869f, #52667f 52%, #475a73);
+  --iron-edge: #33445a;
+  --iron-lip: #2a394d;
+  --lake: url('./textures/stone.webp'), linear-gradient(#178d9f, #0d6d80 52%, #0a5b6e);
+  --lake-edge: #07424f;
+  --lake-lip: #063945;
+  --navy: linear-gradient(#24599d, #143f79);
+  --navy-edge: #0c2c58;
+  --navy-lip: #0a254b;
+  --enamel: linear-gradient(#2f86f2, #1561d3);
+  --gold: linear-gradient(#fff0ae, #f4bf3d 38%, #c98412 72%, #f0b93a);
+  --gold-edge: #8a5509;
 }
 
-.paint { color: var(--ink); background: var(--cream); border: 3px solid var(--ink); box-shadow: inset 0 -5px 0 var(--band, var(--cream-band)); }
-.paint.blue { --band: var(--blue-band); color: #fff; background: var(--blue); }
-.paint.yellow { --band: var(--yellow-band); background: var(--yellow); }
-.paint.grey { --band: var(--grey-band); background: var(--grey); }
+.wood { --face: var(--wood); --edge-tone: var(--wood-edge); --lip: var(--wood-lip); --trim: linear-gradient(#4f260b, #d9965a); --shine: rgb(255 214 160 / 0.65); color: #fff7ea; }
+.metal { --face: var(--metal); --edge-tone: var(--metal-edge); --lip: var(--metal-lip); --shine: rgb(200 230 255 / 0.75); color: #fff; }
+.iron { --face: var(--iron); --edge-tone: var(--iron-edge); --lip: var(--iron-lip); --shine: rgb(226 236 248 / 0.55); color: #fff; }
+.lake { --face: var(--lake); --edge-tone: var(--lake-edge); --lip: var(--lake-lip); --shine: rgb(200 250 255 / 0.65); color: #fff; }
+.enamel { --face: var(--enamel); --edge-tone: #0c449c; --lip: #0b3a86; --shine: rgb(190 225 255 / 0.8); color: #fff; }
+.navy { --face: var(--navy); --edge-tone: var(--navy-edge); --lip: var(--navy-lip); --shine: rgb(170 215 255 / 0.55); color: #fff; }
 
-/* Anything painted that can be pushed. It sits on a dark edge and drops onto it. */
-.push { display: flex; align-items: center; text-decoration: none; cursor: pointer; box-shadow: inset 0 -5px 0 var(--band, var(--cream-band)), 0 5px 0 var(--ink); transition: transform var(--press), box-shadow var(--press); }
-.push:active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 -3px 0 var(--band, var(--cream-band)), 0 1px 0 var(--ink); }
+/* A slab of one of the materials that can be pressed. */
+.slab {
+  --depth: 7px;
+  position: relative; display: flex; align-items: center; text-decoration: none; cursor: pointer;
+  background: var(--face); border: 1.5px solid var(--edge-tone); border-radius: 20px;
+  box-shadow: inset 0 2px 0 var(--shine), inset 0 -10px 16px -10px rgb(0 0 0 / 0.35), 0 var(--depth) 0 var(--lip), 0 calc(var(--depth) + 1.5px) 0 var(--edge-tone), var(--drop);
+  transition: transform var(--press), box-shadow var(--press);
+}
+.slab:active { transform: translateY(5px); box-shadow: inset 0 2px 0 var(--shine), inset 0 -10px 16px -10px rgb(0 0 0 / 0.35), 0 2px 0 var(--lip), 0 3.5px 0 var(--edge-tone), 0 5px 8px -3px rgb(6 32 74 / 0.5); }
 @media (hover: hover) {
-  .push:hover:not(:active) { transform: translateY(-1px); box-shadow: inset 0 -5px 0 var(--band, var(--cream-band)), 0 6px 0 var(--ink); }
+  .slab:hover:not(:active) { transform: translateY(-2px); box-shadow: inset 0 2px 0 var(--shine), inset 0 -10px 16px -10px rgb(0 0 0 / 0.25), 0 calc(var(--depth) + 2px) 0 var(--lip), 0 calc(var(--depth) + 3.5px) 0 var(--edge-tone), var(--drop); }
 }
+
+/* A thin line just inside the edge: gold, or a groove cut into the wood. */
+.trim::before {
+  content: ''; position: absolute; inset: 5px; padding: 2px; border-radius: 14px; pointer-events: none;
+  background: var(--trim, var(--gold)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+/* Letters cut from a bright material, on something dark. */
+.raised { color: #fff; text-shadow: 0 1px 0 rgb(0 0 0 / 0.35), 0 3px 0 rgb(0 0 0 / 0.28), 0 5px 8px rgb(0 0 0 / 0.25); }
