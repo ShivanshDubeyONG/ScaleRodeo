@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import game.engine.Balance;
@@ -29,6 +30,9 @@ public final class Bot {
 	private static final Comparator<Result> ANSWERS_MORE = Comparator
 		.comparingDouble((Result result) -> result.overall().goodShare())
 		.thenComparing(Comparator.comparingDouble(Bot::failed).reversed());
+
+	private static final Comparator<Result> BETTER = Comparator.comparingInt((Result result) -> result.score().total())
+		.thenComparing(ANSWERS_MORE);
 
 	private static final Comparator<Result> CHEAPER = Comparator.comparingInt(result -> result.overall().cost());
 
@@ -62,13 +66,14 @@ public final class Bot {
 		if (picks == 0) {
 			return build(first, known, seed, strength);
 		}
-		List<String> own = pick(first, known, free, picks, seed, strength);
-		return build(first, known.offering(Stream.concat(free.stream(), own.stream()).toList()), seed, strength);
+		Design plan = plan(first, known, free, picks, seed, strength);
+		List<String> own = pick(plan, known, free, picks, seed);
+		return build(strength.plans() == null ? first : plan, known.offering(Stream.concat(free.stream(), own.stream()).toList()), seed, strength);
 	}
 
 	/**
 	 * The same input always gives the same design, and every step on the way is one a player could have submitted. An idea
-	 * is one or two changes. First it looks for one that clearly helps, and only then for smaller gains. Without one it
+	 * is a few changes at once. First it looks for one that clearly helps, and only then for smaller gains. Without one it
 	 * hands in the cheapest board that is just as good, because paying for next to nothing loses a match.
 	 *
 	 * @param known only what a player has been told, so a bot cannot prepare for the hidden parts either
@@ -78,13 +83,21 @@ public final class Bot {
 	}
 
 	/**
-	 * Chooses components to build with, before it builds anything. There is little time, so it only thinks of a first system
-	 * that clearly helps, with never more components than it may pick, and takes what that needs. The rest is a guess.
+	 * Thinks of a system before it picks components. There is little time, so it stops at the first one that clearly helps,
+	 * with never more components than it may pick. For a big case it thinks of a few and keeps the best.
 	 */
-	List<String> pick(Design start, Problem known, List<String> free, int most, long seed, BotLevel strength) {
-		BotLevel hurried = new BotLevel(strength.from(), strength.patience(), 0, strength.comparesDelay(), strength.stepByStep());
-		Design thought = search(start, known, seed, hurried, design -> toPick(design, free).size() <= most);
-		List<String> picks = new ArrayList<>(toPick(thought, free));
+	Design plan(Design start, Problem known, List<String> free, int most, long seed, BotLevel strength) {
+		BotLevel hurried = new BotLevel(strength.from(), strength.patience(), 0, strength.comparesDelay(), strength.stepByStep(), strength.atOnce(), null);
+		int plans = strength.plans() == null ? 1 : strength.plans();
+		return IntStream.range(0, plans)
+			.mapToObj(plan -> search(start, known, seed + plan, hurried, design -> toPick(design, free).size() <= most))
+			.max(Comparator.comparing(design -> engine.run(design, known, seed), BETTER))
+			.orElseThrow();
+	}
+
+	/** Takes what the plan needs. The rest is a guess. */
+	static List<String> pick(Design plan, Problem known, List<String> free, int most, long seed) {
+		List<String> picks = new ArrayList<>(toPick(plan, free));
 		List<String> others = new ArrayList<>(known.offered());
 		others.removeAll(free);
 		others.removeAll(picks);
@@ -114,11 +127,13 @@ public final class Bot {
 	private Design search(Design start, Problem known, long seed, BotLevel strength, Predicate<Design> allowed) {
 		Moves moves = new Moves(components, known);
 		boolean stepByStep = isTrue(strength.stepByStep());
+		int atOnce = strength.atOnce() == null ? 2 : strength.atOnce();
 		Random random = new Random(seed);
 		Result first = engine.run(start, known, seed);
 		Design best = start;
 		Result bestResult = first;
 		Design current = start;
+		List<Change> around = null;
 		Result reached = first;
 		boolean found = false;
 		int left = strength.patience();
@@ -126,19 +141,24 @@ public final class Bot {
 		while (left > 0) {
 			if (sinceStart == FRESH_START) {
 				current = start;
+				around = null;
 				reached = first;
 				sinceStart = 0;
 			}
-			Design changed = change(current, moves, random, allowed, stepByStep);
-			if (random.nextBoolean()) {
+			if (around == null) {
+				around = changes(current, moves, allowed, stepByStep);
+			}
+			Design changed = any(around, current, random);
+			for (int more = 1; more < atOnce && random.nextBoolean(); more++) {
 				// Some ideas only work together, such as a second server and the load balancer in front of it.
-				changed = change(changed, moves, random, allowed, stepByStep);
+				changed = any(changes(changed, moves, allowed, stepByStep), changed, random);
 			}
 			left--;
 			sinceStart++;
 			Result result = engine.run(changed, known, seed);
 			if (isBetter(result, reached, strength)) {
 				current = changed;
+				around = null;
 				reached = result;
 				if (stepByStep) {
 					sinceStart = 0;
@@ -161,11 +181,14 @@ public final class Bot {
 		return best;
 	}
 
-	private static Design change(Design design, Moves moves, Random random, Predicate<Design> allowed, boolean pairs) {
-		List<Change> all = Stream.concat(moves.from(design).stream(), pairs ? moves.pairs(design).stream() : Stream.empty())
+	private static List<Change> changes(Design design, Moves moves, Predicate<Design> allowed, boolean pairs) {
+		return Stream.concat(moves.from(design).stream(), pairs ? moves.pairs(design).stream() : Stream.empty())
 			.filter(change -> allowed.test(change.design()))
 			.toList();
-		return all.isEmpty() ? design : all.get(random.nextInt(all.size())).design();
+	}
+
+	private static Design any(List<Change> changes, Design design, Random random) {
+		return changes.isEmpty() ? design : changes.get(random.nextInt(changes.size())).design();
 	}
 
 	private static boolean isBetter(Result result, Result than, BotLevel strength) {

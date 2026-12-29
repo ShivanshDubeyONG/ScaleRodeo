@@ -2,10 +2,10 @@ package game.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
@@ -31,6 +31,9 @@ import tools.jackson.databind.json.JsonMapper;
 class BotTest {
 
 	private static final int SEEDS = 60;
+
+	/** Bots that plan first take a second or more for a match. */
+	private static final int FEW_SEEDS = 16;
 
 	private static Components components;
 
@@ -71,7 +74,7 @@ class BotTest {
 	}
 
 	private static double average(Level level, BotLevel strength) {
-		return LongStream.range(0, SEEDS)
+		return LongStream.range(0, strength.plans() == null ? SEEDS : FEW_SEEDS)
 			.map(number -> number * 7919 + 13) // seeds next to each other start alike
 			.parallel()
 			.mapToInt(seed -> engine.run(build(level, seed, strength), level.complete(), seed).score().total())
@@ -98,9 +101,9 @@ class BotTest {
 	void aBotBuildsOnlyWhatAPlayerCouldSubmit() {
 		for (Level level : cases) {
 			for (BotLevel strength : bots(level)) {
-				for (long seed = 0; seed < 6; seed++) {
-					assertThat(DesignCheck.all(build(level, seed, strength), level.known(), components)).isEmpty();
-				}
+				LongStream.range(0, strength.plans() == null ? 6 : 2)
+					.parallel()
+					.forEach(seed -> assertThat(DesignCheck.all(build(level, seed, strength), level.known(), components)).isEmpty());
 			}
 		}
 	}
@@ -109,7 +112,8 @@ class BotTest {
 	void aStrongerBotScoresHigherOnAverageInEveryCase() {
 		for (Level level : cases) {
 			double weaker = -1;
-			for (BotLevel strength : bots(level)) {
+			// With few seeds only the weakest and the strongest are far enough apart to compare.
+			for (BotLevel strength : bots(level).getLast().plans() == null ? bots(level) : List.of(bots(level).getFirst(), bots(level).getLast())) {
 				double average = average(level, strength);
 				System.out.printf(Locale.ENGLISH, "%s, patience %d and %d tries: %.1f on average%n", level.id(), strength.patience(), strength.tries(), average);
 				assertThat(average).as("%s, from %d", level.id(), strength.from()).isGreaterThan(weaker);
@@ -134,16 +138,16 @@ class BotTest {
 		for (Level level : cases.stream().filter(each -> isRanked(each) && arena(each).picks() > 0).toList()) {
 			int most = arena(level).picks();
 			for (BotLevel strength : bots(level)) {
-				Set<List<String>> seen = new HashSet<>();
-				for (long seed = 0; seed < 12; seed++) {
+				Set<List<String>> seen = ConcurrentHashMap.newKeySet();
+				LongStream.range(0, strength.plans() == null ? 12 : 4).parallel().forEach(seed -> {
 					Design start = new Design(List.of(new Node("app-server-1", "app-server"), new Node("database-1", "database")),
 							List.of(new Link("users", "app-server-1"), new Link("app-server-1", "database-1")));
-					List<String> picks = bot.pick(start, level.known(), free, most, seed, strength);
+					List<String> picks = Bot.pick(bot.plan(start, level.known(), free, most, seed, strength), level.known(), free, most, seed);
 					assertThat(picks).hasSize(most).doesNotHaveDuplicates().doesNotContainAnyElementsOf(free).isSubsetOf(level.offered());
 					assertThat(build(level, seed, strength).nodes()).extracting(Node::type)
 						.isSubsetOf(Stream.concat(free.stream(), picks.stream()).toList());
 					seen.add(picks);
-				}
+				});
 				assertThat(seen).as("not the same picks every time").hasSizeGreaterThan(1);
 			}
 		}

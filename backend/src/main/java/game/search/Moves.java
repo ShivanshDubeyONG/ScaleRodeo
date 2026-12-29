@@ -165,6 +165,10 @@ final class Moves {
 
 		// Behind one database of several, for a copy of only that shard.
 		for (Node database : design.nodes()) {
+			if (role(type) == Role.STANDBY && mayConnect(database.type(), type)
+					&& design.links().stream().noneMatch(link -> link.from().equals(database.id()) && role(type(design, link.to())) == Role.STANDBY)) {
+				all.add(change(Kind.ADD, node.id(), nodes, design.links(), List.of(new Link(database.id(), node.id())), List.of()));
+			}
 			if (role(type) == Role.REPLICA && role(database.type()) == Role.DATABASE) {
 				List<Link> added = new ArrayList<>(List.of(new Link(database.id(), node.id())));
 				design.nodes()

@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.LongStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
@@ -37,6 +38,9 @@ import tools.jackson.databind.json.JsonMapper;
 class FairnessTest {
 
 	private static final int SEEDS = Integer.getInteger("fairness.seeds", 25);
+
+	/** These bots plan far more, so by default there are only enough to see that it works. */
+	private static final int UPPER_SEEDS = Integer.getInteger("fairness.upper", 4);
 
 	private static final double MOST = 0.55;
 
@@ -95,13 +99,31 @@ class FairnessTest {
 
 	@Test
 	void bigCacheWinsNoMoreThanItMay() throws Exception {
-		List<Level> cases = new Cases(json, components).of(Mode.RANKED).stream().filter(level -> balance.ranked().arena(level.chapter()).picks() > 0).toList();
+		List<Level> cases = casesWithCaches().filter(level -> level.chapter() == 3).toList();
 		assertThat(cases).hasSize(2);
+		check(cases, SEEDS);
+	}
+
+	/** Measured on its own, so the numbers of Arena 3 stay comparable with those from before there were more arenas. */
+	@Test
+	void norDoesItInTheUpperArenas() throws Exception {
+		List<Level> cases = casesWithCaches().filter(level -> level.chapter() > 3).toList();
+		assertThat(cases).isNotEmpty();
+		check(cases, UPPER_SEEDS);
+	}
+
+	private Stream<Level> casesWithCaches() throws Exception {
+		return new Cases(json, components).of(Mode.RANKED)
+			.stream()
+			.filter(level -> balance.ranked().arena(level.chapter()).picks() > 0 && level.offered().contains(balance.crate().insteadOf()));
+	}
+
+	private void check(List<Level> cases, int seeds) {
 		Both all = new Both(NONE, NONE);
 		for (Level level : cases) {
 			Both here = new Both(NONE, NONE);
 			for (BotLevel strength : balance.ranked().arena(level.chapter()).bots()) {
-				Both each = LongStream.range(0, SEEDS).parallel().mapToObj(number -> match(level, strength, number)).reduce(new Both(NONE, NONE), Both::plus);
+				Both each = LongStream.range(0, seeds).parallel().mapToObj(number -> match(level, strength, number)).reduce(new Both(NONE, NONE), Both::plus);
 				System.out.printf("%s, bots from %d: %s. Thinking longer: %s%n", level.id(), strength.from(), each.equal, each.longer);
 				here = here.plus(each);
 			}

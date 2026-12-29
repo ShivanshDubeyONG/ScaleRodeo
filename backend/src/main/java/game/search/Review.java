@@ -14,14 +14,15 @@ import game.engine.Design;
 public record Review(Bottleneck bottleneck, List<Mark> marks, Step best, Stronger stronger) {
 
 	public enum Reason {
-		DOWN, OVERLOADED, SLOW, BEHIND, FAR, WAITED, UNFAIR, MISSING, ASTRAY, TAKEN
+		DOWN, OVERLOADED, SLOW, BEHIND, FAR, WAITED, UNFAIR, MISSING, ASTRAY, TAKEN, TWICE, SPLIT, OUTAGE
 	}
 
 	/**
 	 * What cost the most requests.
 	 *
-	 * @param components ids of the components at fault, all of one type. Empty if it was the distance to the users
-	 * @param requests failed, late, out of date or let in out of turn because of it
+	 * @param components ids of the components at fault, all of one type. Empty if it was the distance to the users, the loss
+	 * of the whole region, or that nothing remembers what was done already
+	 * @param requests failed, late, out of date, done twice or let in out of turn because of it
 	 * @param allRequests all of those, whatever the cause
 	 * @param worstSecond second that lost the most to it
 	 * @param startedBy component that went down just before the worst of it began, null if none did
