@@ -19,7 +19,7 @@ class ScoreTest {
 	private final Score score = new Score(Fixtures.steady(100), Fixtures.BALANCE);
 
 	private Second add(Score score, int second, double amount, double delayMs, double failed) {
-		return score.record(second, 0, 0, List.of(new Parcel(Kind.READ, amount, delayMs)), List.of(), failed, List.of());
+		return score.record(second, 0, 0, List.of(new Parcel(Kind.READ, amount, delayMs)), List.of(), List.of(), failed, List.of());
 	}
 
 	@Test
@@ -35,7 +35,7 @@ class ScoreTest {
 		assertThat(score.result(200, timeline).overall().p99DelayMs()).isEqualTo(20);
 
 		Score nothing = new Score(Fixtures.steady(100), Fixtures.BALANCE);
-		Second dead = nothing.record(0, 0, 0, List.of(), List.of(), 100, List.of());
+		Second dead = nothing.record(0, 0, 0, List.of(), List.of(), List.of(), 100, List.of());
 		assertThat(nothing.result(200, List.of(dead)).overall().p99DelayMs()).isNull();
 	}
 
@@ -76,7 +76,7 @@ class ScoreTest {
 
 	@Test
 	void aCheapDesignThatDoesNothingEarnsNothing() {
-		Result result = score.result(0, List.of(score.record(0, 0, 0, List.of(), List.of(), 100, List.of())));
+		Result result = score.result(0, List.of(score.record(0, 0, 0, List.of(), List.of(), List.of(), 100, List.of())));
 		assertThat(result.score().total()).isZero();
 	}
 

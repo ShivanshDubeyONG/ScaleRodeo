@@ -55,7 +55,7 @@
     "free": ["app-server", "database"],
     "arenas": [
       {
-        "number": 1, "fromRating": 0, "buildSeconds": 180, "lossShare": 0.75, "picks": 0,
+        "number": 1, "fromRating": 0, "buildSeconds": 180, "tests": 2, "lossShare": 0.75, "picks": 0, "attacks": 0,
         "bots": [
           { "from": 0, "patience": 8, "tries": 0 },
           { "from": 700, "patience": 20, "tries": 8 },
@@ -65,7 +65,7 @@
         ]
       },
       {
-        "number": 2, "fromRating": 900, "buildSeconds": 300, "lossShare": 0.75, "picks": 0,
+        "number": 2, "fromRating": 900, "buildSeconds": 300, "tests": 2, "lossShare": 0.75, "picks": 0, "attacks": 0,
         "bots": [
           { "from": 0, "patience": 25, "tries": 10, "comparesDelay": true, "stepByStep": true },
           { "from": 900, "patience": 30, "tries": 15, "comparesDelay": true, "stepByStep": true },
@@ -75,16 +75,84 @@
         ]
       },
       {
-        "number": 3, "fromRating": 1050, "buildSeconds": 420, "lossShare": 0.75, "picks": 4,
+        "number": 3, "fromRating": 1050, "buildSeconds": 420, "tests": 2, "lossShare": 0.75, "picks": 4, "attacks": 0,
         "bots": [
           { "from": 0, "patience": 30, "tries": 15, "comparesDelay": true, "stepByStep": true },
           { "from": 1050, "patience": 40, "tries": 30, "comparesDelay": true, "stepByStep": true },
           { "from": 1150, "patience": 60, "tries": 40, "comparesDelay": true, "stepByStep": true },
           { "from": 1300, "patience": 100, "tries": 60, "comparesDelay": true, "stepByStep": true }
         ]
+      },
+      {
+        "number": 4, "fromRating": 1200, "buildSeconds": 480, "tests": 3, "lossShare": 1, "picks": 4, "attacks": 2,
+        "bots": [
+          { "from": 0, "patience": 60, "tries": 30, "comparesDelay": true, "stepByStep": true, "atOnce": 3, "plans": 2 },
+          { "from": 1200, "patience": 90, "tries": 40, "comparesDelay": true, "stepByStep": true, "atOnce": 3, "plans": 2 },
+          { "from": 1300, "patience": 130, "tries": 60, "comparesDelay": true, "stepByStep": true, "atOnce": 3, "plans": 2 }
+        ]
+      },
+      {
+        "number": 5, "fromRating": 1350, "buildSeconds": 600, "tests": 3, "lossShare": 1, "picks": 4, "attacks": 2,
+        "bots": [
+          { "from": 0, "patience": 130, "tries": 30, "comparesDelay": true, "stepByStep": true, "atOnce": 3, "plans": 2 },
+          { "from": 1350, "patience": 170, "tries": 50, "comparesDelay": true, "stepByStep": true, "atOnce": 3, "plans": 2 },
+          { "from": 1450, "patience": 220, "tries": 70, "comparesDelay": true, "stepByStep": true, "atOnce": 3, "plans": 2 }
+        ]
+      },
+      {
+        "number": 6, "fromRating": 1550, "buildSeconds": 900, "tests": 3, "lossShare": 1, "picks": 4, "attacks": 2,
+        "bots": [
+          { "from": 0, "patience": 110, "tries": 30, "comparesDelay": true, "stepByStep": true, "atOnce": 3, "plans": 2 },
+          { "from": 1550, "patience": 150, "tries": 50, "comparesDelay": true, "stepByStep": true, "atOnce": 3, "plans": 2 },
+          { "from": 1650, "patience": 200, "tries": 70, "comparesDelay": true, "stepByStep": true, "atOnce": 3, "plans": 2 }
+        ]
+      },
+      {
+        "number": 7, "fromRating": 1750, "buildSeconds": 1200, "tests": 3, "lossShare": 1, "picks": 4, "attacks": 2,
+        "bots": [
+          { "from": 0, "patience": 170, "tries": 50, "comparesDelay": true, "stepByStep": true, "atOnce": 4, "plans": 3 },
+          { "from": 1750, "patience": 220, "tries": 60, "comparesDelay": true, "stepByStep": true, "atOnce": 4, "plans": 3 },
+          { "from": 1900, "patience": 300, "tries": 80, "comparesDelay": true, "stepByStep": true, "atOnce": 4, "plans": 3 }
+        ]
       }
     ]
   },
+  "live": {
+    "searchSeconds": 10, "ratingWithin": 200, "skillWithin": 300, "savedSkillWithin": 150, "graceSeconds": 30, "askSeconds": 5, "silentSeconds": 12
+  },
+  "quick": {
+    "questions": 3, "introSeconds": 6, "answerSeconds": 15, "showSeconds": 5,
+    "casual": [
+      { "from": 0, "right": 0.4, "fastestMs": 7000, "slowestMs": 13000 },
+      { "from": 200, "right": 0.5, "fastestMs": 6000, "slowestMs": 12000 },
+      { "from": 400, "right": 0.6, "fastestMs": 5000, "slowestMs": 11000 },
+      { "from": 600, "right": 0.75, "fastestMs": 4500, "slowestMs": 10000 },
+      { "from": 800, "right": 0.85, "fastestMs": 4000, "slowestMs": 9000 }
+    ],
+    "ranked": [
+      { "from": 0, "right": 0.45, "fastestMs": 6000, "slowestMs": 13000 },
+      { "from": 900, "right": 0.55, "fastestMs": 5500, "slowestMs": 12000 },
+      { "from": 1050, "right": 0.65, "fastestMs": 5000, "slowestMs": 11000 },
+      { "from": 1200, "right": 0.7, "fastestMs": 4500, "slowestMs": 10000 },
+      { "from": 1350, "right": 0.75, "fastestMs": 4500, "slowestMs": 9500 },
+      { "from": 1550, "right": 0.8, "fastestMs": 4000, "slowestMs": 9000 },
+      { "from": 1750, "right": 0.85, "fastestMs": 4000, "slowestMs": 8500 }
+    ]
+  },
+  "attacks": {
+    "chooseSeconds": 60, "points": 20, "from": [0.25, 0.6], "lastsSeconds": 12, "spikeTimes": 1.4, "hotKeyShare": 0.5, "slowBy": 4,
+    "bots": [
+      { "from": 0, "looksAt": 2 },
+      { "from": 1200, "looksAt": 4 },
+      { "from": 1350, "looksAt": 6 },
+      { "from": 1550, "looksAt": 9 },
+      { "from": 1750, "looksAt": 14 }
+    ]
+  },
+  "breaker": { "opensBelow": 0.5, "tries": 0.1, "grows": 2 },
+  "scaling": { "aims": 0.6, "growsAt": 0.75, "shrinksAt": 0.3, "shrinksTo": 0.8, "mostAtOnce": 2 },
+  "shedding": { "aims": 0.85, "grows": 1.2 },
+  "failover": { "reaches": 0.5, "recentSeconds": 6, "repairPerSecond": 4 },
   "crate": { "gives": "big-cache", "insteadOf": "cache" },
   "social": { "boardRows": 50, "recentMatches": 10 }
 }

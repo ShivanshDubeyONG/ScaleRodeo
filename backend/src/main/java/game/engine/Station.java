@@ -19,11 +19,17 @@ final class Station {
 	 * @param each how many users' requests each of these answers, over 1 where requests for the same thing were combined
 	 * @param popular share that asks for popular items, null for the share the problem gives
 	 * @param withId share of these writes that bring an id from an ID generator
+	 * @param hot whether all of these ask for the same record
+	 * @param done whether these writes have been done before, and only the answer never arrived
 	 */
-	record Parcel(Kind kind, double amount, double delayMs, Integer callers, double each, Double popular, double withId) {
+	record Parcel(Kind kind, double amount, double delayMs, Integer callers, double each, Double popular, double withId, boolean hot, boolean done) {
+
+		Parcel(Kind kind, double amount, double delayMs, Integer callers, double each, Double popular, double withId, boolean hot) {
+			this(kind, amount, delayMs, callers, each, popular, withId, hot, false);
+		}
 
 		Parcel(Kind kind, double amount, double delayMs, Integer callers) {
-			this(kind, amount, delayMs, callers, 1, null, 0);
+			this(kind, amount, delayMs, callers, 1, null, 0, false);
 		}
 
 		Parcel(Kind kind, double amount, double delayMs) {
@@ -32,17 +38,22 @@ final class Station {
 
 		/** The same requests, but this many and this late. */
 		Parcel with(double amount, double delayMs) {
-			return new Parcel(kind, amount, delayMs, null, each, popular, withId);
+			return new Parcel(kind, amount, delayMs, null, each, popular, withId, hot, done);
+		}
+
+		/** Whether these are kept apart from others of their kind. */
+		boolean isApart() {
+			return hot || done;
 		}
 
 		/** The same users, waiting for fewer requests. */
 		Parcel combined(double fewer) {
-			return new Parcel(kind, fewer, delayMs, null, requests() / fewer, 1.0, withId);
+			return new Parcel(kind, fewer, delayMs, null, requests() / fewer, 1.0, withId, hot, done);
 		}
 
 		/** The same requests, each with an id nobody else has. */
 		Parcel numbered() {
-			return new Parcel(kind, amount, delayMs, null, each, popular, 1);
+			return new Parcel(kind, amount, delayMs, null, each, popular, 1, hot, done);
 		}
 
 		double requests() {
@@ -81,6 +92,9 @@ final class Station {
 	/** How long the components behind this one took to answer in the previous second. */
 	private double waitingOnOthersMs = 0;
 
+	/** What the network adds to that. */
+	private final double networkMs;
+
 	/** How long a call to this component took this second, counting a timed-out call at the full timeout. */
 	private double answerMs = 0;
 
@@ -114,6 +128,14 @@ final class Station {
 
 	private double gaveUp = 0;
 
+	/** Whether a cache has the one record that a hot key is about, and whether it asked for it this second. */
+	private boolean hotHeld;
+
+	private final List<Station> hotFrom = new ArrayList<>();
+
+	/** Share of requests a circuit breaker lets through. */
+	private double open = 1;
+
 	/** Ids handed out so far. */
 	private double counted = 0;
 
@@ -122,12 +144,34 @@ final class Station {
 
 	private final double[] failed = new double[Kind.values().length];
 
+	/** Failed writes that had been done before. */
+	private double failedAgain = 0;
+
+	/** How many servers this one counts for, or what an autoscaler wants that to be. */
+	private double size = 1;
+
+	/** What an autoscaler has ordered, and the second it is ready. 0 for nothing. */
+	private double ordered = 0;
+
+	private int readyAt = 0;
+
+	/** Most requests load shedding lets through in the next second. */
+	private double room = Double.MAX_VALUE;
+
+	/** Writes that it does not have, because another database took them while they could not reach each other. */
+	private double apart = 0;
+
+	/** Whether it was up, for every second so far. */
+	private final boolean[] up;
+
 	private ComponentSecond report;
 
 	Station(String id, Component spec, Problem problem) {
 		this.id = id;
 		this.spec = spec;
 		this.popular = problem.popular().get(spec.role() == Role.CDN ? Kind.STATIC : Kind.READ);
+		this.up = new boolean[problem.seconds()];
+		this.networkMs = problem.extras().networkMs();
 		this.maxWait = problem.maxWaitSeconds();
 		this.fairWithin = problem.fairWithinSeconds();
 		for (Kind kind : Kind.values()) {
@@ -157,7 +201,7 @@ final class Station {
 		inbox = new ArrayList<>();
 		line = new ArrayList<>();
 		asked.clear();
-		Arrays.fill(failed, 0);
+		forgetFailed();
 
 		if (!up) {
 			// Connections are refused at once, so callers are not held up.
@@ -166,15 +210,17 @@ final class Station {
 			servedShare = 0;
 			passed = 0;
 			held = 0;
+			hotHeld = false;
 			report(received, 0, 0, 0, work(all), 0, State.DOWN);
 			return List.of();
 		}
 
 		double ownDelay = spec.delayMs() * slowBy;
-		double capacity = spec.capacity() / slowBy - copying;
+		// Putting a post into a feed is tiny work, with a speed of its own.
+		double capacity = spec.capacity() * size / slowBy - (spec.role() == Role.FEED ? 0 : copying);
 		if (spec.slots() > 0) {
 			// A slot is held until the next component answers, so slow answers leave fewer slots per second.
-			capacity = StrictMath.min(capacity, spec.slots() * 1000 / (ownDelay + waitingOnOthersMs));
+			capacity = StrictMath.min(capacity, spec.slots() * size * 1000 / (ownDelay + waitingOnOthersMs + networkMs));
 		}
 
 		double inFront = received + alreadyWaiting;
@@ -189,8 +235,15 @@ final class Station {
 		double delay = workMs + lineMs;
 
 		List<Parcel> through = new ArrayList<>();
-		for (Kind kind : Kind.values()) {
-			List<Parcel> sameKind = all.stream().filter(parcel -> parcel.kind() == kind).toList();
+		for (int i = 0; i < 2 * Kind.values().length; i++) {
+			Kind kind = Kind.values()[i % Kind.values().length];
+			boolean separate = i >= Kind.values().length;
+			List<Parcel> sameKind = new ArrayList<>();
+			for (Parcel parcel : all) {
+				if (parcel.kind() == kind && parcel.isApart() == separate) {
+					sameKind.add(parcel);
+				}
+			}
 			double amount = total(sameKind);
 			if (amount == 0) {
 				continue;
@@ -206,9 +259,16 @@ final class Station {
 				through.add(parcel.with(parcel.amount() * served / inFront, parcel.delayMs() + kindDelay));
 			}
 			if (canWait > 0) {
-				line.add(new Parcel(kind, amount * canWait / inFront, delaySoFar, null, requests / amount, null, 1 - withoutId));
+				line.add(new Parcel(kind, amount * canWait / inFront, delaySoFar, null, requests / amount, null, 1 - withoutId,
+						separate && kind == Kind.READ, separate && kind == Kind.WRITE));
 			}
-			failed[kind.ordinal()] += amount * timedOut / inFront * (requests / amount);
+			double lost = amount * timedOut / inFront * (requests / amount);
+			if (separate && kind == Kind.WRITE) {
+				failedAgain += lost;
+			}
+			else {
+				failed[kind.ordinal()] += lost;
+			}
 		}
 
 		answerMs = inFront == 0 ? ownDelay : (served * delay + timedOut * balance.timeoutMs()) / (served + timedOut);
@@ -234,6 +294,7 @@ final class Station {
 		}
 		if (!up) {
 			held = 0;
+			hotHeld = false;
 			answerMs = 0;
 			report(received, 0, 0, 0, 0, 0, State.DOWN);
 			return 0;
@@ -247,7 +308,7 @@ final class Station {
 
 	/** Gives writes an id. What it has no room for fails. @return share of them that got one */
 	double issue(boolean up, double slowBy, Balance balance) {
-		Arrays.fill(failed, 0);
+		forgetFailed();
 		double share = lookUp(up, slowBy, balance);
 		double wanted = report.received();
 		counted += wanted * share;
@@ -288,7 +349,7 @@ final class Station {
 				through.add(new Parcel(parcel.kind(), parcel.amount() * taken / received, parcel.delayMs() + answerMs));
 			}
 		}
-		Arrays.fill(failed, 0);
+		forgetFailed();
 		failed[Kind.TASK.ordinal()] = received - taken;
 		inbox = new ArrayList<>();
 		held += taken;
@@ -339,7 +400,7 @@ final class Station {
 			double most = parcel.callers() == null ? parcel.amount() : parcel.callers() * spec.admits();
 			double through = StrictMath.min(parcel.amount(), most);
 			limited += parcel.amount() - through;
-			kept.add(new Parcel(parcel.kind(), through, parcel.delayMs()));
+			kept.add(parcel.with(through, parcel.delayMs()));
 		}
 		inbox = kept;
 	}
@@ -496,6 +557,49 @@ final class Station {
 		}
 	}
 
+	boolean hasHot() {
+		return hotHeld;
+	}
+
+	void noteHotFetched(List<Station> from) {
+		hotFrom.addAll(from);
+	}
+
+	/** One answer is enough to have the record from then on. */
+	void keepHot() {
+		hotHeld |= hotFrom.stream().anyMatch(station -> station.servedShare > 0);
+		hotFrom.clear();
+	}
+
+	double openShare() {
+		return open;
+	}
+
+	/** Opens a circuit breaker if what it asks does badly, and otherwise closes it step by step. */
+	void probe(double limitMs, Balance.Breaker rules) {
+		double all = 0;
+		double fine = 0;
+		for (Asked call : asked) {
+			all += call.amount();
+			fine += call.amount() * call.station().fineShare(limitMs);
+		}
+		open = all > 0 && fine / all < rules.opensBelow() ? rules.tries() : StrictMath.min(1, open * rules.grows());
+	}
+
+	/** Share of calls that got an answer in time. Sharding only passes on what the databases behind it say. */
+	private double fineShare(double limitMs) {
+		if (spec.role() != Role.SHARDER || asked.isEmpty()) {
+			return answerMs <= limitMs ? servedShare : 0;
+		}
+		double all = 0;
+		double fine = 0;
+		for (Asked call : asked) {
+			all += call.amount();
+			fine += call.amount() * call.station().fineShare(limitMs);
+		}
+		return servedShare * fine / all;
+	}
+
 	/** For requests that got this far and have nowhere to go. */
 	void failAll(List<Parcel> parcels) {
 		parcels.forEach(this::fail);
@@ -524,18 +628,116 @@ final class Station {
 			}
 			waitingOnOthersMs += station.callMs() * (amount / passed);
 		}
+		// A standby is asked in the place of the one it stands in for.
+		for (Asked call : asked) {
+			if (!next.contains(call.station())) {
+				waitingOnOthersMs += call.station().callMs() * (call.amount() / passed);
+			}
+		}
 	}
 
-	/** What a caller waits for. Sharding only passes on what the databases behind it say. */
+	/** What a caller waits for. Sharding and circuit breakers only pass on what those behind them say. */
 	private double callMs() {
-		if (spec.role() != Role.SHARDER || passed == 0) {
+		if ((spec.role() != Role.SHARDER && spec.role() != Role.BREAKER) || passed == 0) {
 			return answerMs;
 		}
 		double behindIt = 0;
 		for (Asked call : asked) {
-			behindIt += call.station().answerMs * (call.amount() / passed);
+			behindIt += call.station().callMs() * (call.amount() / passed);
 		}
 		return answerMs + behindIt;
+	}
+
+	private void forgetFailed() {
+		Arrays.fill(failed, 0);
+		failedAgain = 0;
+	}
+
+	double failedAgain() {
+		return failedAgain;
+	}
+
+	void note(int second, boolean isUp) {
+		up[second] = isUp;
+	}
+
+	/** Before the test starts, everything is up. */
+	boolean wasUp(int second) {
+		return second < 0 || up[second];
+	}
+
+	double size() {
+		return size;
+	}
+
+	void grow(double size) {
+		this.size = size;
+	}
+
+	/** How busy it is, for an autoscaler. The CPU has nothing to do while a request only waits for an answer. */
+	double busy(Component.Signal signal, double slowBy) {
+		return signal == Component.Signal.CPU
+				? StrictMath.min(report.load(), 1) * report.capacity() / (spec.capacity() * size / slowBy) : report.load();
+	}
+
+	/** Orders servers or gives some up. New ones take a while to start, and until then it orders no more. */
+	void scale(double busy, int second, Balance.Scaling rules) {
+		Component.Scaling limits = spec.special().scaling();
+		if (ordered > 0) {
+			if (second + 1 >= readyAt) {
+				size = ordered;
+				ordered = 0;
+			}
+			return;
+		}
+		double wanted = size * busy / rules.aims();
+		if (busy > rules.growsAt() && size < limits.most()) {
+			ordered = StrictMath.min(limits.most(), StrictMath.min(wanted, size * rules.mostAtOnce()));
+			readyAt = second + 1 + limits.startSeconds();
+		}
+		else if (busy < rules.shrinksAt()) {
+			size = StrictMath.max(limits.least(), StrictMath.max(wanted, size * rules.shrinksTo()));
+		}
+	}
+
+	/** Lets through what there is room for, and the critical ones always. Counted in requests. */
+	void shed(List<Kind> critical) {
+		double must = 0;
+		double may = 0;
+		for (Parcel parcel : inbox) {
+			if (critical.contains(parcel.kind())) {
+				must += parcel.amount();
+			}
+			else {
+				may += parcel.amount();
+			}
+		}
+		double share = may == 0 ? 1 : StrictMath.min(1, StrictMath.max(0, room - must) / may);
+		limited = may * (1 - share);
+		inbox = new ArrayList<>(inbox.stream()
+			.map(parcel -> critical.contains(parcel.kind()) ? parcel : parcel.with(parcel.amount() * share, parcel.delayMs()))
+			.toList());
+	}
+
+	/** @param busiest load of the busiest component behind it */
+	void findRoom(double busiest, Balance.Shedding rules) {
+		double let = report.received() - limited;
+		double fits = busiest == 0 ? Double.MAX_VALUE : let * rules.aims() / busiest;
+		room = StrictMath.min(fits, room * rules.grows());
+	}
+
+	double apart() {
+		return apart;
+	}
+
+	void addApart(double writes) {
+		apart = StrictMath.max(0, apart + writes);
+	}
+
+	void noteSize(boolean scaled) {
+		if (scaled || apart > 0) {
+			report = report.with(scaled ? size : null, apart > 0 ? apart : null);
+		}
 	}
 
 	double failed(Kind kind) {
@@ -549,10 +751,14 @@ final class Station {
 	private void report(double received, double capacity, double load, double delayMs, double errors, double waiting,
 			State state) {
 		report = new ComponentSecond(id, spec.type(), received, capacity, load, delayMs, errors, waiting, null,
-				spec.role() == Role.REPLICA ? behindSeconds() : null, null, null, state);
+				spec.role().copiesDatabase() || spec.role() == Role.STANDBY ? behindSeconds() : null, null, null, state);
 	}
 
 	private void fail(Parcel parcel) {
+		if (parcel.done()) {
+			failedAgain += parcel.requests();
+			return;
+		}
 		failed[parcel.kind().ordinal()] += parcel.requests();
 	}
 

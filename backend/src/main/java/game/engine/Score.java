@@ -38,7 +38,7 @@ final class Score {
 	}
 
 	Second record(int second, double newRequests, double retries, List<Parcel> answered,
-			List<Parcel> outdated, double failed, List<ComponentSecond> components) {
+			List<Parcel> outdated, List<Parcel> repeated, double failed, List<ComponentSecond> components) {
 		double onTime = 0;
 		double onTimeWrites = 0;
 		double late = 0;
@@ -60,7 +60,13 @@ final class Score {
 			delay += parcel.requests() * parcel.delayMs();
 			answeredByDelay.merge(parcel.delayMs(), parcel.requests(), Double::sum);
 		}
-		double answers = onTime + late + old;
+		double twice = 0;
+		for (Parcel parcel : repeated) {
+			twice += parcel.requests();
+			delay += parcel.requests() * parcel.delayMs();
+			answeredByDelay.merge(parcel.delayMs(), parcel.requests(), Double::sum);
+		}
+		double answers = onTime + late + old + twice;
 		double limited = 0;
 		double outOfTurn = 0;
 		for (ComponentSecond component : components) {
@@ -89,7 +95,7 @@ final class Score {
 		if (total == 0 || answers / total >= balance.upShare()) {
 			secondsUp++;
 		}
-		return new Second(second, newRequests, retries, onTime, late, old, failed, unfair, limited,
+		return new Second(second, newRequests, retries, onTime, late, old, failed, twice, unfair, limited,
 				answers == 0 ? 0 : delay / answers, failure, components);
 	}
 

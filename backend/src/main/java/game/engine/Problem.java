@@ -18,24 +18,61 @@ import java.util.Map;
  * is out of turn, and does not count as good. 0 if the order does not matter
  * @param limits most of a component type this problem allows, for types it limits
  * @param move records that change databases while the test runs, null if none do
+ * @param pool everything that anyone could have, of which {@code offered} may only be this player's part
  * @param uniqueIds whether every write makes a record that needs an id no other record has, in any database
+ * @param extras rules that only a few problems have
  * @param target share of good requests that earns full goal points
  */
 public record Problem(int seconds, List<Flow> flows, double trafficVariation, Map<Kind, Popular> popular,
 		double queriesPerRead, double queriesPerWrite, double distanceMs, double maxLagSeconds, int maxWaitSeconds,
 		int fairWithinSeconds, List<Failure> failures, double delayLimitMs,
-		double target, int budget, int goodCost, List<String> offered, Map<String, Integer> limits, Move move, boolean uniqueIds) {
+		double target, int budget, int goodCost, List<String> offered, Map<String, Integer> limits, Move move, boolean uniqueIds, List<String> pool, Extras extras) {
+
+	public Problem(int seconds, List<Flow> flows, double trafficVariation, Map<Kind, Popular> popular, double queriesPerRead, double queriesPerWrite,
+			double distanceMs, double maxLagSeconds, int maxWaitSeconds, int fairWithinSeconds, List<Failure> failures, double delayLimitMs,
+			double target, int budget, int goodCost, List<String> offered, Map<String, Integer> limits, Move move, boolean uniqueIds) {
+		this(seconds, flows, trafficVariation, popular, queriesPerRead, queriesPerWrite, distanceMs, maxLagSeconds, maxWaitSeconds, fairWithinSeconds,
+				failures, delayLimitMs, target, budget, goodCost, offered, limits, move, uniqueIds, offered, Extras.NONE);
+	}
 
 	/** The same, with only these components to build with. */
 	public Problem offering(List<String> types) {
 		return new Problem(seconds, flows, trafficVariation, popular, queriesPerRead, queriesPerWrite, distanceMs, maxLagSeconds, maxWaitSeconds,
-				fairWithinSeconds, failures, delayLimitMs, target, budget, goodCost, types, limits, move, uniqueIds);
+				fairWithinSeconds, failures, delayLimitMs, target, budget, goodCost, types, limits, move, uniqueIds, pool, extras);
 	}
 
-	/** STATIC is files such as videos and images. TASK is slow work nobody has to wait for, such as making a report. */
+	/** The same, with these failures and no others. */
+	public Problem failing(List<Failure> others) {
+		return new Problem(seconds, flows, trafficVariation, popular, queriesPerRead, queriesPerWrite, distanceMs, maxLagSeconds, maxWaitSeconds,
+				fairWithinSeconds, others, delayLimitMs, target, budget, goodCost, offered, limits, move, uniqueIds, pool, extras);
+	}
+
+	/**
+	 * @param lostAnswers share of writes that are done, but whose answer never arrives, so the user's app sends them again
+	 * @param critical kinds that may never be turned away. Load shedding drops the others first
+	 * @param needs component types that stop working when another type is down, even if no request goes there
+	 * @param retryShare share of failed requests that come back, null for the usual share
+	 * @param networkMs how much longer servers wait for every answer, because the network between them and the rest is slow
+	 */
+	public record Extras(Double lostAnswers, List<Kind> critical, Map<String, String> needs, Double retryShare, Double networkMs) {
+
+		public static final Extras NONE = new Extras(null, null, null, null, null);
+
+		public Extras {
+			lostAnswers = lostAnswers == null ? 0 : lostAnswers;
+			critical = critical == null ? List.of() : critical;
+			needs = needs == null ? Map.of() : needs;
+			networkMs = networkMs == null ? 0 : networkMs;
+		}
+	}
+
+	/**
+	 * STATIC is files such as videos and images. TASK is slow work nobody has to wait for, such as making a report. SEARCH looks
+	 * for words, and NEARBY for what is close to a place. Both are a lot of work for a database.
+	 */
 	public enum Kind {
 
-		READ("reads"), WRITE("writes"), STATIC("files"), TASK("slow tasks");
+		READ("reads"), WRITE("writes"), STATIC("files"), TASK("slow tasks"), SEARCH("searches"), NEARBY("nearby searches");
 
 		private final String plural;
 
@@ -46,6 +83,11 @@ public record Problem(int seconds, List<Flow> flows, double trafficVariation, Ma
 		public String plural() {
 			return plural;
 		}
+
+		/** Whether it looks something up in the records. */
+		public boolean looksUp() {
+			return this == READ || this == SEARCH || this == NEARBY;
+		}
 	}
 
 	/**
@@ -53,8 +95,13 @@ public record Problem(int seconds, List<Flow> flows, double trafficVariation, Ma
 	 *
 	 * @param callers how many callers share it equally, which is all a rate limiter knows about them. Null for many
 	 * ordinary users who each send very little
+	 * @param followers for posts, in how many feeds each of them has to appear. Null for none
 	 */
-	public record Flow(Kind kind, double perSecond, int from, int to, Integer callers) {
+	public record Flow(Kind kind, double perSecond, int from, int to, Integer callers, Integer followers) {
+
+		public Flow(Kind kind, double perSecond, int from, int to, Integer callers) {
+			this(kind, perSecond, from, to, callers, null);
+		}
 
 		public Flow(Kind kind, double perSecond, int from, int to) {
 			this(kind, perSecond, from, to, null);
@@ -87,14 +134,26 @@ public record Problem(int seconds, List<Flow> flows, double trafficVariation, Ma
 	}
 
 	public enum Effect {
-		KILL, SLOW
+		KILL, SLOW,
+		/** All traffic grows at once. */
+		SPIKE,
+		/** Many more reads, all for the same record. */
+		HOT_KEY,
+		/** The first region is gone, with everything in it. */
+		OUTAGE,
+		/** The database still runs, but part of the servers cannot reach it. */
+		CUT,
+		/** More answers get lost on their way back. */
+		LOSS
 	}
 
 	/**
-	 * Hits one component of the given type.
+	 * Hits one component of the given type, or the traffic.
 	 *
+	 * @param type null for SPIKE, HOT_KEY, OUTAGE and LOSS
 	 * @param node id of the component to hit, or null to let the seed pick one
-	 * @param slowBy for SLOW: multiplies delay and divides capacity
+	 * @param slowBy for SLOW: multiplies delay and divides capacity. For SPIKE: multiplies traffic. For HOT_KEY: how many
+	 * reads it adds, as a share of those that come anyway. For LOSS: the share of answers that get lost
 	 */
 	public record Failure(Effect effect, String type, int from, int to, double slowBy, String node) {
 

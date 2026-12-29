@@ -24,12 +24,13 @@ public record Result(Score score, Overall overall, List<Second> timeline) {
 	 * @param good answered within the delay limit
 	 * @param late answered, but over the delay limit
 	 * @param old answered by a replica that was too far behind, or by a database that never got the record
+	 * @param twice writes that were done a second time, because nothing knew they had been done before
 	 * @param unfair answered in time, but let in out of turn
 	 * @param limited turned away on purpose, because one caller sent more than its share. Not part of the score
 	 * @param failure whether a built-in failure is active
 	 */
 	public record Second(int second, double newRequests, double retries, double good, double late, double old,
-			double failed, double unfair, double limited, double delayMs, boolean failure, List<ComponentSecond> components) {
+			double failed, double twice, double unfair, double limited, double delayMs, boolean failure, List<ComponentSecond> components) {
 	}
 
 	/**
@@ -44,25 +45,33 @@ public record Result(Score score, Overall overall, List<Second> timeline) {
 	 * @param line what happened in a line with a time limit, null for other components
 	 * @param shard which records a database or its replica has, behind sharding. Null for other components
 	 * @param ids what it has numbered. Null for components that number nothing
+	 * @param size how many servers this one counts for, where something adds and removes them. Null for all others
+	 * @param apart writes that it does not have, because another database took them while they could not reach each other.
+	 * Null if there are none
 	 */
 	public record ComponentSecond(String id, String type, double received, double capacity, double load, double delayMs,
 			double errors, double waiting, Double hitShare, Double behindSeconds,
-			Double limited, Line line, State state, Shard shard, Ids ids) {
+			Double limited, Line line, State state, Shard shard, Ids ids, Double size, Double apart) {
 
 		ComponentSecond(String id, String type, double received, double capacity, double load, double delayMs,
 				double errors, double waiting, Double hitShare, Double behindSeconds, Double limited, Line line, State state) {
 			this(id, type, received, capacity, load, delayMs, errors, waiting, hitShare, behindSeconds, limited, line, state,
-					null, null);
+					null, null, null, null);
+		}
+
+		ComponentSecond with(Double size, Double apart) {
+			return new ComponentSecond(id, type, received, capacity, load, delayMs, errors, waiting, hitShare, behindSeconds,
+					limited, line, state, shard, ids, size, apart);
 		}
 
 		ComponentSecond with(Shard shard) {
 			return new ComponentSecond(id, type, received, capacity, load, delayMs, errors, waiting, hitShare, behindSeconds,
-					limited, line, state, shard, ids);
+					limited, line, state, shard, ids, size, apart);
 		}
 
 		ComponentSecond with(Ids ids) {
 			return new ComponentSecond(id, type, received, capacity, load, delayMs, errors, waiting, hitShare, behindSeconds,
-					limited, line, state, shard, ids);
+					limited, line, state, shard, ids, size, apart);
 		}
 	}
 

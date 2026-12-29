@@ -9,6 +9,8 @@ import java.util.Random;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 
+import game.engine.Component.Signal;
+import game.engine.Component.Special;
 import game.engine.Design.Link;
 import game.engine.Design.Node;
 import game.engine.InvalidDesignException.Issue;
@@ -58,6 +60,9 @@ public final class Engine {
 		/** Which component each failure hits. */
 		private final Map<Failure, Station> targets = new LinkedHashMap<>();
 
+		/** Where the record of a hot key is, as a share of the way through the databases that could have it. */
+		private final double hotPlace;
+
 		private int second;
 
 		private List<Parcel> answered;
@@ -73,6 +78,20 @@ public final class Engine {
 		/** Writes that got through each database this second, where every record needs its own id. */
 		private Map<Station, List<Parcel>> saved;
 
+		/** Writes that were done although they had been done before. */
+		private List<Parcel> repeated;
+
+		/** Writes that got done this second and whose answer got lost. */
+		private double unheard;
+
+		/** Of the writes that come back although they were done, the share that a key store still knows about. */
+		private double known = 1;
+
+		/** For everything that has a standby, which of the two is asked now. */
+		private final Map<Station, Station> inCharge = new LinkedHashMap<>();
+
+		private final Map<Station, Station> standbys = new LinkedHashMap<>();
+
 		Run(Design design, Problem problem, long seed) {
 			this.problem = problem;
 			connect(design);
@@ -81,6 +100,7 @@ public final class Engine {
 			for (int i = 0; i < variation.length; i++) {
 				variation[i] = 1 + problem.trafficVariation() * (2 * random.nextDouble() - 1);
 			}
+			hotPlace = new Random(~seed).nextDouble();
 			// A failure aimed at something the design lacks hits nothing.
 			for (Failure failure : problem.failures()) {
 				double pick = random.nextDouble();
@@ -110,6 +130,18 @@ public final class Engine {
 				}
 			}
 			stations.forEach(Station::handOnWork);
+			for (Station main : stations) {
+				nextWith(main, Role.STANDBY).stream().findFirst().ifPresent(standby -> {
+					standbys.put(main, standby);
+					inCharge.put(main, main);
+				});
+			}
+			for (Station scaler : stations) {
+				if (scaler.spec.role() == Role.SCALER && scaler.spec.special().scaling().signal() == Signal.CLOCK) {
+					scaler.grow(scaler.spec.special().scaling().most());
+					grouped(scaler).forEach(server -> server.grow(scaler.size()));
+				}
+			}
 			if (problem.move() != null) {
 				List<Station> shards = shards();
 				shards.stream()
@@ -134,32 +166,53 @@ public final class Engine {
 			List<Second> timeline = new ArrayList<>();
 			Score score = new Score(problem, balance);
 			Station entry = stations.getFirst();
-			double[] retries = new double[Kind.values().length];
+			Special pacer = stations.stream().filter(station -> station.spec.role() == Role.PACER).map(station -> station.spec.special())
+				.findFirst().orElse(null);
+			Double usual = problem.extras().retryShare();
+			Retries retries = new Retries(problem.seconds(), usual == null ? balance.retryShare() : usual, pacer);
+			double comeBack = 0;
 			for (second = 0; second < problem.seconds(); second++) {
-				// 1. Incoming traffic, with retries from the second before.
+				look();
+				// 1. Incoming traffic, with retries from the seconds before.
 				double newRequests = 0;
+				double[] firstTime = new double[Kind.values().length];
 				double retried = 0;
+				double surge = 1;
+				for (Failure failure : problem.failures()) {
+					surge *= failure.effect() == Effect.SPIKE && active(failure, second) ? failure.slowBy() : 1;
+				}
 				for (Kind kind : Kind.values()) {
 					double extraMs = kind == Kind.STATIC && entry.spec.role() != Role.CDN ? problem.distanceMs() : 0;
 					double fresh = 0;
 					for (Flow flow : problem.flows()) {
 						if (flow.kind() == kind && second >= flow.from() && second < flow.to()) {
-							double amount = flow.perSecond() * variation[second];
+							double amount = flow.perSecond() * variation[second] * surge;
 							if (flow.callers() == null) {
 								fresh += amount;
 							}
 							else {
 								newRequests += amount;
+								firstTime[kind.ordinal()] += amount;
 								entry.inbox.add(new Parcel(kind, amount, extraMs, flow.callers()));
 							}
 						}
 					}
-					double again = retries[kind.ordinal()];
+					double hot = kind == Kind.READ ? fresh * hotKeyShare() : 0;
+					if (hot > 0) {
+						newRequests += hot;
+						entry.inbox.add(new Parcel(kind, hot, extraMs, null, 1, null, 0, true));
+					}
+					double again = retries.due(kind, second);
 					newRequests += fresh;
+					firstTime[kind.ordinal()] += fresh + hot;
 					retried += again;
 					if (fresh + again > 0) {
 						entry.inbox.add(new Parcel(kind, fresh + again, extraMs));
 					}
+				}
+				if (comeBack > 0) {
+					retried += comeBack;
+					entry.inbox.add(new Parcel(Kind.WRITE, comeBack, 0, null, 1, null, 0, false, true));
 				}
 
 				// 2 and 3. Push it through, upstream first. Each component serves what it can.
@@ -171,6 +224,8 @@ public final class Engine {
 				answered = new ArrayList<>();
 				outdated = new ArrayList<>();
 				saved = new LinkedHashMap<>();
+				repeated = new ArrayList<>();
+				unheard = 0;
 				stations.forEach(this::step);
 				Map<Station, Double> taken = refuseTakenIds();
 				boolean last = second == problem.seconds() - 1;
@@ -179,6 +234,13 @@ public final class Engine {
 				// 4. Slow answers keep the servers waiting on them occupied in the next second.
 				stations.forEach(Station::noteAnswersFromNext);
 				stations.forEach(Station::keepWhatWasFetched);
+				stations.forEach(Station::keepHot);
+				stations.stream()
+					.filter(station -> station.spec.role() == Role.BREAKER)
+					.forEach(breaker -> breaker.probe(problem.delayLimitMs(), balance.breaker()));
+				stations.stream()
+					.filter(station -> station.spec.role() == Role.SHEDDER)
+					.forEach(shedder -> shedder.findRoom(busiestBehind(shedder), balance.shedding()));
 
 				// 5. Part of the errors come back as retries.
 				double failed = 0;
@@ -187,9 +249,17 @@ public final class Engine {
 					for (Station station : stations) {
 						failedOfKind += station.failed(kind);
 					}
-					retries[kind.ordinal()] = failedOfKind * balance.retryShare();
+					retries.failed(kind, second, firstTime[kind.ordinal()], failedOfKind);
 					failed += failedOfKind;
 				}
+				double failedAgain = 0;
+				for (Station station : stations) {
+					failedAgain += station.failedAgain();
+				}
+				failed += failedAgain;
+				// An app that hears nothing always asks again.
+				comeBack = failedAgain + unheard;
+				known = comeBack == 0 ? 1 : (failedAgain * known + unheard) / comeBack;
 				// Whoever waited too long does not try again.
 				for (Station station : stations) {
 					failed += station.gaveUp();
@@ -197,8 +267,12 @@ public final class Engine {
 
 				shardsNow.forEach(Station::noteShard);
 				noteIds(taken);
+				for (Station station : stations) {
+					station.noteSize(!scalers(station).isEmpty());
+				}
 				List<ComponentSecond> reports = stations.stream().map(Station::report).toList();
-				timeline.add(score.record(second, newRequests, retried, answered, outdated, failed, reports));
+				timeline.add(score.record(second, newRequests, retried, answered, outdated, repeated, failed, reports));
+				scale();
 			}
 
 			int cost = 0;
@@ -215,8 +289,10 @@ public final class Engine {
 				case BALANCER -> balance(station, station.serve(up, slowBy, balance));
 				case SERVER -> {
 					List<Station> caches = nextWith(station, Role.CACHE);
-					List<Station> issuers = problem.uniqueIds() ? issuers(station) : List.of();
-					for (Parcel parcel : station.serve(up, slowBy, balance)) {
+					List<Station> keyStores = nextWith(station, Role.KEYS);
+					List<Station> issuers = !keyStores.isEmpty() ? keyStores : problem.uniqueIds() ? issuers(station) : List.of();
+					for (Parcel done : station.serve(up, slowBy, balance)) {
+						Parcel parcel = split(done, 1, problem.extras().networkMs());
 						if (parcel.kind() == Kind.READ && !caches.isEmpty()) {
 							Parcel part = split(parcel, 1.0 / caches.size(), 0);
 							caches.forEach(cache -> {
@@ -245,6 +321,23 @@ public final class Engine {
 					}
 					station.lookups = new ArrayList<>();
 				}
+				case KEYS -> {
+					double share = station.issue(up, slowBy, balance);
+					for (Lookup lookup : station.lookups) {
+						Parcel parcel = split(lookup.parcel(), share, station.report().delayMs());
+						if (parcel.amount() == 0) {
+							continue;
+						}
+						if (parcel.done() && known > 0) {
+							// It still has the answer from the first time.
+							answered.add(split(parcel, known, 0));
+						}
+						if (!parcel.done() || known < 1) {
+							send(lookup.server(), split(parcel, parcel.done() ? 1 - known : 1, 0));
+						}
+					}
+					station.lookups = new ArrayList<>();
+				}
 				case CACHE -> lookUp(station, up, slowBy);
 				case CDN -> {
 					List<Parcel> through = station.serve(up, slowBy, balance);
@@ -265,27 +358,40 @@ public final class Engine {
 						station.noteHits(hits);
 					}
 				}
-				case DATABASE -> {
-					List<Parcel> through = station.serve(up, slowBy, balance);
-					List<Parcel> done = through;
-					if (problem.uniqueIds()) {
-						// Whether these keep their id is only known once every database has had its turn.
-						saved.put(station, through.stream().filter(parcel -> parcel.kind() == Kind.WRITE).toList());
-						done = through.stream().filter(parcel -> parcel.kind() != Kind.WRITE).toList();
+				case DATABASE -> database(station, station, up, slowBy);
+				case STANDBY -> {
+					Station main = stations.stream().filter(each -> standbys.get(each) == station).findFirst().orElse(null);
+					if (main == null || inCharge.get(main) != station) {
+						catchUp(main, station, up, slowBy);
+						station.serve(up, slowBy, balance);
 					}
-					answer(done, astray(station) + (switched ? missing(station) : 0));
-					for (Station replica : nextWith(station, Role.REPLICA)) {
-						for (Parcel parcel : through) {
-							if (parcel.kind() == Kind.WRITE) {
-								replica.addChanges(parcel.amount());
-							}
-						}
+					else if (main.spec.role() == Role.DATABASE) {
+						database(main, station, up, slowBy);
+					}
+					else {
+						answered.addAll(station.serve(up, slowBy, balance));
 					}
 				}
 				case REPLICA -> {
 					station.copy(up, slowBy);
 					List<Parcel> through = station.serve(up, slowBy, balance);
 					answer(through, station.behindSeconds() > problem.maxLagSeconds() ? 1 : astray(station));
+				}
+				case SEARCH_INDEX, GEO_INDEX, FEED -> {
+					station.copy(up, slowBy);
+					answer(station.serve(up, slowBy, balance), station.behindSeconds() > problem.maxLagSeconds() ? 1 : 0);
+				}
+				case REGION -> {
+					boolean canCopy = stations.stream().anyMatch(each -> each.spec.role() == Role.DATABASE && each.wasUp(second));
+					station.copy(up && canCopy, slowBy);
+					answer(station.serve(up, slowBy, balance), station.behindSeconds() > problem.maxLagSeconds() ? 1 : 0);
+				}
+				case ROUTER -> route(station, station.serve(up, slowBy, balance));
+				case PACER -> station.serve(up, slowBy, balance).forEach(parcel -> send(station, parcel));
+				case SHEDDER -> {
+					station.shed(problem.extras().critical());
+					station.serve(up, slowBy, balance).forEach(parcel -> send(station, parcel));
+					station.noteLimited();
 				}
 				case SHARDER -> {
 					List<Station> shards = shards();
@@ -327,6 +433,17 @@ public final class Engine {
 					}
 					station.letIn(up, slowBy, second, balance).forEach(parcel -> send(station, parcel));
 				}
+				case BREAKER -> {
+					double open = station.openShare();
+					for (Parcel parcel : station.serve(up, slowBy, balance)) {
+						if (open < 1) {
+							station.failAll(List.of(split(parcel, 1 - open, 0)));
+						}
+						send(station, split(parcel, open, 0));
+					}
+				}
+				// Whoever looks at these only wants to know whether they are up.
+				case CHECKER, SCALER, KEEPER -> station.serve(up, slowBy, balance);
 				case FILES -> answered.addAll(station.serve(up, slowBy, balance));
 				// Its tasks were answered when the queue took them.
 				case WORKER -> station.serve(up, slowBy, balance);
@@ -394,7 +511,24 @@ public final class Engine {
 		private void lookUp(Station cache, boolean up, double slowBy) {
 			double reached = cache.lookUp(up, slowBy, balance);
 			double hits = reached * cache.popularShare() * cache.warmth();
+			double all = 0;
+			double hot = 0;
 			for (Lookup lookup : cache.lookups) {
+				all += lookup.parcel().amount();
+				if (lookup.parcel().hot()) {
+					double had = cache.hasHot() ? reached : 0;
+					hot += lookup.parcel().amount();
+					if (had > 0) {
+						answered.add(split(lookup.parcel(), had, cache.report().delayMs()));
+					}
+					if (had < 1) {
+						List<Station> from = send(lookup.server(), split(lookup.parcel(), 1 - had, cache.report().delayMs()));
+						if (up) {
+							cache.noteHotFetched(from);
+						}
+					}
+					continue;
+				}
 				if (hits > 0) {
 					answered.add(split(lookup.parcel(), hits, cache.report().delayMs()));
 				}
@@ -414,7 +548,7 @@ public final class Engine {
 			}
 			cache.lookups = new ArrayList<>();
 			if (up) {
-				cache.noteHits(hits);
+				cache.noteHits(hot == 0 ? hits : (hits * (all - hot) + (cache.hasHot() ? reached : 0) * hot) / all);
 			}
 		}
 
@@ -423,7 +557,7 @@ public final class Engine {
 			Parcel part = split(parcel, share, cache.report().delayMs());
 			double others = 1 - cache.popularShare();
 			return new Parcel(part.kind(), part.amount(), part.delayMs(), null, part.each(),
-					share == 0 ? 0 : StrictMath.max(0, 1 - others / share), part.withId());
+					share == 0 ? 0 : StrictMath.max(0, 1 - others / share), part.withId(), false);
 		}
 
 		private static Parcel split(Parcel parcel, double share, double extraMs) {
@@ -463,7 +597,7 @@ public final class Engine {
 		/** @param wrong share of reads that do not find what they came for */
 		private void answer(List<Parcel> parcels, double wrong) {
 			for (Parcel parcel : parcels) {
-				double share = parcel.kind() == Kind.READ ? wrong : 0;
+				double share = parcel.kind().looksUp() ? wrong : 0;
 				if (share < 1) {
 					answered.add(parcel.with(parcel.amount() * (1 - share), parcel.delayMs()));
 				}
@@ -478,7 +612,7 @@ public final class Engine {
 		 * its write happened to reach, and nobody knows which. Only counts where sharding is there to solve it.
 		 */
 		private double astray(Station station) {
-			if (problem.offered().stream().noneMatch(type -> components.find(type).role() == Role.SHARDER)) {
+			if (components.components().stream().noneMatch(part -> part.role() == Role.SHARDER && problem.pool().contains(part.type()))) {
 				return 0;
 			}
 			List<Station> databases = stations.stream().filter(each -> each.spec.role() == Role.DATABASE).toList();
@@ -502,10 +636,14 @@ public final class Engine {
 					: shards.stream().filter(shard -> move.from().contains(shard.id)).toList();
 			Map<Station, Double> popular = new LinkedHashMap<>();
 			double together = parcels.stream()
-				.filter(parcel -> parcel.kind() == Kind.READ)
+				.filter(parcel -> parcel.kind() == Kind.READ && !parcel.hot())
 				.mapToDouble(parcel -> parcel.amount() * popularShare(parcel))
 				.sum();
 			for (Parcel parcel : parcels) {
+				if (parcel.hot()) {
+					ask(sharder, owners.get((int) (hotPlace * owners.size())), parcel);
+					continue;
+				}
 				if (parcel.kind() == Kind.WRITE) {
 					// Until the switch, a change to a record that moves has to be copied as well.
 					shards.stream()
@@ -552,15 +690,14 @@ public final class Engine {
 
 		/** Reads go to copies of that one database, if it has any behind the same sharding. */
 		private List<Station> ask(Station sharder, Station owner, Parcel parcel) {
-			List<Station> copies = parcel.kind() != Kind.READ ? List.of() : nextWith(owner, Role.REPLICA).stream()
+			List<Station> copies = parcel.kind() == Kind.WRITE ? List.of() : nextWith(owner, Role.REPLICA).stream()
 				.filter(copy -> sharder.next.contains(copy) && isUp(copy, second))
 				.toList();
 			List<Station> asked = copies.isEmpty() ? List.of(owner) : copies;
 			for (Station next : asked) {
 				Parcel part = parcel.with(parcel.amount() / asked.size(), parcel.delayMs());
 				if (part.amount() > 0) {
-					next.inbox.add(part);
-					sharder.noteAsked(next, part.requests());
+					hand(sharder, next, part);
 				}
 			}
 			return asked;
@@ -569,14 +706,15 @@ public final class Engine {
 		/** Hands requests to the first kind of component behind this one that can take them. */
 		private List<Station> send(Station station, Parcel parcel) {
 			for (Role role : station.spec.role().asks(parcel.kind())) {
-				// A replica that is down refuses at once, so the server asks elsewhere straight away.
+				// A replica or an index that is down refuses at once, so the server asks elsewhere straight away.
 				List<Station> open = nextWith(station, role).stream()
-					.filter(next -> role != Role.REPLICA || isUp(next, second))
+					.filter(next -> !(role == Role.REPLICA || role.isIndex()) || isUp(next, second))
 					.toList();
+				if (parcel.hot() && role == Role.DATABASE && open.size() > 1) {
+					open = List.of(open.get((int) (hotPlace * open.size()))); // only one of them has the record
+				}
 				for (Station next : open) {
-					Parcel part = parcel.with(parcel.amount() / open.size(), parcel.delayMs());
-					next.inbox.add(part);
-					station.noteAsked(next, part.requests());
+					hand(station, next, parcel.with(parcel.amount() / open.size(), parcel.delayMs()));
 				}
 				if (!open.isEmpty()) {
 					return open;
@@ -593,8 +731,13 @@ public final class Engine {
 
 		/** Splits traffic evenly, skipping servers that were down when it last looked. */
 		private void balance(Station balancer, List<Parcel> parcels) {
-			int lastLooked = second - balancer.spec.healthCheckSeconds();
-			List<Station> open = balancer.next.stream().filter(next -> isUp(next, lastLooked)).toList();
+			// A health check that works looks more often than the balancer itself.
+			int lastLooked = second - nextWith(balancer, Role.CHECKER).stream()
+				.filter(checker -> isUp(checker, second))
+				.mapToInt(checker -> checker.spec.healthCheckSeconds())
+				.min()
+				.orElse(balancer.spec.healthCheckSeconds());
+			List<Station> open = balancer.next.stream().filter(next -> !next.spec.role().isHelper() && isUp(next, lastLooked)).toList();
 			if (open.isEmpty()) {
 				if (!parcels.isEmpty()) {
 					balancer.failAll(parcels);
@@ -603,20 +746,282 @@ public final class Engine {
 			}
 			for (Station next : open) {
 				for (Parcel parcel : parcels) {
-					next.inbox.add(new Parcel(parcel.kind(), parcel.amount() / open.size(), parcel.delayMs()));
+					next.inbox.add(parcel.with(parcel.amount() / open.size(), parcel.delayMs()));
 				}
 			}
 		}
 
 		private static List<Station> nextWith(Station station, Role role) {
-			return station.next.stream().filter(next -> next.spec.role() == role).toList();
+			List<Station> found = new ArrayList<>();
+			for (Station next : station.next) {
+				if (next.spec.role() == role) {
+					found.add(next);
+				}
+			}
+			return found;
 		}
 
-		private boolean isUp(Station station, int second) {
+		private static boolean isUp(Station station, int second) {
+			return station.wasUp(second);
+		}
+
+		/** Finds out what is up this second, and which of two databases is asked. */
+		private void look() {
+			boolean outage = problem.failures().stream().anyMatch(failure -> failure.effect() == Effect.OUTAGE && active(failure, second));
+			// What hits a database hits the one that does its work by now.
+			targets.replaceAll((failure, station) -> failure.from() == second ? inCharge.getOrDefault(station, station) : station);
+			for (Station station : stations) {
+				station.note(second, !(outage && station.spec.role().isInFirstRegion()) && targets.entrySet()
+					.stream()
+					.noneMatch(hit -> hit.getValue() == station && hit.getKey().effect() == Effect.KILL && active(hit.getKey(), second)));
+			}
+			inCharge.replaceAll((main, now) -> {
+				Station other = now == main ? standbys.get(main) : main;
+				if (!reachable(other, second)) {
+					return now;
+				}
+				for (int since = 0; since <= standbys.get(main).spec.healthCheckSeconds(); since++) {
+					if (reachable(now, second - since)) {
+						return now;
+					}
+				}
+				return other;
+			});
+			for (Station station : stations) {
+				String needed = problem.extras().needs().get(station.spec.type());
+				List<Station> all = needed == null ? List.of() : stations.stream().filter(each -> each.spec.type().equals(needed)).toList();
+				if (!all.isEmpty() && all.stream().noneMatch(each -> isUp(inCharge.getOrDefault(each, each), second))
+						&& nextWith(station, Role.KEEPER).stream().noneMatch(keeper -> isUp(keeper, second))) {
+					station.note(second, false);
+				}
+			}
+			List<Station> keyStores = stations.stream().filter(station -> station.spec.role() == Role.KEYS).toList();
+			long lost = keyStores.stream().filter(store -> !isUp(store, second) && Boolean.TRUE.equals(store.spec.special().forgets())).count();
+			if (lost > 0) {
+				known = StrictMath.min(known, 1 - (double) lost / keyStores.size());
+			}
+		}
+
+		/** A database that is cut off is up, but its standby cannot tell the difference. */
+		private boolean reachable(Station station, int second) {
+			return isUp(station, second) && !isCutOff(station, second);
+		}
+
+		private boolean isCutOff(Station station, int second) {
 			return targets.entrySet()
 				.stream()
-				.noneMatch(hit -> hit.getValue() == station && hit.getKey().effect() == Effect.KILL
-						&& active(hit.getKey(), second));
+				.anyMatch(hit -> hit.getValue() == station && hit.getKey().effect() == Effect.CUT && active(hit.getKey(), second));
+		}
+
+		/** Gives this to a component, or to the one that stands in for it. A database that is cut off still gets some of it. */
+		private void hand(Station from, Station next, Parcel parcel) {
+			Station now = inCharge.getOrDefault(next, next);
+			double still = now == next || !isCutOff(next, second) ? 0 : balance.failover().reaches();
+			for (Station taker : still == 0 ? List.of(now) : List.of(now, next)) {
+				Parcel part = still == 0 ? parcel : split(parcel, taker == next ? still : 1 - still, 0);
+				taker.inbox.add(part);
+				from.noteAsked(taker, part.requests());
+			}
+		}
+
+		/** Copies what the other database of the two got. */
+		private void catchUp(Station main, Station station, boolean up, double slowBy) {
+			Station now = inCharge.get(main);
+			if (now != null && now != station) {
+				station.copy(up && reachable(now, second) && reachable(station, second) ? standbys.get(main).spec.copyPerSecond() / slowBy : 0);
+			}
+			if (station.apart() > 0 && !isCutOff(main, second) && !isCutOff(station, second)) {
+				station.addApart(-balance.failover().repairPerSecond());
+			}
+		}
+
+		/**
+		 * @param main the one that replicas, indexes and the standby are connected to
+		 * @param station the one that does the work this second: that one, or its standby
+		 */
+		private void database(Station main, Station station, boolean up, double slowBy) {
+			Station standby = standbys.get(main);
+			Station other = standby == null ? null : station == main ? standby : main;
+			boolean cutOff = isCutOff(station, second);
+			boolean waits = other != null && standby.spec.waitsForCopy();
+			List<Parcel> refused = new ArrayList<>();
+			if (cutOff) {
+				if (inCharge.getOrDefault(main, main) == station) {
+					// Nobody has taken over yet, so whoever cannot reach it gets no answer.
+					station.inbox.forEach(parcel -> refused.add(split(parcel, 1 - balance.failover().reaches(), 0)));
+					station.inbox.replaceAll(parcel -> split(parcel, balance.failover().reaches(), 0));
+				}
+				if (waits) {
+					// It cannot ask the other one, so it takes no writes that only it would have.
+					station.inbox.stream().filter(parcel -> parcel.kind() == Kind.WRITE).forEach(refused::add);
+					station.inbox.removeIf(parcel -> parcel.kind() == Kind.WRITE);
+				}
+			}
+			catchUp(main, station, up, slowBy);
+			List<Parcel> through = new ArrayList<>(station.serve(up, slowBy, balance));
+			if (!refused.isEmpty()) {
+				station.failAll(refused);
+			}
+			double writes = 0;
+			for (Parcel parcel : through) {
+				writes += parcel.kind() == Kind.WRITE ? parcel.amount() : 0;
+			}
+			if (cutOff && other != null && inCharge.get(main) == other) {
+				// Both take writes now, and neither hears of the other's.
+				other.addApart(writes);
+			}
+			else if (other != null && !(waits && reachable(other, second))) {
+				other.addChanges(writes);
+			}
+			if (waits && !cutOff && reachable(other, second)) {
+				through.replaceAll(parcel -> parcel.kind() == Kind.WRITE ? split(parcel, 1, other.spec.delayMs()) : parcel);
+			}
+
+			List<Parcel> done = through;
+			if (problem.uniqueIds()) {
+				// Whether these keep their id is only known once every database has had its turn.
+				saved.put(station, through.stream().filter(parcel -> parcel.kind() == Kind.WRITE).toList());
+				done = through.stream().filter(parcel -> parcel.kind() != Kind.WRITE).toList();
+			}
+			double lost = lostAnswers();
+			if (lost > 0) {
+				done = new ArrayList<>();
+				for (Parcel parcel : through) {
+					if (parcel.done()) {
+						repeated.add(parcel);
+						continue;
+					}
+					boolean mayGetLost = parcel.kind() == Kind.WRITE;
+					unheard += mayGetLost ? parcel.requests() * lost : 0;
+					done.add(mayGetLost ? split(parcel, 1 - lost, 0) : parcel);
+				}
+			}
+			answer(done, StrictMath.max(astray(main) + (switched ? missing(station) : 0), unknown(main, station, writes)));
+			for (Station copy : main.next) {
+				if (copy.spec.role().copiesDatabase()) {
+					double each = copy.spec.role() == Role.FEED ? followers(copy) : 1;
+					for (Parcel parcel : through) {
+						if (parcel.kind() == Kind.WRITE) {
+							copy.addChanges(parcel.amount() * each);
+						}
+					}
+				}
+			}
+		}
+
+		/** Share of reads that ask for something this database lost sight of, or has not copied yet. */
+		private double unknown(Station main, Station station, double writes) {
+			if (standbys.get(main) == null) {
+				return 0;
+			}
+			if (station.behind() / standbys.get(main).spec.copyPerSecond() > problem.maxLagSeconds()) {
+				return 1;
+			}
+			return station.apart() == 0 || isCutOff(main, second) ? 0
+					: StrictMath.min(1, station.apart() / (writes * balance.failover().recentSeconds()));
+		}
+
+		/** Keeps the first region busy with what has to go there, and shares the rest with the other regions that run. */
+		private void route(Station router, List<Parcel> parcels) {
+			int looked = second - router.spec.healthCheckSeconds();
+			List<Station> first = router.next.stream().filter(next -> next.spec.role() != Role.REGION).toList();
+			boolean gone = first.stream().noneMatch(next -> isUp(next, looked));
+			List<Station> regions = nextWith(router, Role.REGION).stream()
+				.filter(region -> isUp(region, looked))
+				.filter(region -> region.spec.healthCheckSeconds() == 0
+						|| gone && first.stream().noneMatch(next -> isUp(next, looked - region.spec.healthCheckSeconds())))
+				.toList();
+			for (Parcel parcel : parcels) {
+				boolean anywhere = parcel.kind() != Kind.WRITE && parcel.kind() != Kind.TASK;
+				double away = regions.isEmpty() ? 0 : gone ? 1 : anywhere ? (double) regions.size() / (regions.size() + 1) : 0;
+				for (Station region : regions) {
+					if (away > 0) {
+						Parcel part = split(parcel, away / regions.size(), 0);
+						region.inbox.add(part);
+						router.noteAsked(region, part.requests());
+					}
+				}
+				if (away < 1) {
+					send(router, split(parcel, 1 - away, 0));
+				}
+			}
+		}
+
+		/** Autoscalers look at the servers behind the same load balancers. */
+		private void scale() {
+			for (Station scaler : stations) {
+				if (scaler.spec.role() != Role.SCALER || !isUp(scaler, second) || scaler.spec.special().scaling().signal() == Signal.CLOCK) {
+					continue;
+				}
+				List<Station> servers = grouped(scaler);
+				double busy = servers.stream()
+					.filter(server -> isUp(server, second))
+					.mapToDouble(server -> server.busy(scaler.spec.special().scaling().signal(), slowBy(server)))
+					.average()
+					.orElse(0);
+				scaler.scale(busy, second, balance.scaling());
+				servers.forEach(server -> server.grow(scaler.size()));
+			}
+		}
+
+		private List<Station> grouped(Station scaler) {
+			return stations.stream()
+				.filter(balancer -> balancer.next.contains(scaler))
+				.flatMap(balancer -> nextWith(balancer, Role.SERVER).stream())
+				.distinct()
+				.toList();
+		}
+
+		private List<Station> scalers(Station server) {
+			if (server.spec.role() != Role.SERVER) {
+				return List.of();
+			}
+			return stations.stream()
+				.filter(balancer -> balancer.next.contains(server))
+				.flatMap(balancer -> nextWith(balancer, Role.SCALER).stream())
+				.toList();
+		}
+
+		private double busiestBehind(Station station) {
+			List<Station> reached = new ArrayList<>(station.next);
+			double busiest = 0;
+			for (int i = 0; i < reached.size(); i++) {
+				Station each = reached.get(i);
+				// What only waits in a queue keeps nobody busy.
+				busiest = each.spec.role() == Role.QUEUE ? busiest : StrictMath.max(busiest, each.report().load());
+				each.next.stream().filter(next -> !reached.contains(next) && next.spec.role() != Role.WORKER).forEach(reached::add);
+			}
+			return busiest;
+		}
+
+		/** In how many feeds each write of this second has to appear, on average. */
+		private double followers(Station feed) {
+			Integer most = feed.spec.special() == null ? null : feed.spec.special().mostFollowers();
+			double all = 0;
+			double appearing = 0;
+			for (Flow flow : problem.flows()) {
+				if (flow.kind() == Kind.WRITE && second >= flow.from() && second < flow.to()) {
+					all += flow.perSecond();
+					appearing += flow.followers() == null || most != null && flow.followers() > most ? 0 : flow.perSecond() * flow.followers();
+				}
+			}
+			return all == 0 ? 0 : appearing / all;
+		}
+
+		private double lostAnswers() {
+			double lost = problem.extras().lostAnswers();
+			for (Failure failure : problem.failures()) {
+				lost += failure.effect() == Effect.LOSS && active(failure, second) ? failure.slowBy() : 0;
+			}
+			return lost;
+		}
+
+		private double hotKeyShare() {
+			return problem.failures()
+				.stream()
+				.filter(failure -> failure.effect() == Effect.HOT_KEY && active(failure, second))
+				.mapToDouble(Failure::slowBy)
+				.sum();
 		}
 
 		private double slowBy(Station station) {
