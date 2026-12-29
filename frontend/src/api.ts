@@ -26,6 +26,10 @@ export interface ComponentSecond {
   shard: Shard | null
   /** What it has numbered, in a level where every record needs its own number. */
   ids: Ids | null
+  /** How many servers this one counts for, where something adds and removes them. */
+  size: number | null
+  /** Writes that it does not have, because another database took them while they could not reach each other. */
+  apart: number | null
   state: State
 }
 
@@ -57,6 +61,8 @@ export interface Second {
   /** Answered with old data, or by a database that does not have the record. */
   old: number
   failed: number
+  /** Writes that were done a second time. */
+  twice: number
   /** Answered in time, but let in out of turn. */
   unfair: number
   /** Turned away on purpose. Not part of the score. */
@@ -96,6 +102,10 @@ export interface Part {
   holds: number
   /** What it lets through each second: from each caller for a rate limiter, from everyone for a checkout queue. */
   admits: number
+  /** How long it takes to notice that something is down, or to start. */
+  healthCheckSeconds: number
+  /** What only a few types have. */
+  special: { scaling: { most: number } | null; retryAfter: number[] | null; spread: boolean | null } | null
   connectsTo: string[]
 }
 
@@ -184,9 +194,9 @@ export type Grade = 'GREAT' | 'GOOD' | 'MISTAKE' | 'BLUNDER'
 
 export interface Review {
   bottleneck: {
-    /** Empty if only the distance is to blame. */
+    /** Empty if no component is to blame: for the distance, a lost region, or writes that nothing remembers. */
     components: string[]
-    reason: 'DOWN' | 'OVERLOADED' | 'SLOW' | 'BEHIND' | 'FAR' | 'WAITED' | 'UNFAIR' | 'MISSING' | 'ASTRAY' | 'TAKEN'
+    reason: 'DOWN' | 'OVERLOADED' | 'SLOW' | 'BEHIND' | 'FAR' | 'WAITED' | 'UNFAIR' | 'MISSING' | 'ASTRAY' | 'TAKEN' | 'TWICE' | 'SPLIT' | 'OUTAGE'
     requests: number
     allRequests: number
     worstSecond: number
@@ -219,10 +229,14 @@ export const addressOf = ({ match, mode }: OpenMatch) => `#/${mode.toLowerCase()
 export interface Lobby {
   /** The match this player is in, in either mode, if any. */
   open: OpenMatch | null
-  /** The last one, if its time ran out. */
-  missed: { id: string; opponent: string } | null
+  /** The last one, if it was lost by being away. The reason is missing in old ones, which ran out of time. */
+  missed: { id: string; opponent: string; reason: MatchResult['reason'] | null } | null
   /** The match with a Supply Crate that is still closed, if there is one. */
   crate: OpenMatch | null
+  /** The search for a real player takes this long at most. */
+  searchSeconds: number
+  /** How long a player may be away from a real opponent. */
+  graceSeconds: number
   readSeconds: number
   /** Components to pick before building, 0 if the case comes with them. */
   picks: number
@@ -231,6 +245,9 @@ export interface Lobby {
   tests: number
   /** Points between two scores up to which the cheaper design wins. */
   tieWithin: number
+  /** How many attacks each player chooses, 0 without an attack phase. */
+  attacks: number
+  attackSeconds: number
   /** Only in Ranked. */
   standing: {
     rating: number
@@ -247,7 +264,26 @@ export interface Lobby {
 /** One of the two designs of a match, and how it did in the final test. */
 export interface Played extends TestResult {
   design: Design
+  /** What counted, with the attacks if there were any. */
+  total: number
+  /** Of the design alone. */
   score: FinalResult['score']
+  /** How it did against the other player's attacks. Missing without an attack phase. */
+  attacked: (TestResult & { hits: Hit[]; points: number; most: number }) | null
+}
+
+/** Without a node it hits the traffic. */
+export interface Attack {
+  effect: 'KILL' | 'SLOW' | 'SPIKE' | 'HOT_KEY'
+  node: string | null
+}
+
+/** An attack as it ran, from one second up to another. */
+export interface Hit extends Attack {
+  from: number
+  to: number
+  /** Share of requests that got a good answer meanwhile. */
+  survived: number
 }
 
 /** What a player may pick in place of a basic part. */
@@ -258,10 +294,10 @@ export interface Variant {
 
 export interface MatchResult {
   outcome: 'WIN' | 'LOSS' | 'DRAW'
-  reason: 'SCORE' | 'COST' | 'EVEN' | 'TIME'
-  /** Missing if nothing was submitted in time, and then there is no review either. */
+  reason: 'SCORE' | 'COST' | 'EVEN' | 'QUICK' | 'QUICK_EVEN' | 'TIME' | 'THEIR_TIME' | 'BOTH_TIME' | 'LEFT' | 'THEY_LEFT' | 'BOTH_LEFT'
+  /** Missing if nothing was submitted, and then there is no review either. */
   you: Played | null
-  opponent: Played
+  opponent: Played | null
   review: Review | null
   lesson: string
   source: FinalResult['source']
@@ -275,18 +311,56 @@ export interface MatchResult {
 
 export interface Match {
   id: string
-  phase: 'READ' | 'PICK' | 'BUILD' | 'OVER'
+  /** WAIT is after submitting, until the other one has too. ATTACK is for choosing attacks. QUICK is the quick-fire round after a close match. */
+  phase: 'READ' | 'PICK' | 'BUILD' | 'WAIT' | 'ATTACK' | 'QUICK' | 'OVER'
   /** Until this phase ends, by the clock of the server. */
   msLeft: number
+  /** Whether the server knows that this player is there. */
+  connected: boolean
   testsLeft: number
   /** Both ratings are from when the match began, and only there in Ranked. */
   rating: number | null
   /** Only in arenas where players pick components. The opponent's picks stay secret. */
   picking: { most: number; from: string[]; picks: string[]; variant: Variant | null } | null
-  opponent: { name: string; status: 'READING' | 'PICKING' | 'BUILDING' | 'TESTING' | 'DONE'; rating: number | null }
+  opponent: {
+    name: string
+    status: 'READING' | 'PICKING' | 'BUILDING' | 'TESTING' | 'DONE' | 'ATTACKING' | 'ANSWERING' | 'AWAY'
+    rating: number | null
+    /** While they are away: how long they have to come back. */
+    msToReturn: number | null
+  }
   problem: Level
+  /** What this player submitted, until the match is over. */
+  design: Design | null
+  /** Only while it is time to choose attacks. */
+  attack: { count: number; points: number; design: Design; options: Attack[]; chosen: Attack[]; ready: boolean } | null
+  /** Missing without a quick-fire round. */
+  quick: Quick | null
   /** Missing until the match is over. */
   result: MatchResult | null
+}
+
+export interface Quick {
+  score: number
+  opponentScore: number
+  /** How many there will be. */
+  questions: number
+  /** Whether the last one asked takes answers now. */
+  open: boolean
+  asked: QuickQuestion[]
+}
+
+/** While a question is open, only the player's own answer is there. */
+export interface QuickQuestion {
+  question: string
+  options: string[]
+  yours: number | null
+  theirs: number | null
+  yourMs: number | null
+  theirMs: number | null
+  right: number | null
+  why: string | null
+  point: 'YOU' | 'THEM' | 'NOBODY' | null
 }
 
 /** The Daily Bug of one day, by the server's date in UTC. */
@@ -390,7 +464,7 @@ export interface Profile {
     opponent: string
     outcome: MatchResult['outcome']
     score: number | null
-    opponentScore: number
+    opponentScore: number | null
     ratingChange: number
   }[]
   /** Only in a player's own profile. */
@@ -431,12 +505,20 @@ export const getLevel = (id: string) => call<Level>(`/levels/${encodeURIComponen
 export const testDesign = (id: string, design: Design) => call<TestResult>(`/levels/${encodeURIComponent(id)}/test`, design)
 export const submitDesign = (id: string, design: Design) => call<FinalResult>(`/levels/${encodeURIComponent(id)}/submit`, design)
 export const getLobby = (mode: Mode) => call<Lobby>(`/${mode}`)
+/** Comes before a search. The match this player is in, if there is one. */
+export const joinSearch = (mode: Mode) => call<{ open: OpenMatch | null }>(`/${mode}/join`, {})
+/** Against a saved design or a bot, without looking for a real player. */
 export const startMatch = (mode: Mode) => call<OpenMatch>(`/${mode}`, {})
 export const getMatch = (mode: Mode, id: string) => call<Match>(`/${mode}/${encodeURIComponent(id)}`)
 export const pickInMatch = (mode: Mode, id: string, picks: string[]) => call<Match>(`/${mode}/${encodeURIComponent(id)}/pick`, { picks })
 export const openCrate = (mode: Mode, id: string) => call<Match>(`/${mode}/${encodeURIComponent(id)}/crate`, {})
 export const testInMatch = (mode: Mode, id: string, design: Design) => call<TestResult>(`/${mode}/${encodeURIComponent(id)}/test`, design)
 export const submitInMatch = (mode: Mode, id: string, design: Design) => call<Match>(`/${mode}/${encodeURIComponent(id)}/submit`, design)
+/** A connection that carries signals from the server. What they are about is always asked for separately. */
+export const connect = (path: string) => new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/live/${path}`)
+/** Saves the attacks chosen so far. Once ready they are final. */
+export const attackInMatch = (mode: Mode, id: string, attacks: Attack[], ready: boolean) => call<Match>(`/${mode}/${encodeURIComponent(id)}/attack`, { attacks, ready })
+export const answerInMatch = (mode: Mode, id: string, question: number, choice: number) => call<Match>(`/${mode}/${encodeURIComponent(id)}/answer`, { question, choice })
 export const getDaily = () => call<Daily>('/daily')
 export const answerDaily = (day: string, puzzle: string, option: number) => call<Daily>('/daily', { day, puzzle, option })
 export const getSandbox = () => call<Sandbox>('/simulate')

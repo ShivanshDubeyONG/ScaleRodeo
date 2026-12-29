@@ -1,7 +1,7 @@
 import type { Change, Design, Grade, Review, Rules } from '../api.ts'
 import { Board } from '../board/Board.tsx'
 import { Character } from '../board/characters.tsx'
-import { componentName, holdsTasks, nodeName, whole } from '../names.ts'
+import { componentName, holdsTasks, list, nodeName, whole } from '../names.ts'
 
 const GRADES: Record<Grade, string> = { GREAT: 'Great', GOOD: 'Good', MISTAKE: 'Mistake', BLUNDER: 'Blunder' }
 
@@ -10,8 +10,11 @@ const inSentence = (type: string) => componentName(type).replace(/^[A-Z](?=[a-z]
 
 const one = (name: string) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`
 
-function list(names: string[]): string {
-  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+/** What to add, in words that fit. There can only be one of some, and others cannot be counted. */
+function adding(type: string): string {
+  if (['sharding', 'backoff', 'jitter-backoff', 'second-storage'].includes(type)) return `Add ${componentName(type)}`
+  if (['global-router', 'second-region', 'cold-region', 'load-shedder', 'settings-copy'].includes(type)) return `Add ${one(inSentence(type))}`
+  return `Add one ${inSentence(type)}`
 }
 
 /** What to do, and which connections that means. Names come from the board that has the component on it. */
@@ -23,7 +26,7 @@ function describe(change: Change, before: Design): { action: string; how: string
   const remove = change.disconnected.length ? `Remove the connection ${links(change.disconnected)}.` : ''
   if (change.kind === 'ADD') {
     const type = change.design.nodes.find((node) => node.id === change.node)!.type
-    return { action: type === 'sharding' ? 'Add Sharding' : `Add one ${inSentence(type)}`, how: `${connect} ${remove}`.trim() }
+    return { action: adding(type), how: `${connect} ${remove}`.trim() }
   }
   if (change.kind === 'SWAP') {
     const type = inSentence(change.design.nodes.find((node) => node.id === change.node)!.type)
@@ -33,6 +36,9 @@ function describe(change: Change, before: Design): { action: string; how: string
   const action = { CONNECT: 'Add one connection', DISCONNECT: 'Remove one connection', MOVE: 'Move one connection' }[change.kind]
   return { action, how: `${connect} ${remove}`.trim() }
 }
+
+/** What to blame when it is no component. */
+const NOBODY: Partial<Record<NonNullable<Review['bottleneck']>['reason'], string>> = { FAR: 'Distance to the users.', TWICE: 'Lost answers.', OUTAGE: 'The first region' }
 
 function Bottleneck({ review, design }: { review: Review; design: Design }) {
   const found = review.bottleneck
@@ -51,16 +57,19 @@ function Bottleneck({ review, design }: { review: Review; design: Design }) {
     UNFAIR: 'let people in before others who came earlier.',
     MISSING: 'took over before all of the records were copied. What was left behind is gone.',
     ASTRAY: 'were asked for records that another database has. Nothing here knows which one has what.',
+    TWICE: names ? 'forgot what was done already, so writes were done a second time.' : 'Answers got lost, and the apps sent their writes again. Nothing remembers what was done already.',
+    SPLIT: 'took writes that the other database never saw, while the two could not reach each other. Now neither has everything.',
+    OUTAGE: 'went dark, with everything in it.',
     TAKEN: 'hand out the same numbers, because each counts for itself. The second record with a number is refused.',
   }[found.reason]
   return (
     <>
       <p>
-        <strong>{names || 'Distance to the users.'}</strong> {what}
+        <strong>{names || NOBODY[found.reason]}</strong> {what}
         {found.startedBy && ` It started when ${nodeName(design, found.startedBy)} went down.`}
       </p>
       <p className="how">
-        Caused {share} requests that {found.reason === 'UNFAIR' || found.reason === 'WAITED' ? 'went wrong' : 'failed, came late or were out of date'}. Worst at second {found.worstSecond + 1}.
+        Caused {share} requests that {found.reason === 'TWICE' ? 'were done twice, failed or came late' : found.reason === 'UNFAIR' || found.reason === 'WAITED' ? 'went wrong' : 'failed, came late or were out of date'}. Worst at second {found.worstSecond + 1}.
       </p>
     </>
   )

@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
-import type { Design, FinalResult, Overall, Rules, TestResult } from '../api.ts'
+import type { Design, FinalResult, Overall, Played, Rules, TestResult } from '../api.ts'
 import { Row } from '../board/PartCard.tsx'
 import { whole } from '../names.ts'
 import { ReviewDetails, ReviewSummary } from './Review.tsx'
 import { Stars } from './Stars.tsx'
+import { pointsOf } from './Versus.tsx'
 
 export const percent = (share: number) => `${(Math.floor(share * 1000) / 10).toFixed(1)}%`
 
@@ -44,11 +45,13 @@ interface Props {
   result: TestResult | FinalResult
   /** Takes the place of the score, for a match. */
   headline?: ReactNode
+  /** What the attacks did, for a match that had some. */
+  attacked?: Played['attacked']
   /** The component being looked at. */
   children: ReactNode
 }
 
-export function Results({ title, rules, design, result, headline, children }: Props) {
+export function Results({ title, rules, design, result, headline, attacked, children }: Props) {
   const { overall } = result
   const final = 'score' in result ? result : undefined
   const numbers = (
@@ -89,9 +92,7 @@ export function Results({ title, rules, design, result, headline, children }: Pr
       <section className="card more">
         <h2>The numbers</h2>
         <dl>
-          <Row name="Goal" value={`${Math.round(final.score.goalPoints)} of 60`} />
-          <Row name="Low cost" value={`${Math.round(final.score.costPoints)} of 20`} />
-          <Row name="Surviving failures" value={`${Math.round(final.score.failurePoints)} of 20`} />
+          {pointsOf({ score: final.score, attacked: attacked ?? null }).map(({ name, most, points }) => <Row key={name} name={name} value={`${Math.round(points)} of ${most}`} />)}
         </dl>
         {numbers}
       </section>

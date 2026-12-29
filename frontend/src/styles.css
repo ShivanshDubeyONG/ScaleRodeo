@@ -364,6 +364,18 @@ i.number { background: #ffe1d8; }
 /* Casual */
 .missed { display: grid; gap: 12px; }
 .missed .button { text-align: center; }
+.ask { display: grid; gap: 12px; }
+.ask ol { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.ask button { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding-block: 8px; text-align: left; }
+.ask button:disabled { color: var(--ink); background: #fff; }
+.ask button[aria-pressed='true'] { background: var(--yellow); }
+.ask button.right { background: #bdf0c0; }
+.ask button.wrong { background: #ffd3cc; }
+.ask small { font-weight: 500; }
+.points { display: flex; justify-content: space-between; margin: 0; font-size: 20px; font-weight: 600; }
+.points strong { font-size: 28px; }
+.answers { display: grid; gap: 10px; margin: 8px 0 0; padding-left: 1.3em; }
+.answers small { display: block; }
 .lobby { display: grid; gap: 12px; }
 .lobby .cast { margin: 0; }
 .lobby ol { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; }
@@ -387,6 +399,9 @@ i.number { background: #ffe1d8; }
 .pool [aria-pressed='true'] { background: var(--yellow); outline: 4px solid #fff; }
 .pool [aria-pressed='true']::after { content: ''; position: absolute; right: 11px; bottom: 8px; width: 7px; height: 13px; border: solid var(--ink); border-width: 0 4px 4px 0; transform: rotate(45deg); }
 .count { font-size: 17px; }
+.attacks button { min-height: 52px; }
+.attacks button:disabled { opacity: 0.6; }
+@media (min-width: 700px) { .variants.attacks { display: flex; flex-wrap: wrap; } .variants.attacks button { flex: 1 1 150px; } }
 .variants { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 6px 0; }
 .variants button { width: 100%; min-height: 48px; padding: 3px 6px; display: grid; align-content: center; font-size: 15px; line-height: 1.15; }
 .variants small { font-size: 13px; font-weight: 500; }
@@ -422,6 +437,7 @@ i.number { background: #ffe1d8; }
 .hud h1 { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hud .long { font-size: 21px; }
 .back { color: #fff; font-weight: 700; text-decoration: none; white-space: nowrap; padding: 11px 8px 11px 0; margin: -11px 0; justify-self: start; }
+.lost { color: var(--yellow); }
 .hud-right { min-width: 0; overflow-wrap: anywhere; font-size: 15px; font-weight: 500; text-align: right; line-height: 1.1; }
 .best { font-weight: 700; white-space: nowrap; }
 .goal {
@@ -507,7 +523,7 @@ i.number { background: #ffe1d8; }
 .scrub:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; border-radius: 10px; }
 .good { fill: var(--good); background: var(--good); }
 .late { fill: var(--late); background: var(--late); }
-.old { fill: var(--old); background: var(--old); }
+.old, .twice { fill: var(--old); background: var(--old); }
 .unfair { fill: var(--unfair); background: var(--unfair); }
 .limited { fill: var(--limited); }
 i.limited { background: var(--limited); }

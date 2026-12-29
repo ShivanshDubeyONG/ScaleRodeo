@@ -106,7 +106,7 @@ function Recent({ recent }: { recent: Profile['recent'] }) {
             <li key={match.id ?? i}>
               {match.id ? <a href={`#/${mode}/${match.id}`}>{what}</a> : <strong>{what}</strong>}
               <span>
-                {match.score ?? 'None'} to {match.opponentScore}
+                {match.score ?? 'None'} to {match.opponentScore ?? 'None'}
                 <small>{MODES[mode]}{match.mode === 'RANKED' && `, ${match.ratingChange < 0 ? `−${-match.ratingChange}` : `+${match.ratingChange}`}`}</small>
               </span>
             </li>
