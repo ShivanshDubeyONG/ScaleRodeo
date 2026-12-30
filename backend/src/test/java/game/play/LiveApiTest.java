@@ -410,6 +410,36 @@ class LiveApiTest {
 		until(() -> ben.opponent().equals("AWAY"));
 	}
 
+	@Test
+	void nobodyIsAwayWhileTheirPageIsStillConnecting() {
+		Player ann = new Player("casual");
+		Player ben = new Player("casual");
+		Tab first = ann.search();
+		Tab second = ben.search();
+		ann.meet(first);
+		ben.meet(second);
+		assertThat(ann.opponent()).isEqualTo("READING");
+		until(() -> ann.opponent().equals("AWAY"));
+		Tab tab = ben.attend();
+		until(() -> ann.opponent().equals("READING"));
+		tab.close();
+		until(() -> ann.opponent().equals("AWAY"));
+	}
+
+	/** Not the same as still connecting, however early it is. */
+	@Test
+	void whoeverWasThereAndLeftIsAwayAtOnce() {
+		Pair pair = casual();
+		until(() -> gone(pair.other) == null);
+		pair.others.close();
+		until(() -> gone(pair.other) != null);
+		assertThat(pair.one.opponent()).isEqualTo("AWAY");
+	}
+
+	private Object gone(Player player) {
+		return db.sql("select gone_at from casual_match where id = ?::uuid").param(player.match).query().singleRow().get("gone_at");
+	}
+
 	private static void pause(int ms) {
 		try {
 			Thread.sleep(ms);

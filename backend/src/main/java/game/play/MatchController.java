@@ -681,7 +681,7 @@ class MatchController {
 			return new Opponent(match.opponent(), status(match, phase), match.opponentRating(), null);
 		}
 		Seen seen = matches.seen(match.rivalMatch());
-		if (seen.goneMs() != null) {
+		if (seen.goneMs() != null && !isArriving(match, phase, seen.goneMs())) {
 			return new Opponent(match.opponent(), Status.AWAY, match.opponentRating(), Math.max(0, balance.live().graceSeconds() * 1000L - seen.goneMs()));
 		}
 		Status status = switch (phase) {
@@ -693,6 +693,15 @@ class MatchController {
 					: seen.testedMs() != null && seen.testedMs() < balance.casual().testingSeconds() * 1000L ? Status.TESTING : Status.BUILDING;
 		};
 		return new Opponent(match.opponent(), status, match.opponentRating(), null);
+	}
+
+	/** A match begins before either page has connected, and nobody is away because of that. Whoever was there already and left is. */
+	private boolean isArriving(Match match, Phase phase, long goneMs) {
+		if (phase != Phase.READ) {
+			return false;
+		}
+		long begunMs = balance.casual().readSeconds() * 1000L - (match.hasPicking() ? match.toPickMs() : match.toBuildMs());
+		return goneMs >= begunMs && begunMs < balance.live().askSeconds() * 1000L;
 	}
 
 	/** What an opponent who is not live seems to be doing. The seed decides when, so it is the same after a reload. */
