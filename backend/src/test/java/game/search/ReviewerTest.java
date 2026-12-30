@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -347,6 +349,41 @@ class ReviewerTest {
 				assertThat(signatures(second)).isEqualTo(signatures(first));
 			}
 		}
+	}
+
+	/** A review runs only one of them, so this has to hold for every change it looks at. */
+	@Test
+	void designsWithTheSameShapeGetTheSameScore() {
+		int shared = 0;
+		for (Level level : levels.all()) {
+			for (Design design : designs(level)) {
+				Map<String, List<Design>> byShape = new Moves(components, level.complete()).from(design)
+					.stream()
+					.map(Change::design)
+					.collect(Collectors.groupingBy(changed -> engine.shape(changed, level.complete())));
+				for (List<Design> same : byShape.values()) {
+					shared += same.size() - 1;
+					assertThat(same).extracting(changed -> score(level, changed)).as(level.id()).containsOnly(score(level, same.getFirst()));
+				}
+			}
+		}
+		assertThat(shared).as("otherwise it is of no use").isGreaterThan(100);
+	}
+
+	@Test
+	void onlyNamesThatDecideSomethingArePartOfTheShape() {
+		Level level = level("solo-3");
+		String one = engine.shape(design("users>load-balancer-1", "load-balancer-1>app-server-1", "load-balancer-1>app-server-2", "app-server-1>cache-1",
+				"app-server-1>database-1", "app-server-2>database-1"), level.complete());
+		assertThat(engine.shape(design("users>load-balancer-1", "load-balancer-1>app-server-7", "load-balancer-1>app-server-2", "app-server-2>cache-3",
+				"app-server-7>database-4", "app-server-2>database-4"), level.complete())).isEqualTo(one);
+		assertThat(engine.shape(design("users>load-balancer-1", "load-balancer-1>app-server-1", "load-balancer-1>app-server-2", "app-server-1>cache-1",
+				"app-server-2>cache-1", "app-server-1>database-1", "app-server-2>database-1"), level.complete())).isNotEqualTo(one);
+		// Which records a database has depends on its number.
+		assertThat(engine.shape(design("users>app-server-1", "app-server-1>sharding-1", "sharding-1>database-1", "sharding-1>database-2", "database-1>read-replica-1"),
+				level.complete()))
+			.isNotEqualTo(engine.shape(design("users>app-server-1", "app-server-1>sharding-1", "sharding-1>database-1", "sharding-1>database-2",
+					"database-2>read-replica-1"), level.complete()));
 	}
 
 	@Test

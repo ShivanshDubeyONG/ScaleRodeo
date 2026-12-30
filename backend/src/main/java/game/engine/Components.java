@@ -13,10 +13,4 @@ public record Components(List<String> entryPoints, List<Component> components) {
 		}
 		return null;
 	}
-
-	Role role(Design design, String nodeId) {
-		return design.nodes().stream().filter(node -> node.id().equals(nodeId)).findFirst()
-			.map(node -> find(node.type()).role())
-			.orElseThrow();
-	}
 }

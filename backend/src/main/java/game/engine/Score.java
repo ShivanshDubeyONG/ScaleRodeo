@@ -1,8 +1,8 @@
 package game.engine;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 
 import game.engine.Problem.Kind;
 import game.engine.Result.ComponentSecond;
@@ -18,7 +18,7 @@ final class Score {
 	private final Balance balance;
 
 	/** Answered requests by how long they took. */
-	private final Map<Double, Double> answeredByDelay = new TreeMap<>();
+	private final Map<Double, Double> answeredByDelay = new HashMap<>();
 
 	private double good;
 
@@ -120,15 +120,18 @@ final class Score {
 	}
 
 	private Double p99() {
+		double[] fastestFirst = answeredByDelay.keySet().stream().mapToDouble(delay -> delay).sorted().toArray();
+		double[] amounts = new double[fastestFirst.length];
 		double answered = 0;
-		for (double amount : answeredByDelay.values()) {
-			answered += amount;
+		for (int i = 0; i < amounts.length; i++) {
+			amounts[i] = answeredByDelay.get(fastestFirst[i]);
+			answered += amounts[i];
 		}
 		double soFar = 0;
-		for (Map.Entry<Double, Double> entry : answeredByDelay.entrySet()) {
-			soFar += entry.getValue();
+		for (int i = 0; i < amounts.length; i++) {
+			soFar += amounts[i];
 			if (soFar >= 0.99 * answered) {
-				return entry.getKey();
+				return fastestFirst[i];
 			}
 		}
 		return null;

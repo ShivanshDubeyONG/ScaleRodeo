@@ -3,11 +3,9 @@ package game.engine;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.stream.IntStream;
 
-import game.engine.Design.Link;
 import game.engine.Design.Node;
 
 /**
@@ -21,52 +19,80 @@ final class BuildOrder {
 	}
 
 	static List<Node> of(Design design, Components components) {
-		Map<String, Integer> rank = new TreeMap<>();
-		Map<String, Integer> depth = new TreeMap<>();
-		design.nodes().forEach(node -> {
-			rank.put(node.id(), 0);
-			depth.put(node.id(), 0);
-		});
-
-		// Each pass tells nodes apart by their neighbours one step further away.
-		for (int pass = 0; pass <= design.nodes().size(); pass++) {
-			Map<String, String> look = new TreeMap<>();
-			for (Node node : design.nodes()) {
-				look.put(node.id(), node.type() + rank.get(node.id()) + " in" + ranks(design, rank, node, true) + " out"
-						+ ranks(design, rank, node, false));
-			}
-			List<String> distinct = new ArrayList<>(new TreeSet<>(look.values()));
-			look.forEach((id, value) -> rank.put(id, distinct.indexOf(value)));
-
-			for (Link link : design.links()) {
-				if (!link.from().equals(Design.USERS)) {
-					int above = depth.get(link.from());
-					if (!components.role(design, link.to()).comesFirst()) {
-						for (Link other : design.links()) {
-							if (other.from().equals(link.from()) && components.role(design, other.to()).comesFirst()) {
-								above = Math.max(above, depth.get(other.to()));
-							}
-						}
-					}
-					depth.merge(link.to(), above + 1, Math::max);
-				}
-			}
+		List<Node> nodes = design.nodes();
+		List<String> ids = nodes.stream().map(Node::id).toList();
+		boolean[] first = new boolean[nodes.size()];
+		for (int i = 0; i < first.length; i++) {
+			first[i] = components.find(nodes.get(i).type()).role().comesFirst();
 		}
+		// Users are at -1.
+		int[] from = design.links().stream().mapToInt(link -> ids.indexOf(link.from())).toArray();
+		int[] to = design.links().stream().mapToInt(link -> ids.indexOf(link.to())).toArray();
 
-		return design.nodes()
-			.stream()
-			.sorted(Comparator.comparing((Node node) -> depth.get(node.id()))
-				.thenComparing(node -> rank.get(node.id()))
-				.thenComparing(Node::id))
+		int[] rank = ranks(nodes, from, to);
+		int[] depth = depths(first, from, to);
+		return IntStream.range(0, nodes.size())
+			.boxed()
+			.sorted(Comparator.comparing((Integer i) -> depth[i]).thenComparing(i -> rank[i]).thenComparing(ids::get))
+			.map(nodes::get)
 			.toList();
 	}
 
-	private static List<Integer> ranks(Design design, Map<String, Integer> rank, Node node, boolean incoming) {
-		return design.links()
-			.stream()
-			.filter(link -> (incoming ? link.to() : link.from()).equals(node.id()))
-			.map(link -> rank.getOrDefault(incoming ? link.from() : link.to(), -1))
-			.sorted()
-			.toList();
+	/** Each pass tells nodes apart by their neighbours one step further away, until that makes no difference any more. */
+	private static int[] ranks(List<Node> nodes, int[] from, int[] to) {
+		int[] rank = new int[nodes.size()];
+		for (int pass = 0; pass <= rank.length; pass++) {
+			String[] look = new String[rank.length];
+			for (int i = 0; i < rank.length; i++) {
+				look[i] = nodes.get(i).type() + rank[i] + " in" + neighbours(i, to, from, rank) + " out" + neighbours(i, from, to, rank);
+			}
+			List<String> distinct = new ArrayList<>(new TreeSet<>(List.of(look)));
+			boolean changed = false;
+			for (int i = 0; i < rank.length; i++) {
+				int now = distinct.indexOf(look[i]);
+				changed |= now != rank[i];
+				rank[i] = now;
+			}
+			if (!changed) {
+				break;
+			}
+		}
+		return rank;
+	}
+
+	/** Ranks of what is at the other end of this node's connections, lowest first. */
+	private static List<Integer> neighbours(int node, int[] here, int[] there, int[] rank) {
+		List<Integer> found = new ArrayList<>();
+		for (int i = 0; i < here.length; i++) {
+			if (here[i] == node) {
+				found.add(there[i] < 0 ? -1 : rank[there[i]]);
+			}
+		}
+		found.sort(null);
+		return found;
+	}
+
+	private static int[] depths(boolean[] first, int[] from, int[] to) {
+		int[] depth = new int[first.length];
+		boolean changed = true;
+		while (changed) {
+			changed = false;
+			for (int link = 0; link < from.length; link++) {
+				if (from[link] < 0) {
+					continue;
+				}
+				int above = depth[from[link]];
+				for (int other = 0; other < from.length && !first[to[link]]; other++) {
+					if (from[other] == from[link] && first[to[other]]) {
+						above = Math.max(above, depth[to[other]]);
+					}
+				}
+				if (depth[to[link]] <= above) {
+					depth[to[link]] = above + 1;
+					changed = true;
+				}
+			}
+		}
+		return depth;
 	}
 }

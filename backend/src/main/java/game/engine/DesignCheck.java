@@ -22,14 +22,18 @@ public final class DesignCheck {
 	}
 
 	/** A design whose ids and types are known to be fine, looked up once. A bot has hundreds of ideas checked for each one it tries. */
-	private record Graph(Design design, Map<String, Component> parts, Map<String, List<String>> next) {
+	private record Graph(Design design, Map<String, Component> parts, Map<String, List<String>> next, Map<String, List<String>> before) {
 
 		static Graph of(Design design, Components components) {
 			Map<String, Component> parts = new HashMap<>();
 			Map<String, List<String>> next = new HashMap<>();
+			Map<String, List<String>> before = new HashMap<>();
 			design.nodes().forEach(node -> parts.put(node.id(), components.find(node.type())));
-			design.links().forEach(link -> next.computeIfAbsent(link.from(), from -> new ArrayList<>()).add(link.to()));
-			return new Graph(design, parts, next);
+			for (Link link : design.links()) {
+				next.computeIfAbsent(link.from(), from -> new ArrayList<>()).add(link.to());
+				before.computeIfAbsent(link.to(), to -> new ArrayList<>()).add(link.from());
+			}
+			return new Graph(design, parts, next, before);
 		}
 
 		Role role(String id) {
@@ -38,6 +42,20 @@ public final class DesignCheck {
 
 		List<String> next(String id) {
 			return next.getOrDefault(id, List.of());
+		}
+
+		List<String> next(String id, Role role) {
+			List<String> found = new ArrayList<>();
+			for (String to : next(id)) {
+				if (role(to) == role) {
+					found.add(to);
+				}
+			}
+			return found;
+		}
+
+		List<String> before(String id) {
+			return before.getOrDefault(id, List.of());
 		}
 
 		List<String> with(Role role) {
@@ -149,20 +167,19 @@ public final class DesignCheck {
 	}
 
 	private static void checkConnected(Graph graph, List<Issue> issues) {
-		Design design = graph.design();
-		for (Node node : design.nodes()) {
-			if (design.links().stream().noneMatch(link -> link.to().equals(node.id()))) {
+		for (Node node : graph.design().nodes()) {
+			List<String> before = graph.before(node.id());
+			if (before.isEmpty()) {
 				issues.add(new Issue("not_connected", "Nothing sends traffic to " + node.id() + ". Connect it or remove it."));
 			}
 			Role role = graph.role(node.id());
-			if (role.copiesDatabase() && design.links().stream().noneMatch(link -> link.to().equals(node.id())
-					&& !link.from().equals(Design.USERS) && graph.role(link.from()) == Role.DATABASE)) {
+			if (role.copiesDatabase() && before.stream().noneMatch(from -> !from.equals(Design.USERS) && graph.role(from) == Role.DATABASE)) {
 				issues.add(new Issue("nothing_to_copy", node.id() + " has nothing to copy. Connect a database to it."));
 			}
-			if (role == Role.STANDBY && design.links().stream().filter(link -> link.to().equals(node.id())).count() > 1) {
+			if (role == Role.STANDBY && before.size() > 1) {
 				issues.add(new Issue("too_many", node.id() + " can only stand in for one other. Remove a connection to it."));
 			}
-			if (role.needsNext() && design.links().stream().noneMatch(link -> link.from().equals(node.id()))) {
+			if (role.needsNext() && graph.next(node.id()).isEmpty()) {
 				issues.add(new Issue("not_connected", node.id() + " has nowhere to send its requests. Connect it to something."));
 			}
 		}
@@ -178,13 +195,12 @@ public final class DesignCheck {
 			for (int i = 0; i < reached.size(); i++) {
 				String id = reached.get(i);
 				Role role = graph.role(id);
-				List<String> takers = role.sharesOut() ? graph.next(id).stream().filter(to -> !graph.role(to).isHelper()).toList() : role.asks(kind)
-					.stream()
-					.map(asked -> graph.next(id).stream().filter(to -> graph.role(to) == asked).toList())
-					.filter(found -> !found.isEmpty())
-					.findFirst()
-					.orElse(List.of());
-				takers.stream().filter(taker -> !reached.contains(taker)).forEach(reached::add);
+				List<String> takers = takers(graph, id, role, kind);
+				for (String taker : takers) {
+					if (!reached.contains(taker)) {
+						reached.add(taker);
+					}
+				}
 				if (takers.isEmpty() && !role.answers(kind)) {
 					Set<String> could = components.components()
 						.stream()
@@ -196,6 +212,19 @@ public final class DesignCheck {
 				}
 			}
 		}
+	}
+
+	private static List<String> takers(Graph graph, String id, Role role, Kind kind) {
+		if (role.sharesOut()) {
+			return graph.next(id).stream().filter(to -> !graph.role(to).isHelper()).toList();
+		}
+		for (Role asked : role.asks(kind)) {
+			List<String> found = graph.next(id, asked);
+			if (!found.isEmpty()) {
+				return found;
+			}
+		}
+		return List.of();
 	}
 
 	/** Where several databases share the records, one component decides which has which, and everyone asks through it. */

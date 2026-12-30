@@ -2,7 +2,10 @@ package game.engine;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 import game.engine.Problem.Kind;
 import game.engine.Problem.Popular;
@@ -72,7 +75,13 @@ final class Station {
 
 	final Component spec;
 
+	/** Everything behind it. The shape of a design never changes during a run, so what is asked every second is looked up here. */
 	final List<Station> next = new ArrayList<>();
+
+	private final Map<Role, List<Station>> nextByRole = new EnumMap<>(Role.class);
+
+	/** Those of them that can take requests. */
+	final List<Station> takers = new ArrayList<>();
 
 	/** Arrivals for the current second. */
 	List<Parcel> inbox = new ArrayList<>();
@@ -82,10 +91,12 @@ final class Station {
 
 	private final Popular popular;
 
-	private final double[] work = new double[Kind.values().length];
+	private static final Kind[] KINDS = Kind.values();
+
+	private final double[] work = new double[KINDS.length];
 
 	/** How much longer one request of a kind takes than a plain one. The queries behind one read run side by side, so those do not count. */
-	private final double[] heavier = new double[Kind.values().length];
+	private final double[] heavier = new double[KINDS.length];
 
 	private List<Parcel> line = new ArrayList<>();
 
@@ -142,7 +153,7 @@ final class Station {
 	/** Turned away on purpose this second. */
 	private double limited = 0;
 
-	private final double[] failed = new double[Kind.values().length];
+	private final double[] failed = new double[KINDS.length];
 
 	/** Failed writes that had been done before. */
 	private double failedAgain = 0;
@@ -174,13 +185,26 @@ final class Station {
 		this.networkMs = problem.extras().networkMs();
 		this.maxWait = problem.maxWaitSeconds();
 		this.fairWithin = problem.fairWithinSeconds();
-		for (Kind kind : Kind.values()) {
+		for (Kind kind : KINDS) {
 			work[kind.ordinal()] = heavier[kind.ordinal()] = spec.work().getOrDefault(kind, 1.0);
 		}
 		if (spec.role() == Role.DATABASE || spec.role() == Role.REPLICA) {
 			work[Kind.READ.ordinal()] *= problem.queriesPerRead();
 			work[Kind.WRITE.ordinal()] *= problem.queriesPerWrite();
 		}
+	}
+
+	void connect(Station behind) {
+		next.add(behind);
+		nextByRole.computeIfAbsent(behind.spec.role(), role -> new ArrayList<>()).add(behind);
+		if (!behind.spec.role().isHelper()) {
+			takers.add(behind);
+		}
+	}
+
+	List<Station> next(Role role) {
+		List<Station> found = nextByRole.get(role);
+		return found == null ? List.of() : found;
 	}
 
 	/** Once it is known what is behind it: a server that can hand this work on does not do the heavy part itself. */
@@ -234,16 +258,20 @@ final class Station {
 		double workMs = ownDelay / (1 - StrictMath.min(load, balance.slowestAt()));
 		double delay = workMs + lineMs;
 
-		List<Parcel> through = new ArrayList<>();
-		for (int i = 0; i < 2 * Kind.values().length; i++) {
-			Kind kind = Kind.values()[i % Kind.values().length];
-			boolean separate = i >= Kind.values().length;
-			List<Parcel> sameKind = new ArrayList<>();
-			for (Parcel parcel : all) {
-				if (parcel.kind() == kind && parcel.isApart() == separate) {
-					sameKind.add(parcel);
-				}
+		// By kind, and once more for those kept apart.
+		List<List<Parcel>> groups = new ArrayList<>(Collections.nCopies(2 * KINDS.length, List.of()));
+		for (Parcel parcel : all) {
+			int group = parcel.kind().ordinal() + (parcel.isApart() ? KINDS.length : 0);
+			if (groups.get(group).isEmpty()) {
+				groups.set(group, new ArrayList<>());
 			}
+			groups.get(group).add(parcel);
+		}
+		List<Parcel> through = new ArrayList<>(all.size());
+		for (int i = 0; i < groups.size(); i++) {
+			Kind kind = KINDS[i % KINDS.length];
+			boolean separate = i >= KINDS.length;
+			List<Parcel> sameKind = groups.get(i);
 			double amount = total(sameKind);
 			if (amount == 0) {
 				continue;
@@ -567,7 +595,9 @@ final class Station {
 
 	/** One answer is enough to have the record from then on. */
 	void keepHot() {
-		hotHeld |= hotFrom.stream().anyMatch(station -> station.servedShare > 0);
+		for (Station station : hotFrom) {
+			hotHeld |= station.servedShare > 0;
+		}
 		hotFrom.clear();
 	}
 
