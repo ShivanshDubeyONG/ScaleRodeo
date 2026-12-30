@@ -6,6 +6,7 @@ import { inPlainNames, whole } from '../names.ts'
 import { Replay } from '../replay/Replay.tsx'
 import { Hud } from './Frame.tsx'
 import { Locked } from './Locked.tsx'
+import { Host, Place } from './Place.tsx'
 import { percent, Results } from './Results.tsx'
 import { Stars } from './Stars.tsx'
 import { workload } from './workload.ts'
@@ -156,10 +157,10 @@ export function Brief({ level }: { level: Level }) {
 
 export function Waiting({ error }: { error: string }) {
   return (
-    <main className="home waiting">
-      {error ? <p className="card error" role="alert">{error}</p> : <p className="on-sky">Loading</p>}
-      <a className="on-sky" href="#/">‹ Home</a>
-    </main>
+    <Place title={error ? 'Oh no' : 'Loading'} layout="alone">
+      <Host type="app-server" state={error ? 'DOWN' : 'BUSY'} />
+      {error && <p className="card error" role="alert">{error}</p>}
+    </Place>
   )
 }
 

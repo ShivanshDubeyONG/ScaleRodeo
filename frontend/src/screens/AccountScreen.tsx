@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { signIn, signUp } from '../api.ts'
+import { Host, Place } from './Place.tsx'
 
 /** Signing up or in. Both end at what the player was after, or else at the levels, which then show the account's progress. */
 export function AccountScreen({ creating, next }: { creating: boolean; next: string }) {
@@ -21,14 +22,10 @@ export function AccountScreen({ creating, next }: { creating: boolean; next: str
   }
 
   return (
-    <main>
-      <header className="hud">
-        <a className="back" href="#/">‹ Home</a>
-        <h1>{action}</h1>
-      </header>
-      <div className="sign">
-        <form className="card" onSubmit={send}>
-          {creating && <p>The stars and scores you earned in this browser come with you.</p>}
+    <Place title={action} layout="hosted">
+      <Host type="load-balancer">{creating ? 'The stars and scores you earned in this browser come with you.' : 'Good to see you again!'}</Host>
+      <div className="cards-column sign">
+        <form className="card large" onSubmit={send}>
           <label>
             Name
             <input value={name} onChange={(e) => setName(e.target.value)} name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={20} required />
@@ -47,6 +44,6 @@ export function AccountScreen({ creating, next }: { creating: boolean; next: str
           {creating ? 'Already have an account? Sign in' : 'New here? Sign up'}
         </a>
       </div>
-    </main>
+    </Place>
   )
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { addressOf, connect, joinSearch, type Mode, type OpenMatch, startMatch } from '../api.ts'
-import { Character } from '../board/characters.tsx'
 import { MODES } from '../names.ts'
+import { ArenaPlace } from './Place.tsx'
 
 interface Props {
   mode: Mode
@@ -50,19 +50,12 @@ export function Searching({ mode, onStop }: Props) {
   }, [mode])
 
   return (
-    <main>
-      <header className="hud">
-        <a className="back" href="#/">‹ Home</a>
-        <h1>{MODES[mode]}</h1>
-      </header>
-      <div className="profile">
-        <section className="card lobby searching">
-          <div className="cast">{['app-server', 'load-balancer'].map((type) => <Character key={type} type={type} size={80} />)}</div>
-          <h2 role="status">Finding an opponent</h2>
-          <p aria-hidden="true">{seconds} s</p>
-          <button type="button" onClick={() => onStop('')}>Cancel</button>
-        </section>
-      </div>
-    </main>
+    <ArenaPlace title={MODES[mode]} searching>
+      <section className="card large searching">
+        <h2 role="status">Finding an opponent</h2>
+        <p aria-hidden="true">{seconds} s</p>
+        <button type="button" onClick={() => onStop('')}>Cancel</button>
+      </section>
+    </ArenaPlace>
   )
 }

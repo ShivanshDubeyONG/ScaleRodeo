@@ -7,6 +7,7 @@ import { Editor, Parts } from '../board/Editor.tsx'
 import { componentName, inPlainNames, MODES, whole } from '../names.ts'
 import { Replay } from '../replay/Replay.tsx'
 import { AttackReport, Attacks } from './Attacks.tsx'
+import { Backdrop } from './ArenaScene.tsx'
 import { ChallengeFriend } from './ChallengeScreen.tsx'
 import { Hud, Side } from './Frame.tsx'
 import { Brief, goal, Waiting } from './LevelScreen.tsx'
@@ -236,6 +237,7 @@ function Picking({ mode, match, picking, clock, news, refresh }: PickingProps) {
 
   return (
     <main className={open ? 'frame picking open' : 'frame picking'}>
+      <Backdrop />
       <Top match={match} news={news} title={clock} label={`${clock} left to pick`} design={problem.startingDesign} open={open} onToggle={() => setOpen(!open)} />
       <div className="stage pool">
         <ul>

@@ -1,5 +1,7 @@
 import { type ReactNode, useState } from 'react'
 import { answerInMatch, type Match, type Mode, type Quick, type QuickQuestion } from '../api.ts'
+import { Stand } from './ArenaScene.tsx'
+import { Place } from './Place.tsx'
 
 interface Props {
   mode: Mode
@@ -18,26 +20,22 @@ export function QuickFire({ mode, match, quick, clock, news, onMatch }: Props) {
   const number = asked.length
   const now = asked.at(-1)
   return (
-    <main>
-      <header className="hud">
-        <span className="back">Quick-fire</span>
-        <h1 aria-label={now && !open ? undefined : `${clock} left`}>{clock}</h1>
-        <span className="hud-right">{news}</span>
-      </header>
-      <div className="profile quick">
-        {now
-          ? <Question key={number} mode={mode} id={match.id} number={number - 1} of={questions} asked={now} open={open} name={name} onMatch={onMatch} />
-          : (
-            <section className="card ask">
-              <h2>{score === opponentScore ? `Both designs scored ${score}` : `${score} against ${opponentScore}`}</h2>
-              <p>That is too close to call. {questions} questions decide, and {name} gets the same ones at the same time.</p>
-              <p>If only one of you is right, they get the point. If you both are, the faster one does.</p>
-              <p><strong>The first question comes in {clock}.</strong></p>
-            </section>
-          )}
-        <Points quick={quick} name={name} />
+    <Place title={clock} label={now && !open ? undefined : `${clock} left`} corner={<strong className="chip">Quick-fire</strong>} right={<span className="chip"><span>{news}</span></span>} layout="quick">
+      {now
+        ? <Question key={number} mode={mode} id={match.id} number={number - 1} of={questions} asked={now} open={open} name={name} onMatch={onMatch} />
+        : (
+          <section className="card large ask">
+            <h2>{score === opponentScore ? `Both designs scored ${score}` : `${score} against ${opponentScore}`}</h2>
+            <p>That is too close to call. {questions} questions decide, and {name} gets the same ones at the same time.</p>
+            <p>If only one of you is right, they get the point. If you both are, the faster one does.</p>
+            <p><strong>The first question comes in {clock}.</strong></p>
+          </section>
+        )}
+      <div className="points" role="status">
+        <Rival type="load-balancer" name="You" points={won(quick, 'YOU')} />
+        <Rival type="cache" name={name} points={won(quick, 'THEM')} />
       </div>
-    </main>
+    </Place>
   )
 }
 
@@ -70,7 +68,7 @@ function Question({ mode, id, number, of, asked, open, name, onMatch }: Question
   }
 
   return (
-    <section className="card ask">
+    <section className="card large ask">
       <p className="count">Question {number + 1} of {of}</p>
       <h2>{question}</h2>
       <ol>
@@ -104,12 +102,13 @@ function pointFor(point: QuickQuestion['point'], name: string) {
 
 const won = ({ asked }: Quick, who: 'YOU' | 'THEM') => asked.filter((each) => each.point === who).length
 
-function Points({ quick, name }: { quick: Quick; name: string }) {
+/** One of the two from the arena, with the points so far. */
+function Rival({ type, name, points }: { type: string; name: string; points: number }) {
   return (
-    <p className="points" role="status">
-      <span>You <strong>{won(quick, 'YOU')}</strong></span>
-      <span><strong>{won(quick, 'THEM')}</strong> {name}</span>
-    </p>
+    <div>
+      <Stand type={type} />
+      <p className="navy plate-name"><span>{name}</span> <strong>{points}</strong></p>
+    </div>
   )
 }
 

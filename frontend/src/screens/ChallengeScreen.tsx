@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { addressOf, type Challenge, getChallenge, getFriends, playChallenge, sendChallenge } from '../api.ts'
-import { Character } from '../board/characters.tsx'
 import { CopyButton } from './CopyButton.tsx'
+import { ArenaPlace } from './Place.tsx'
 
 /** Where the link of a challenge leads. */
 export function ChallengeScreen({ id }: { id: string }) {
@@ -23,32 +23,25 @@ export function ChallengeScreen({ id }: { id: string }) {
   }
 
   return (
-    <main>
-      <header className="hud">
-        <a className="back" href="#/">‹ Home</a>
-        <h1>Challenge</h1>
-      </header>
-      <div className="profile">
-        {error && <p className="card error" role="alert">{error}</p>}
-        {challenge && (
-          <section className="card lobby">
-            <div className="cast">{['app-server', 'load-balancer'].map((type) => <Character key={type} type={type} size={80} />)}</div>
-            {challenge.yours
-              ? <><h2>This is your challenge</h2><Share id={id} answers={challenge.answers} /></>
-              : (
-                <>
-                  <h2>{challenge.from ?? 'A friend'} challenges you</h2>
-                  <p>You get the case they had: the same parts, budget and final test. {challenge.buildSeconds / 60} minutes to build, {challenge.tests} test runs. The better design wins.</p>
-                  <p>It is not rated, and you can play it once.</p>
-                  {challenge.played
-                    ? <a className="button main" href={`#/casual/${challenge.played}`}>See your match</a>
-                    : <button type="button" className="main" disabled={busy} onClick={play}>Play</button>}
-                </>
-              )}
-          </section>
-        )}
-      </div>
-    </main>
+    <ArenaPlace title="Challenge">
+      {error && <p className="card error" role="alert">{error}</p>}
+      {challenge && (
+        <section className="card large lobby">
+          {challenge.yours
+            ? <><h2>This is your challenge</h2><Share id={id} answers={challenge.answers} /></>
+            : (
+              <>
+                <h2>{challenge.from ?? 'A friend'} challenges you</h2>
+                <p>You get the case they had: the same parts, budget and final test. {challenge.buildSeconds / 60} minutes to build, {challenge.tests} test runs. The better design wins.</p>
+                <p>It is not rated, and you can play it once.</p>
+                {challenge.played
+                  ? <a className="button main" href={`#/casual/${challenge.played}`}>See your match</a>
+                  : <button type="button" className="main" disabled={busy} onClick={play}>Play</button>}
+              </>
+            )}
+        </section>
+      )}
+    </ArenaPlace>
   )
 }
 

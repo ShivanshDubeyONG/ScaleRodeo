@@ -9,7 +9,6 @@
   --muted: #3b5278;
   --line: #dce6f5;
   --link: #0b4fc4;
-  --shade: #0b4a7a;
   --good: #38c94f;
   --late: #ffb000;
   --old: #8a6a3f;
@@ -19,6 +18,8 @@
   --bad-text: #c22a1b;
 
   /* Light */
+  --paper-edge: #3f5f8c;
+  --paper-lip: #a9c0de;
   --drop: 0 14px 22px -6px rgb(6 32 74 / 0.5);
   --drop-small: 0 8px 14px -5px rgb(6 32 74 / 0.42);
   --press: 0.09s cubic-bezier(0.3, 0, 0.4, 1);

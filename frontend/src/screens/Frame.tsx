@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Backdrop } from './ArenaScene.tsx'
 
 interface HudProps {
   /** What the way back is called, and where it goes. */
@@ -33,6 +34,7 @@ export function Hud({ place = 'Home', to = '#/', title, label, right, goal, deta
 export function Side({ children, buttons }: { children: ReactNode; buttons: ReactNode }) {
   return (
     <aside className="side">
+      <Backdrop />
       <div className="cards">{children}</div>
       <div className="panel phone-only"><div className="buttons">{buttons}</div></div>
     </aside>

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { addFriend, type Friends, getFriends, removeFriend, SignInNeeded } from '../api.ts'
 import { Locked } from './Locked.tsx'
+import { Host, Place } from './Place.tsx'
 
 export function FriendsScreen() {
   const [friends, setFriends] = useState<Friends>()
@@ -27,15 +28,13 @@ export function FriendsScreen() {
   }
 
   const those = (relation: string) => friends?.players.filter((each) => each.relation === relation) ?? []
+  const [mine, asked, asking] = [those('FRIENDS'), those('SENT'), those('RECEIVED')]
   return (
-    <main>
-      <header className="hud">
-        <a className="back" href="#/">‹ Home</a>
-        <h1>Friends</h1>
-      </header>
-      <div className="profile">
+    <Place title="Friends" layout="hosted">
+      <Host type="read-replica">Friends can send you challenges, and they see your profile even if it is private.</Host>
+      <div className="cards-column">
         {friends?.challenges.map(({ match, from }) => (
-          <section key={match} className="card missed">
+          <section key={match} className="card news-card">
             <p><strong>{from} challenges you.</strong> Same case, same clock, not rated.</p>
             <a className="button main" href={`#/challenge/${match}`}>See the challenge</a>
           </section>
@@ -46,12 +45,13 @@ export function FriendsScreen() {
           <button className="main" disabled={busy}>Add</button>
           {error && <p className="bad" role="alert">{error}</p>}
         </form>
-        {those('RECEIVED').length > 0 && (
+        {asking.length > 0 && (
           <section className="card">
             <h2>Want to be your friend</h2>
             <ul className="people">
-              {those('RECEIVED').map((each) => (
+              {asking.map((each) => (
                 <li key={each.name}>
+                  <Initial name={each.name} />
                   <a href={`#/players/${each.name}`}>{each.name}</a>
                   <button type="button" className="main" disabled={busy} onClick={() => change(addFriend(each.name))}>Accept</button>
                   <button type="button" disabled={busy} onClick={() => change(removeFriend(each.name))}>No</button>
@@ -61,15 +61,16 @@ export function FriendsScreen() {
           </section>
         )}
         {friends && (
-          <section className="card">
+          <section className="card large">
             <h2>Your friends</h2>
-            {those('FRIENDS').length === 0 && <p>Nobody yet. Friends can send you challenges, and they see your profile even if it is private.</p>}
+            {mine.length + asked.length === 0 && <p className="nothing">Nobody yet. Ask someone for their player name and add them above.</p>}
             <ul className="people">
-              {those('FRIENDS').map((each) => (
-                <li key={each.name}><a href={`#/players/${each.name}`}>{each.name}</a><span>{each.rating ?? 'No rating yet'}</span></li>
+              {mine.map((each) => (
+                <li key={each.name}><Initial name={each.name} /><a href={`#/players/${each.name}`}>{each.name}</a><span>{each.rating ?? 'No rating yet'}</span></li>
               ))}
-              {those('SENT').map((each) => (
+              {asked.map((each) => (
                 <li key={each.name}>
+                  <Initial name={each.name} />
                   <a href={`#/players/${each.name}`}>{each.name}</a>
                   <span>Asked</span>
                   <button type="button" disabled={busy} onClick={() => change(removeFriend(each.name))}>Take back</button>
@@ -79,6 +80,10 @@ export function FriendsScreen() {
           </section>
         )}
       </div>
-    </main>
+    </Place>
   )
+}
+
+function Initial({ name }: { name: string }) {
+  return <i className="initial" aria-hidden="true">{name[0].toUpperCase()}</i>
 }

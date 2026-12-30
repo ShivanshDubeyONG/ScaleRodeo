@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { type BoardName, getLeaderboard, type Leaderboard, SignInNeeded } from '../api.ts'
 import { BOARDS } from '../names.ts'
 import { Locked } from './Locked.tsx'
+import { Host, Place } from './Place.tsx'
 
 export function LeaderboardScreen({ board }: { board: BoardName }) {
   const [shown, setShown] = useState<Leaderboard & { board: BoardName }>()
@@ -21,27 +22,24 @@ export function LeaderboardScreen({ board }: { board: BoardName }) {
   if (locked) return <Locked to={`leaderboard/${board}`} />
   const now = shown?.board === board ? shown : undefined
   return (
-    <main>
-      <header className="hud">
-        <a className="back" href="#/">‹ Home</a>
-        <h1 className="long">Leaderboard</h1>
-      </header>
-      <div className="profile">
+    <Place title="Leaderboard" layout="hosted">
+      <Host type="object-storage">Every rating here comes from Ranked matches.</Host>
+      <div className="cards-column">
         <nav className="tabs" aria-label="Leaderboards">
           {(Object.keys(BOARDS) as BoardName[]).map((each) => (
-            <a key={each} className={each === board ? 'button main' : 'button'} aria-current={each === board ? 'page' : undefined} href={`#/leaderboard/${each}`}>{BOARDS[each]}</a>
+            <a key={each} aria-current={each === board ? 'page' : undefined} href={`#/leaderboard/${each}`}>{BOARDS[each]}</a>
           ))}
         </nav>
         {error && <p className="card error" role="alert">{error}</p>}
         {now && (
-          <section className="card">
+          <section className="card large">
             <h2>{board === 'college' ? now.college ?? 'Your college' : board === 'friends' ? 'You and your friends' : 'Best ratings'}</h2>
             {empty(board, now)}
             {now.hidden && board !== 'friends' && <p>Your profile is private, so you are not on this one. <a href="#/profile">Change it</a></p>}
             <ol className="people ranks">
               {now.rows.map((row) => (
                 <li key={row.name} className={row.you ? 'you' : ''}>
-                  <b>{row.place}</b>
+                  <b className={row.place <= 3 ? `place-${row.place}` : ''}>{row.place}</b>
                   <a href={row.you ? '#/profile' : `#/players/${row.name}`}>{row.name}</a>
                   <span>{row.rating}</span>
                 </li>
@@ -50,12 +48,12 @@ export function LeaderboardScreen({ board }: { board: BoardName }) {
           </section>
         )}
       </div>
-    </main>
+    </Place>
   )
 }
 
 function empty(board: BoardName, { rows, college }: Leaderboard) {
-  if (board === 'college' && !college) return <p>Choose your college in <a href="#/profile">your profile</a> to see who is best there.</p>
+  if (board === 'college' && !college) return <p className="nothing">Choose your college in <a href="#/profile">your profile</a> to see who is best there.</p>
   if (rows.length) return null
-  return <p>Nobody here has finished a Ranked match yet. <a href="#/ranked">Play one</a></p>
+  return <p className="nothing">Nobody here has finished a Ranked match yet. <a href="#/ranked">Play one</a></p>
 }

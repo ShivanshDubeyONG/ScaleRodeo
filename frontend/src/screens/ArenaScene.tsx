@@ -1,3 +1,4 @@
+import type { State } from '../api.ts'
 import { Character } from '../board/characters.tsx'
 import { APP_NAME } from '../names.ts'
 import stone from '../textures/stone.webp'
@@ -5,15 +6,21 @@ import stone from '../textures/stone.webp'
 /** The lines of traffic in the gate. They repeat every 170, so the fall has no visible seam. */
 const FALLING = 'M46 40 v60 M86 24 v34 M116 64 v74 M152 22 v52 M188 50 v70 M68 116 v36'
 
+interface SceneProps {
+  /** What the sign over the gate says. */
+  sign?: string
+  /** Nobody knows yet who the opponent is. */
+  searching?: boolean
+}
+
 /** The floating stone arena with two rivals on it. Traffic comes in through the gate and runs to both of them, as in a match. */
-export function ArenaScene() {
+export function ArenaScene({ sign = APP_NAME, searching = false }: SceneProps) {
   return (
     <div className="arena-scene" aria-hidden="true">
       <div className="arena-glow" />
       <svg className="arena-stone" viewBox="0 0 1000 700">
         <defs>
           <pattern id="grain" width="192" height="192" patternUnits="userSpaceOnUse"><image href={stone} width="192" height="192" /></pattern>
-          <linearGradient id="gold" x2="0" y2="1"><stop stopColor="#FFF0AE" /><stop offset=".4" stopColor="#F4BF3D" /><stop offset=".75" stopColor="#C27E10" /><stop offset="1" stopColor="#EDB536" /></linearGradient>
           <radialGradient id="floor" cx=".5" cy=".28" r=".75"><stop stopColor="#FFF9E8" /><stop offset=".55" stopColor="#EBDBB6" /><stop offset="1" stopColor="#C6AC7B" /></radialGradient>
           <linearGradient id="wall"><stop stopColor="#8A6F47" /><stop offset=".3" stopColor="#C4A877" /><stop offset=".55" stopColor="#D3B988" /><stop offset="1" stopColor="#7C633E" /></linearGradient>
           <linearGradient id="fall" x2="0" y2="1"><stop stopColor="#3A2A12" stopOpacity="0" /><stop offset="1" stopColor="#3A2A12" stopOpacity=".45" /></linearGradient>
@@ -25,8 +32,6 @@ export function ArenaScene() {
           <linearGradient id="plank" x2="0" y2="1"><stop stopColor="#B4692C" /><stop offset="1" stopColor="#74390F" /></linearGradient>
           <linearGradient id="cloth-left" x2="0" y2="1"><stop stopColor="#2F86F2" /><stop offset="1" stopColor="#0F4BAA" /></linearGradient>
           <linearGradient id="cloth-right" x2="0" y2="1"><stop stopColor="#FF8A3D" /><stop offset="1" stopColor="#C94A17" /></linearGradient>
-          <linearGradient id="drum"><stop stopColor="#4C688F" /><stop offset=".3" stopColor="#C3D6EE" /><stop offset=".55" stopColor="#8FA9CB" /><stop offset="1" stopColor="#3C557A" /></linearGradient>
-          <radialGradient id="pad" cy=".3"><stop stopColor="#FFFFFF" /><stop offset="1" stopColor="#B9CCE4" /></radialGradient>
         </defs>
 
         {/* The island it stands on */}
@@ -91,17 +96,8 @@ export function ArenaScene() {
         ))}
 
         {/* Where the rivals stand */}
-        {[250, 750].map((x) => (
-          <g key={x}>
-            <ellipse cx={x + 8} cy="444" rx="130" ry="38" fill="#4A3716" opacity=".34" />
-            <ellipse cx={x} cy="436" rx="116" ry="35" fill="url(#gold)" />
-            <path d={`M${x - 108} 402 V430 A108 32 0 0 0 ${x + 108} 430 V402Z`} fill="url(#drum)" />
-            <path d={`M${x - 108} 414 A108 32 0 0 0 ${x + 108} 414`} fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="2" />
-            <ellipse cx={x} cy="402" rx="108" ry="32" fill="#fff" />
-            <ellipse cx={x} cy="404" rx="106" ry="30.5" fill="url(#pad)" />
-            <ellipse cx={x + 5} cy="406" rx="78" ry="20" fill="#0F2E5E" opacity=".32" />
-          </g>
-        ))}
+        <Pedestal x={250} />
+        <Pedestal x={750} />
       </svg>
       <div className="gate-traffic">
         <svg viewBox="0 0 232 340">{[0, 170].map((y) => <path key={y} transform={`translate(0 ${y})`} d={FALLING} />)}</svg>
@@ -112,9 +108,39 @@ export function ArenaScene() {
           <path d="M500 310 V374 M500 374 Q500 406 440 410 L360 415 M500 374 Q500 406 560 410 L640 415" strokeWidth="22" opacity=".25" />
         </g>
       </svg>
-      <div className="arena-sign wood"><span>{APP_NAME}</span></div>
+      <div className="arena-sign wood"><span>{sign}</span></div>
       <div className="rival left"><Character type="load-balancer" size={240} lit /></div>
-      <div className="rival right"><Character type="cache" size={240} lit /></div>
+      <div className={searching ? 'rival right unknown' : 'rival right'}><Character type="cache" size={240} lit /></div>
+    </div>
+  )
+}
+
+/** What everyone stands on. */
+function Pedestal({ x }: { x: number }) {
+  return (
+    <g>
+      <defs>
+        <linearGradient id="gold" x2="0" y2="1"><stop stopColor="#FFF0AE" /><stop offset=".4" stopColor="#F4BF3D" /><stop offset=".75" stopColor="#C27E10" /><stop offset="1" stopColor="#EDB536" /></linearGradient>
+        <linearGradient id="drum"><stop stopColor="#4C688F" /><stop offset=".3" stopColor="#C3D6EE" /><stop offset=".55" stopColor="#8FA9CB" /><stop offset="1" stopColor="#3C557A" /></linearGradient>
+        <radialGradient id="pad" cy=".3"><stop stopColor="#FFFFFF" /><stop offset="1" stopColor="#B9CCE4" /></radialGradient>
+      </defs>
+      <ellipse cx={x + 8} cy="444" rx="130" ry="38" fill="#4A3716" opacity=".34" />
+      <ellipse cx={x} cy="436" rx="116" ry="35" fill="url(#gold)" />
+      <path d={`M${x - 108} 402 V430 A108 32 0 0 0 ${x + 108} 430 V402Z`} fill="url(#drum)" />
+      <path d={`M${x - 108} 414 A108 32 0 0 0 ${x + 108} 414`} fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="2" />
+      <ellipse cx={x} cy="402" rx="108" ry="32" fill="#fff" />
+      <ellipse cx={x} cy="404" rx="106" ry="30.5" fill="url(#pad)" />
+      <ellipse cx={x + 5} cy="406" rx="78" ry="20" fill="#0F2E5E" opacity=".32" />
+    </g>
+  )
+}
+
+/** Someone from the board on a pedestal, as large as the box around them. */
+export function Stand({ type, state }: { type: string; state?: State }) {
+  return (
+    <div className="post" aria-hidden="true">
+      <svg viewBox="100 148 300 340"><Pedestal x={250} /></svg>
+      <div className="rival"><Character type={type} state={state} size={240} lit /></div>
     </div>
   )
 }
