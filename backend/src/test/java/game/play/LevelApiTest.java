@@ -103,6 +103,8 @@ class LevelApiTest {
 					assertThat(answer).contains("\"sign_in\"").doesNotContain(each.story().substring(0, 20), "timeline");
 				}
 			}
+			web.perform(post(path + "/review").contentType(MediaType.APPLICATION_JSON).content(design))
+				.andExpect(each.needsAccount() ? status().isUnauthorized() : status().isConflict());
 		}
 		assertThat(attempts()).as("only the open levels were saved").isEqualTo(5);
 	}
@@ -176,13 +178,22 @@ class LevelApiTest {
 			.getResponse()
 			.getContentAsString());
 		assertThat(test.propertyNames()).containsExactlyInAnyOrder("overall", "timeline");
+		web.perform(post("/api/levels/solo-3/review").contentType(MediaType.APPLICATION_JSON).content(body))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.issues[0].code").value("not_submitted"));
 
-		JsonNode last = json.readTree(web.perform(post("/api/levels/solo-3/submit").contentType(MediaType.APPLICATION_JSON).content(body))
+		var submitted = web.perform(post("/api/levels/solo-3/submit").contentType(MediaType.APPLICATION_JSON).content(body))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse();
+		JsonNode last = json.readTree(submitted.getContentAsString());
+		assertThat(last.has("review")).as("nobody waits for it").isFalse();
+		JsonNode review = json.readTree(web
+			.perform(post("/api/levels/solo-3/review").contentType(MediaType.APPLICATION_JSON).content(body).cookie(submitted.getCookies()))
 			.andExpect(status().isOk())
 			.andReturn()
 			.getResponse()
 			.getContentAsString());
-		JsonNode review = last.get("review");
 		assertThat(review.get("bottleneck").get("components").get(0).asString()).isEqualTo("database-1");
 		assertThat(review.get("marks")).hasSize(2);
 		JsonNode best = review.get("best");

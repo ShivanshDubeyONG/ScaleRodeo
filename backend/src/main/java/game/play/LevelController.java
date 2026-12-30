@@ -28,6 +28,7 @@ import game.engine.Result.Overall;
 import game.engine.Result.Score;
 import game.engine.Result.Second;
 import game.play.Attempts.Best;
+import game.play.Errors.Refused;
 import game.problem.Level;
 import game.problem.Levels;
 import game.search.Review;
@@ -74,7 +75,7 @@ class LevelController {
 	record TestResult(Overall overall, List<Second> timeline) {
 	}
 
-	record FinalResult(Score score, Overall overall, List<Second> timeline, Review review, String lesson,
+	record FinalResult(Score score, Overall overall, List<Second> timeline, String lesson,
 			Level.Source source) {
 	}
 
@@ -133,8 +134,17 @@ class LevelController {
 		Result result = run(design, level.complete(), level.seed());
 		UUID guest = guests.findOrCreate(request, response);
 		attempts.save(guest, id, design, result.score());
-		Review review = reviewer.review(design, level.complete(), level.seed(), result);
-		return new FinalResult(result.score(), result.overall(), result.timeline(), review, level.lesson(), level.source());
+		return new FinalResult(result.score(), result.overall(), result.timeline(), level.lesson(), level.source());
+	}
+
+	/** What could be better about a design. Asked for after submitting it, because it takes many runs and nobody should wait for their score. */
+	@PostMapping("/{id}/review")
+	Review review(@PathVariable String id, @RequestBody Design design, HttpServletRequest request) {
+		Level level = level(id);
+		if (!best(request).containsKey(id)) {
+			throw new Refused("not_submitted", "Submit a design first. Then it gets a review.");
+		}
+		return reviewer.review(design, level.complete(), level.seed(), run(design, level.complete(), level.seed()));
 	}
 
 	private Result run(Design design, Problem problem, long seed) {

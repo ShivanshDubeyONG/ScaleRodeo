@@ -369,6 +369,7 @@ class CasualApiTest {
 	void bothDesignsFaceTheSameFinalTest() throws Exception {
 		String id = startBuilding();
 		Level level = caseOf(id);
+		web.perform(get("/api/casual/" + id + "/review").cookie(player)).andExpect(status().isConflict()).andExpect(jsonPath("$.issues[0].code").value("no_review"));
 		JsonNode result = read(send("/" + id + "/submit", reference(id), player)).get("result");
 		for (String side : List.of("you", "opponent")) {
 			Design design = json.treeToValue(result.get(side).get("design"), Design.class);
@@ -377,7 +378,8 @@ class CasualApiTest {
 		}
 		assertThat(result.get("opponent").get("score").get("total").asInt())
 			.isEqualTo(db.sql("select opponent_score from casual_match").query(Integer.class).single());
-		assertThat(result.get("review").get("marks").size()).isEqualTo(result.get("you").get("design").get("nodes").size());
+		assertThat(read(web.perform(get("/api/casual/" + id + "/review").cookie(player))).get("marks").size())
+			.isEqualTo(result.get("you").get("design").get("nodes").size());
 		assertThat(show(id).get("result")).isEqualTo(result);
 	}
 

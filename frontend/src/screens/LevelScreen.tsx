@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react'
-import { type Design, type FinalResult, getLevel, type Level, SignInNeeded, submitDesign, testDesign, type TestResult } from '../api.ts'
+import { type Design, type FinalResult, getLevel, type Level, reviewDesign, SignInNeeded, submitDesign, testDesign, type TestResult } from '../api.ts'
 import { cost } from '../board/edit.ts'
 import { Editor } from '../board/Editor.tsx'
 import { inPlainNames, whole } from '../names.ts'
@@ -8,6 +8,7 @@ import { Hud } from './Frame.tsx'
 import { Locked } from './Locked.tsx'
 import { Host, Place } from './Place.tsx'
 import { percent, Results } from './Results.tsx'
+import { useReview } from './Review.tsx'
 import { Stars } from './Stars.tsx'
 import { workload } from './workload.ts'
 
@@ -24,6 +25,8 @@ export function LevelScreen({ id }: { id: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [locked, setLocked] = useState(false)
+  const final = run && 'score' in run.result ? run.result : undefined
+  const reviewing = useReview(final ? () => reviewDesign(id, run!.design) : null, `${id} ${run?.number}`)
 
   useEffect(() => {
     getLevel(id).then(
@@ -62,7 +65,6 @@ export function LevelScreen({ id }: { id: string }) {
     setOpen(false)
   }
 
-  const final = run && 'score' in run.result ? run.result : undefined
   const edited = run && run.design !== design
   const hud = (board: Design, right: ReactNode) => (title: ReactNode, label?: string) => {
     const spent = cost(level, board)
@@ -96,7 +98,7 @@ export function LevelScreen({ id }: { id: string }) {
           rules={level}
           result={run.result}
           hud={hud(run.design, name)}
-          results={(component) => <Results title={name} rules={level} design={run.design} result={run.result}>{component}</Results>}
+          results={(component) => <Results title={name} rules={level} design={run.design} result={run.result} reviewing={reviewing}>{component}</Results>}
           sideButtons={<><button type="button" onClick={() => setOpen(false)}>Watch</button>{fix}{submit}</>}
           buttons={() => (
             <>

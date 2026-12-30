@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import { connect, type Design, getMatch, type Match, type MatchResult, type Mode, type Played, pickInMatch, SignInNeeded, submitInMatch, testInMatch, type TestResult } from '../api.ts'
+import { connect, type Design, getMatch, type Match, type MatchResult, type Mode, type Played, pickInMatch, reviewMatch, SignInNeeded, submitInMatch, testInMatch, type TestResult } from '../api.ts'
 import { Board } from '../board/Board.tsx'
 import { Character, familyOf } from '../board/characters.tsx'
 import { cost } from '../board/edit.ts'
@@ -14,6 +14,7 @@ import { Brief, goal, Waiting } from './LevelScreen.tsx'
 import { Locked } from './Locked.tsx'
 import { QuickFire, QuickScore } from './QuickFire.tsx'
 import { percent, Results } from './Results.tsx'
+import { useReview } from './Review.tsx'
 import { Searching } from './Searching.tsx'
 import { SupplyCrate } from './SupplyCrate.tsx'
 import { headlineOf, Versus } from './Versus.tsx'
@@ -411,6 +412,7 @@ function Over({ mode, match, result }: { mode: Mode; match: Match; result: Match
   const [crate, setCrate] = useState(result.crate)
   const played = theirs ? result.opponent : you
   const underAttack = attacks ? played?.attacked : null
+  const reviewing = useReview(you ? () => reviewMatch(mode, match.id) : null, match.id)
 
   if (searching) return <Searching mode={mode} onStop={(problem) => { setError(problem); setSearching(false) }} />
 
@@ -480,8 +482,8 @@ function Over({ mode, match, result }: { mode: Mode; match: Match; result: Match
         rules={problem}
         result={underAttack ?? played}
         hud={top}
-        results={(component) => you && !theirs && result.review
-          ? <Results title="Final test" rules={problem} design={you.design} headline={versus} attacked={you.attacked} result={{ ...you, review: result.review, lesson: result.lesson, source: result.source }}>{component}</Results>
+        results={(component) => you && !theirs
+          ? <Results title="Final test" rules={problem} design={you.design} headline={versus} attacked={you.attacked} result={{ ...you, lesson: result.lesson, source: result.source }} reviewing={reviewing}>{component}</Results>
           : <><section className="card results">{versus}</section>{component}</>}
         sideButtons={<><button type="button" onClick={() => { setWatched(true); setOpen(false) }}>Watch</button>{next}</>}
         buttons={() => <><button type="button" className="phone-only" onClick={() => setOpen(true)}>{headline}</button>{next}</>}

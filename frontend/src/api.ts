@@ -209,7 +209,6 @@ export interface Review {
 
 export interface FinalResult extends TestResult {
   score: { total: number; stars: number; goalPoints: number; costPoints: number; failurePoints: number }
-  review: Review
   lesson: string
   source: { title: string; url: string }
 }
@@ -295,10 +294,9 @@ export interface Variant {
 export interface MatchResult {
   outcome: 'WIN' | 'LOSS' | 'DRAW'
   reason: 'SCORE' | 'COST' | 'EVEN' | 'QUICK' | 'QUICK_EVEN' | 'TIME' | 'THEIR_TIME' | 'BOTH_TIME' | 'LEFT' | 'THEY_LEFT' | 'BOTH_LEFT'
-  /** Missing if nothing was submitted, and then there is no review either. */
+  /** Missing if nothing was submitted. */
   you: Played | null
   opponent: Played | null
-  review: Review | null
   lesson: string
   source: FinalResult['source']
   /** Earned with this match. */
@@ -504,6 +502,9 @@ export const getLevels = () => call<LevelSummary[]>('/levels')
 export const getLevel = (id: string) => call<Level>(`/levels/${encodeURIComponent(id)}`)
 export const testDesign = (id: string, design: Design) => call<TestResult>(`/levels/${encodeURIComponent(id)}/test`, design)
 export const submitDesign = (id: string, design: Design) => call<FinalResult>(`/levels/${encodeURIComponent(id)}/submit`, design)
+/** What could be better about a design that was submitted. It takes the server longer than the result, so it is asked for on its own. */
+export const reviewDesign = (id: string, design: Design) => call<Review>(`/levels/${encodeURIComponent(id)}/review`, design)
+export const reviewMatch = (mode: Mode, id: string) => call<Review>(`/${mode}/${encodeURIComponent(id)}/review`)
 export const getLobby = (mode: Mode) => call<Lobby>(`/${mode}`)
 /** Comes before a search. The match this player is in, if there is one. */
 export const joinSearch = (mode: Mode) => call<{ open: OpenMatch | null }>(`/${mode}/join`, {})

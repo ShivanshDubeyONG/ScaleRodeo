@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { Change, Design, Grade, Review, Rules } from '../api.ts'
 import { Board } from '../board/Board.tsx'
 import { Character } from '../board/characters.tsx'
@@ -75,8 +76,62 @@ function Bottleneck({ review, design }: { review: Review; design: Design }) {
   )
 }
 
+export interface Reviewing {
+  /** Missing while it is on its way, and if it never came. */
+  review?: Review
+  failed: boolean
+  again: () => void
+}
+
+/**
+ * Asks for the review of a result that is already on the screen.
+ *
+ * @param load null while there is nothing to review
+ * @param of changes with what is reviewed
+ */
+export function useReview(load: (() => Promise<Review>) | null, of: string): Reviewing {
+  const [answer, setAnswer] = useState<{ of: string; review?: Review }>()
+  const [tries, setTries] = useState(0)
+
+  useEffect(() => {
+    if (!load) return
+    let wanted = true
+    load().then((review) => wanted && setAnswer({ of, review }), () => wanted && setAnswer({ of }))
+    return () => { wanted = false }
+  }, [of, tries]) // the function is a new one each time
+
+  const here = answer?.of === of ? answer : undefined
+  return {
+    review: here?.review,
+    failed: !!here && !here.review,
+    again: () => {
+      setAnswer(undefined)
+      setTries(tries + 1)
+    },
+  }
+}
+
 /** The two things to learn first. */
-export function ReviewSummary({ review, design }: { review: Review; design: Design }) {
+export function ReviewSummary({ reviewing: { review, failed, again }, design }: { reviewing: Reviewing; design: Design }) {
+  if (failed) {
+    return (
+      <div className="review">
+        <h3>Biggest bottleneck</h3>
+        <p>The review did not load.</p>
+        <div className="buttons"><button type="button" onClick={again}>Try again</button></div>
+      </div>
+    )
+  }
+  if (!review) {
+    return (
+      <div className="review" aria-busy="true">
+        <h3>Biggest bottleneck</h3>
+        <p className="how">Looking for it…</p>
+        <h3>Best single change</h3>
+        <p className="how">Testing every change you could have made…</p>
+      </div>
+    )
+  }
   const best = review.best && describe(review.best.change, design)
   return (
     <div className="review">

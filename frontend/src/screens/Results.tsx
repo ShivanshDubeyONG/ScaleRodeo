@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { Design, FinalResult, Overall, Played, Rules, TestResult } from '../api.ts'
 import { Row } from '../board/PartCard.tsx'
 import { whole } from '../names.ts'
-import { ReviewDetails, ReviewSummary } from './Review.tsx'
+import { type Reviewing, ReviewDetails, ReviewSummary } from './Review.tsx'
 import { Stars } from './Stars.tsx'
 import { pointsOf } from './Versus.tsx'
 
@@ -43,6 +43,8 @@ interface Props {
   /** The board this result belongs to. */
   design: Design
   result: TestResult | FinalResult
+  /** Only for a final test. */
+  reviewing?: Reviewing
   /** Takes the place of the score, for a match. */
   headline?: ReactNode
   /** What the attacks did, for a match that had some. */
@@ -51,7 +53,7 @@ interface Props {
   children: ReactNode
 }
 
-export function Results({ title, rules, design, result, headline, attacked, children }: Props) {
+export function Results({ title, rules, design, result, reviewing, headline, attacked, children }: Props) {
   const { overall } = result
   const final = 'score' in result ? result : undefined
   const numbers = (
@@ -86,7 +88,7 @@ export function Results({ title, rules, design, result, headline, attacked, chil
           <strong className={overall.goalMet ? 'ok' : 'bad'}>{headline ? 'Goal' : 'Level objective'} {overall.goalMet ? 'met' : 'missed'}.</strong>{' '}
           {percent(overall.goodShare)} good in normal time, target {percent(rules.target)}.
         </p>
-        <ReviewSummary review={final.review} design={design} />
+        {reviewing && <ReviewSummary reviewing={reviewing} design={design} />}
       </section>
       {children}
       <section className="card more">
@@ -97,7 +99,7 @@ export function Results({ title, rules, design, result, headline, attacked, chil
         {numbers}
       </section>
       <section className="card more">
-        <ReviewDetails review={final.review} design={design} offered={rules.offered} />
+        {reviewing?.review && <ReviewDetails review={reviewing.review} design={design} offered={rules.offered} />}
         <details>
           <summary>What this {headline ? 'case' : 'level'} teaches</summary>
           <p>{final.lesson}</p>

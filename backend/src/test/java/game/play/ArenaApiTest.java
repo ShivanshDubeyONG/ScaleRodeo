@@ -455,7 +455,7 @@ class ArenaApiTest {
 			JsonNode over = look(match, guest);
 			assertThat(over.at("/result/you/score/total").asInt()).isGreaterThanOrEqualTo(85);
 			assertThat(over.at("/result/you/attacked/hits").size()).as("drawn, because nobody chose").isEqualTo(2);
-			assertThat(over.at("/result/review/marks").size()).isEqualTo(design.nodes().size());
+			assertThat(look(match + "/review", guest).get("marks").size()).isEqualTo(design.nodes().size());
 			assertThat(over.at("/result/source/url").asString()).isEqualTo(level(arena).source().url());
 			Set<String> types = new HashSet<>();
 			over.at("/result/opponent/design/nodes").forEach(node -> types.add(node.get("type").asString()));

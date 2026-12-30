@@ -531,7 +531,8 @@ class LiveApiTest {
 		runOutOfTime(pair.one);
 		pair.one.isDecided("WIN", "THEIR_TIME");
 		pair.other.isDecided("LOSS", "TIME");
-		assertThat(pair.one.show().at("/result/review").isNull()).isFalse();
+		assertThat(pair.one.ok("/casual/" + pair.one.match + "/review", null).get("marks").isEmpty()).isFalse();
+		pair.other.refused("/casual/" + pair.other.match + "/review", null, 409, "no_review");
 		assertThat(pair.other.show().at("/result/opponent").isNull()).isFalse();
 
 		db.sql("truncate casual_match cascade").update();
@@ -749,7 +750,7 @@ class LiveApiTest {
 			double design = shownSide.at("/score/goalPoints").asDouble() + shownSide.at("/score/costPoints").asDouble() + shownSide.at("/score/failurePoints").asDouble();
 			assertThat(shownSide.at("/total").asDouble()).as("the parts add up").isCloseTo(0.8 * design + 10 * survived, within(0.501));
 		}
-		assertThat(mine.get("review").isNull()).isFalse();
+		assertThat(ann.ok("/ranked/" + ann.match + "/review", null).get("marks").isEmpty()).isFalse();
 		ann.refused(path, Map.of("attacks", List.of(hit("SPIKE", null)), "ready", false), 409, "attacks_final");
 		assertThat(matches.rating(ann.guest) + matches.rating(ben.guest)).as("the same is at stake for both").isEqualTo(2490);
 	}

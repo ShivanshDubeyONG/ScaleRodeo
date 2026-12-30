@@ -31,6 +31,7 @@ import game.engine.DesignCheck;
 import game.engine.Engine;
 import game.engine.InvalidDesignException;
 import game.engine.InvalidDesignException.Issue;
+import game.engine.Problem;
 import game.engine.Problem.Effect;
 import game.engine.Result;
 import game.engine.Result.Overall;
@@ -208,13 +209,13 @@ class MatchController {
 	}
 
 	/**
-	 * @param you null if the player submitted nothing, and then there is no review either
+	 * @param you null if the player submitted nothing
 	 * @param opponent null if they submitted nothing
 	 * @param badge earned with this match, null if none was
 	 * @param crate the Supply Crate this match earned, null if it earned none
 	 * @param rating null in Casual
 	 */
-	record MatchResult(Outcome outcome, Reason reason, Side you, Side opponent, Review review, String lesson,
+	record MatchResult(Outcome outcome, Reason reason, Side you, Side opponent, String lesson,
 			Level.Source source, String badge, Crate crate, RatingChange rating) {
 	}
 
@@ -348,6 +349,18 @@ class MatchController {
 	@GetMapping("/{id}")
 	MatchView show(@PathVariable Mode mode, @PathVariable UUID id, HttpServletRequest request) {
 		return view(find(mode, id, request));
+	}
+
+	/** What could be better about the player's design. Apart from the result, because it takes many runs and nobody should wait for their score. */
+	@GetMapping("/{id}/review")
+	Review review(@PathVariable Mode mode, @PathVariable UUID id, HttpServletRequest request) {
+		Match match = find(mode, id, request);
+		if (phase(match) != Phase.OVER || match.design() == null) {
+			throw new Refused("no_review", "There is a review once the match is over, for a design that was submitted.");
+		}
+		Design design = saved(match.design());
+		Problem complete = level(match).complete();
+		return reviewer.review(design, complete, match.seed(), engine.run(design, complete, match.seed()));
 	}
 
 	/** Keeps what the player has picked so far, so it is still there after a reload. The last ones when the time is up count. */
@@ -617,14 +630,12 @@ class MatchController {
 		Side opponent = theirs == null ? null
 				: side(match, theirs, engine.run(theirs, level.complete(), match.seed()), match.opponentScore(), match.attacks(), level);
 		Side you = null;
-		Review review = null;
 		if (match.design() != null) {
 			Design design = saved(match.design());
 			Result result = engine.run(design, level.complete(), match.seed());
 			you = side(match, design, result, match.score(), match.opponentAttacks(), level);
-			review = reviewer.review(design, level.complete(), match.seed(), result);
 		}
-		return new MatchResult(Outcome.valueOf(match.outcome()), reason(match), you, opponent, review, level.lesson(), level.source(), badge(match),
+		return new MatchResult(Outcome.valueOf(match.outcome()), reason(match), you, opponent, level.lesson(), level.source(), badge(match),
 				crates.openedFrom(match.id()).map(opened -> new Crate(opened ? variant() : null)).orElse(null), ratingChange(match));
 	}
 
