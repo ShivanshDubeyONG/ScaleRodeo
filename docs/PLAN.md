@@ -2,7 +2,7 @@
 
 Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. Later phases are planned when they arrive.
 
-- **Phase 4, "live":** built and tested locally on 2026-12-29. **Not passed yet:** its "Done when", two people on different devices, still has to be done by people. See sections 29 to 35.
+- **Phase 4, "live":** passed on 2026-12-30, built and tested locally. The owner left its check to be done here: two different browsers over the Wi-Fi address, one as a phone and one as a laptop, and not two people with a real phone. See sections 29 to 36.
 - **Phase 3, "competition":** complete on 2026-12-28, built and tested locally. See sections 22 to 28.
 - **Phase 2, "a reason to return":** built, not launched. **Checkpoints 1 to 6 of 7 are finished.** The account hardening before checkpoint 7 is finished too. Checkpoint 7 was rehearsed again on 2026-12-28 with the finished Phase 3 build, but is not online: the Render and Neon accounts have to be set up by the owner. See section 20.
 - **Phase 1, "is it fun?":** built, approved on 2026-12-27 with the defaults in section 10. **Not passed yet:** the 30-student playtest is still pending. The owner put it off on 2026-12-27, and on 2026-12-28 made it a follow-up that no later phase waits for. Its "Done when" in section 1 is unchanged and still open.
@@ -55,6 +55,7 @@ backend/src/main/java/game/
 backend/src/main/resources/
   components.json    capacity, delay, cost, failure and allowed connections per component
   balance.json       score weights, star limits, review limits
+  bots/              boards that the bots have built already, one file per case
   problems/solo/     one file per level, 01.json to 15.json so far
   problems/casual/   the cases of Casual, one file each
   problems/daily/    the puzzles of Daily Bug, one file each
@@ -139,7 +140,8 @@ A guest is a random id in an HttpOnly cookie, with no personal data. Phase 2 lin
 | `GET /api/levels` | Levels, with this guest's best stars |
 | `GET /api/levels/{id}` | The problem, without hidden flows, failures or reference designs |
 | `POST /api/levels/{id}/test` | Runs the known traffic only. Not saved |
-| `POST /api/levels/{id}/submit` | Final test with hidden parts. Saves it, returns score, timeline and review |
+| `POST /api/levels/{id}/submit` | Final test with hidden parts. Saves it, returns score and timeline |
+| `POST /api/levels/{id}/review` | What could be better about a design. Only after submitting one |
 | `GET /api/simulate` | What Simulation mode offers: components, traffic caps and events |
 | `POST /api/simulate` | Runs a design, traffic and events. Size and traffic are capped, and nothing is saved |
 
@@ -407,6 +409,7 @@ The small improvement is a cache and one more server in the first case, and one 
 | `GET /api/casual/{id}` | The match. The result only once it is over |
 | `POST /api/casual/{id}/test` | One of the two practice runs |
 | `POST /api/casual/{id}/submit` | The final test |
+| `GET /api/casual/{id}/review` | What could be better about the design. Only once the match is over |
 
 A match of someone else is "not found". Out of time is a loss, see `DECISIONS.md`.
 
@@ -507,7 +510,7 @@ A session holds two plain texts, the guest id and the name. No password and no h
 | | Address | Commit it serves |
 |---|---|---|
 | **Phase 1 demo,** Railway | https://scale-rodeo-production.up.railway.app | `afc6ae9`, by Railway's own record of its only deployment, on 2026-12-27. Railway shows it as `5604e6e`, its id before some commit messages were reworded on 2026-12-29. It has no accounts, Casual, Daily Bug or Ranked. Left as it is, with its data |
-| **Full game,** Render | none yet | none yet. To deploy: `main`, which was `68fb90f` when it was rehearsed |
+| **Full game,** Render | none yet | none yet. To deploy: `main`. Rehearsed with `68fb90f`, and on 2026-12-30 with the work of section 36 |
 
 Render Free runs the `Dockerfile`, and Neon Free has the database, both in Singapore. The steps, limits and settings are in `README.md`.
 
@@ -527,6 +530,8 @@ Render Free runs the `Dockerfile`, and Neon Free has the database, both in Singa
 - **Starting** took 43 to 46 seconds, up from 30. This is a new container, not a visit after 15 idle minutes on Render.
 - **Mobile:** the guest, sign-up, Casual and Daily Bug screens in Chrome at 390x844 with emulated touch, without page errors. Not a real phone.
 - **Slow, but not in the way of the launch:** finding a bot takes about 1 second in Arena 1, 3 to 17 in Arenas 2 and 3 at ratings from 950 to 1100, and 16 to 46 at 1400. The page says "Finding an opponent" and the match clock starts after it. Ratings of 1300 and 1600 were not reached before the timing run was stopped.
+
+**Rehearsed a third time on 2026-12-30,** with the finished Phase 4 build. A bot is found in under a second now. See section 36.
 
 **Still to do online,** once the game is on Render:
 - [ ] The first visit after 15 idle minutes, with the time it takes
@@ -897,7 +902,8 @@ Started on 2026-12-29, asked for by the owner. Commits and pushes wait for a sep
 3. [x] **Arena 4 and the attack phase.**
 4. [x] **Arenas 5 to 7,** their parts and a case for each.
 5. [x] **Solo levels 16 to 25.**
-6. [ ] **The phase check,** with two people on two devices. Everything else in it is done, see section 35.
+6. [x] **The phase check,** see section 35.
+7. [x] **Before Phase 5:** the pages around the game, and a host with a tenth of a processor. Section 36.
 
 **Baseline on 2026-12-29:** branch `main` at `53348ce`, the same as on GitHub, with a clean tree. The frontend fixes are commits `cd869d3` to `4f02033`, and the reworded history ends at `53348ce`. 341 backend tests passed on it before any change, and the fairness check with 25 seeds gave 51.4%. The 51.0% in section 27 is from 200 seeds on 2026-12-28.
 
@@ -1028,8 +1034,8 @@ Run on 2026-12-29, on this computer, with throwaway accounts and databases.
 - [x] Phone screens of 320, 360 and 390 px and a laptop screen of 1366 px: nothing is cut off and every name can be read.
 - [x] The live connection works in the built app and through the Vite development server.
 - [x] Upgrade: a database filled by the build of Phase 3 opens in the new one. Accounts, stars, ratings, results, friends, the crate, a challenge and a match that was still running are all there, and that match could be finished. A copy of the owner's own database: 70 guests, 160 attempts and 2 matches, unchanged.
-- [ ] Two people on two devices finish a match, and one of them loses connection on the way.
-- [ ] A real phone, by the owner.
+- [x] Two players on two devices finish a match, and one of them loses connection on the way. Done here on 2026-12-30, because the owner asked for that. The two devices were two different browsers on this computer, see below.
+- [ ] A real phone, by the owner. There is none here. It is the same open point as in section 20, and Phase 4 does not wait for it.
 
 **A rating of 1200 or more** from Phase 3 opens Arena 4 with the update, because that is where its line is. The rating itself does not change.
 
@@ -1077,10 +1083,51 @@ It is below 55%, so no more seeds were needed and no number was changed. The sam
 
 *A match from before the change:* one finished by the build of `baf4fcb` and opened with the new one keeps its winner, rating change and totals (79 to 74). Its attack points are worked out again when it is shown, by the new rule, so there the parts can add up to a little more or less than the total. The owner's own database has no such match.
 
+**The check on two devices, on 2026-12-30.** Both opened the app at this computer's Wi-Fi address and used it by tapping and clicking. Only the laptop's design was put into its draft, a reference design, so that there is a winner. The laptop was Edge at 1366 px. The phone was Chrome at 390 px with touch, and its whole connection was cut, not only the page's.
+
+| | Phone gone for a moment | Phone gone for good |
+|---|---|---|
+| Laptop shows "away" after | 10.6 s | 13.0 s |
+| Then | Back after 21 s with the same board and the test it had left. The clock had gone on | Over 30 s later |
+| Result | The laptop won 90 to 0, and both show that | The laptop won, and the phone says so once it is back |
+| After a reload | The same on both | The same on both |
+
 **How to do the check with two people.** Both devices have to be in the same Wi-Fi.
 
 1. Start the app as in `README.md`, and find this computer's address with `ipconfig`.
 2. On both devices, open `http://<address>:8080`. Choose Casual and Play on both within 10 seconds. The match shows the other player.
-3. Build on both. On the phone, use one test and turn the connection off. The laptop shows "away" and a countdown, up to 12 seconds later, because the server has to notice first. Turn the connection on again before the countdown ends. The phone gets the same board and the tests that were left, and the clock has gone on.
+3. Build on both. On the phone, use one test and turn the connection off. The laptop shows "away" and a countdown, up to 17 seconds later, because the server has to notice first. Turn the connection on again before the countdown ends. The phone gets the same board and the tests that were left, and the clock has gone on.
 4. Submit on both. Both show the same scores and the same winner, also after a reload.
 5. Play once more and leave the phone offline until the countdown ends. The laptop wins, and the phone says so once it is back.
+
+## 36. Before Phase 5
+
+Done on 2026-12-30, because the owner asked to finish everything up to here before testing and launching.
+
+**The pages around the game.** Friends, leaderboard, profile, levels, lobbies, sign-in, challenges, quick-fire and the search were a small box in the middle of a blue page. Now they stand in the landscape of the home page, with its wooden signs, navy bars and gold buttons, and use the whole width. The board and its parts are as before. Every page was checked at 390 and 1366 px, and the main ones also at 320, 667 (sideways), 820 and 1920 px: nothing is cut off, and no errors.
+
+**A tenth of a processor.** Render Free has that little, and the new arenas had never been tried on it. Measured with the image from the `Dockerfile` at 0.1 processor and 512 MB, behind HTTPS on this computer, with a throwaway PostgreSQL 18:
+
+| | Before | Now |
+|---|---|---|
+| Finding a bot in Arena 3 | 15 s | 0.2 s |
+| Finding a bot in Arena 7 | over 100 s | 0.2 s |
+| Score after submitting Level 24 | 7 s | 0.4 s |
+| Its review | with the score | 2 s later |
+
+The first page after a start takes 38 to 50 s, about as long as in section 20, and the app uses 107 to 130 MB.
+
+- **The engine is about three times as fast, with the same results.** It looked up the shape of a design again every second, and now does it once. Compared with the old one: 6,426 runs of random boards on all 40 problems, 185 reviews and 100 bot matches, every number the same.
+- **The score comes first and the review after it,** in a request of its own. A review tries every single change, which takes many runs. Changes that lead to the same board are now run once.
+- **Bots have built their boards already.** Before, a bot built while the player waited, and everyone else's match got slower meanwhile. Now there are 12 boards for each case and strength in `resources/bots`. They are chosen from 300 (120 from Arena 4), evenly from the worst to the best, so together they are as good as the bot. A case without them still gets a bot that builds on the spot. `BotBoardsTest` fails when they are out of date and says how to write them again.
+
+**A slow page is not "away".** With such a small server, a player whose page was still connecting at the start of a live match was shown as "away". Now that reads "reading" for the first 5 seconds. Someone who was there and left is still away at once.
+
+**The launch, rehearsed again** in the same container: a new guest finished Levels 1 to 5, won Casual against a bot, opened the Supply Crate and signed up with nothing lost. Then Level 6, Level 12, Daily Bug, one Ranked match (800 to 834), signing out and in, and a wrong password. A new container and then a database restart: the same cookie opened the same account, stars, streak, rating, matches and crate. The slowest answer was signing in, 3 seconds. A live Casual match and a live match in Arena 7 with attacks and quick-fire ran in that container too. None of this is an online check.
+
+| Command | Result |
+|---|---|
+| `.\mvnw.cmd test` in `backend`, on empty databases, in parallel parts | 408 tests, 0 failures |
+| `npm run build` in `frontend` | Builds |
+
+**Open, and only the owner can do it:** sign in to Render and Neon for the launch (section 20), look at it on a real phone, and the 30-student playtest of Phase 1. Phase 5 has not been started.

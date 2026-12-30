@@ -38,6 +38,8 @@
 - **One change** is adding a component with its connections, removing one with its neighbours reconnected, swapping one for another that does the same job, or adding, removing or moving one connection. All must pass the same checks as a submitted design.
 - **A new component is connected** like one of its own type, between two types already connected, or behind everything that can use it. Trying every mix of connections would be slow and suggest odd boards.
 - **Ties** go to the cheaper design, then the simpler change, then by name, so the same design always gets the same advice.
+- **The review comes after the score,** in a request of its own. It takes many runs, and nobody should wait for their score because of that.
+- **Designs that differ only in names are run once** (`Engine.shape`). Databases behind sharding keep their names, because those decide which records they have.
 - **Some weak designs have no single better change.** Level 2's start needs a load balancer and a second server together, and Level 6's a queue and a worker. The review says so and does not suggest two changes as one.
 - **The bottleneck is the cause, not where requests fail.** A server held up by a slow database is not blamed for it. When files only came a long way, no component is blamed.
 - **Not graded** means the design cannot run without that component, so there is nothing to compare.
@@ -139,6 +141,7 @@
 
 - **Colours, sizes, scenery and five of the characters** come straight from the samples in `design/`. CDN, worker, read replica and object storage are new drawings in the same style.
 - **Not taken from the samples:** arena, ranks and cache variants. They belong to later phases. The match timer, rival and limited tests came with Casual. The rate limiter came with Level 7. The clock in the bar shows the second of the replay instead.
+- **The pages around the game stand in the landscape of the home page,** with its wooden signs, navy bars and gold buttons. The owner asked for it on 2026-12-30, because a small box in the middle of a blue page looked unfinished. The bars in the game use the same materials. The board and its parts stay as in the samples.
 - **On a phone the white bar opens the story, traffic or results** over the board. On a wide screen they are always beside it.
 - **Simulation has nine parts**, too many for one row on a phone, so there the tray folds away.
 - **Fonts** are Bungee and Rubik, as in the samples, served by the app itself. Their licence is next to them.
@@ -198,7 +201,8 @@
 - **Rules that few cases need are in `extras`, and settings that few parts have in `special`.** Both can be missing, so older cases and saved designs did not change.
 - **Parts named after a lesson are only offered in that lesson,** like in chapter 3. `MVP.md` names the parts of each arena, and those are all there.
 - **From Arena 4 a bot thinks of two or three systems before it picks,** and builds on the best. More ideas alone did not help: it kept picking parts that do not work together.
-- **An arena without real players takes a moment.** The bot of Arena 7 needs up to about 2 seconds of one processor here. Nobody has measured it on Render Free, which has a tenth of one.
+- **Bots have built their boards already,** 12 for each case and strength, in `resources/bots`. On a tenth of a processor, the bot of Arena 7 took over 100 seconds to build one, and slowed down everyone else. Less thinking would have made it weaker. The price is that the same opponent can come twice, and that the files have to be written again after a change to the engine or the numbers. `BotBoardsTest` says when.
+- **Those 12 are spread evenly from the worst to the best of 300,** or of 120 for bots that plan first. Twelve at random were up to 15 points stronger or weaker than the bot.
 
 ## Release
 
