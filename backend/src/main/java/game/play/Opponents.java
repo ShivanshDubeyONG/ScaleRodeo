@@ -29,7 +29,6 @@ import game.problem.Cases;
 import game.problem.Level;
 import game.problem.Levels;
 import game.problem.Mode;
-import game.search.Bot;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Who a player meets, and on which case. {@link Matchmaker} looks for a live player first. */
@@ -45,7 +44,7 @@ class Opponents {
 
 	private final Engine engine;
 
-	private final Bot bot;
+	private final BotBoards bots;
 
 	private final Balance balance;
 
@@ -57,12 +56,12 @@ class Opponents {
 
 	private final JsonMapper json;
 
-	Opponents(Cases cases, Components components, Engine engine, Bot bot, Balance balance, Matches matches, Attempts attempts, Levels levels,
+	Opponents(Cases cases, Components components, Engine engine, BotBoards bots, Balance balance, Matches matches, Attempts attempts, Levels levels,
 			JsonMapper json) {
 		this.cases = cases;
 		this.components = components;
 		this.engine = engine;
-		this.bot = bot;
+		this.bots = bots;
 		this.balance = balance;
 		this.matches = matches;
 		this.attempts = attempts;
@@ -104,7 +103,7 @@ class Opponents {
 	/**
 	 * Against a saved design for the case, or else a bot.
 	 *
-	 * @param wanted asked again at the end, because a bot takes a moment to build
+	 * @param wanted asked again at the end, because finding an opponent takes a moment
 	 */
 	Optional<Open> fallback(UUID guest, Mode mode, BooleanSupplier wanted) {
 		long seed = ThreadLocalRandom.current().nextLong();
@@ -162,7 +161,7 @@ class Opponents {
 		int within = balance.ranked().botWithin();
 		Integer rating = arena == null ? null : (Integer) Math.max(0, strength + random.nextInt(-within, within + 1));
 		BotLevel plays = arena == null ? rules.botFor(strength) : arena.botFor(rating);
-		Design design = bot.play(level.startingDesign(), level.known(), arena == null ? 0 : arena.picks(), balance.ranked().free(), seed, plays);
+		Design design = bots.any(level, plays, arena == null ? 0 : arena.picks(), seed);
 		Result result = engine.run(design, level.complete(), seed);
 		return new Rival(Kind.BOT, name, rating, design, result.score().total(), result.overall().cost(), plays.most(), null);
 	}
