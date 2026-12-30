@@ -210,6 +210,29 @@ class AccountApiTest {
 	}
 
 	@Test
+	void aGuestsReviewsMoveIntoTheirAccount() {
+		Browser browser = new Browser();
+		String first = "/api/levels/solo-2/attempts/" + browser.ok("/api/levels/solo-2/submit", starting).get("attempt").asLong() + "/review";
+		String second = "/api/levels/solo-2/attempts/" + browser.ok("/api/levels/solo-2/submit", better).get("attempt").asLong() + "/review";
+		JsonNode weak = browser.ok(first, null);
+		JsonNode strong = browser.ok(second, null);
+		assertThat(weak).isNotEqualTo(strong);
+
+		browser.signUp("asha");
+		assertThat(browser.ok(second, null)).isEqualTo(strong);
+		assertThat(browser.ok(first, null)).isEqualTo(weak);
+		browser.signOut();
+		browser.refused(first, null, 404, "no_attempt");
+
+		Browser phone = new Browser();
+		phone.signUp("ben");
+		phone.refused(first, null, 404, "no_attempt");
+		phone.signOut();
+		phone.signIn("asha");
+		assertThat(phone.ok(first, null)).isEqualTo(weak);
+	}
+
+	@Test
 	void aCasualMatchAndItsBadgeSurviveSignUp() {
 		Browser browser = new Browser();
 		String id = browser.ok("/api/casual", Map.of()).get("match").asString();

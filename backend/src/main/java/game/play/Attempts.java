@@ -1,6 +1,7 @@
 package game.play;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -42,10 +43,21 @@ class Attempts {
 		return guest;
 	}
 
-	void save(UUID guest, String levelId, Design design, Score score) {
-		db.sql("insert into attempt (guest_id, level_id, design, score, stars) values (?, ?, ?::jsonb, ?, ?)")
+	/** @return the attempt's id */
+	long save(UUID guest, String levelId, Design design, Score score) {
+		return db.sql("insert into attempt (guest_id, level_id, design, score, stars) values (?, ?, ?::jsonb, ?, ?) returning id")
 			.params(guest, levelId, json.writeValueAsString(design), score.total(), score.stars())
-			.update();
+			.query(Long.class)
+			.single();
+	}
+
+	/** What was submitted in this attempt. Empty if it is someone else's or at another level. */
+	Optional<Design> design(UUID guest, String levelId, long attempt) {
+		return db.sql("select design from attempt where id = ? and guest_id = ? and level_id = ?")
+			.params(attempt, guest, levelId)
+			.query(String.class)
+			.optional()
+			.map(design -> json.readValue(design, Design.class));
 	}
 
 	/** This guest's best attempt at each level, by level id. */

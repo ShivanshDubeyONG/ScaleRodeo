@@ -192,11 +192,14 @@ export interface Step {
 
 export type Grade = 'GREAT' | 'GOOD' | 'MISTAKE' | 'BLUNDER'
 
+/** What a bottleneck did wrong. */
+export type Reason = 'DOWN' | 'OVERLOADED' | 'SLOW' | 'BEHIND' | 'FAR' | 'WAITED' | 'UNFAIR' | 'MISSING' | 'ASTRAY' | 'TAKEN' | 'TWICE' | 'SPLIT' | 'OUTAGE'
+
 export interface Review {
   bottleneck: {
     /** Empty if no component is to blame: for the distance, a lost region, or writes that nothing remembers. */
     components: string[]
-    reason: 'DOWN' | 'OVERLOADED' | 'SLOW' | 'BEHIND' | 'FAR' | 'WAITED' | 'UNFAIR' | 'MISSING' | 'ASTRAY' | 'TAKEN' | 'TWICE' | 'SPLIT' | 'OUTAGE'
+    reason: Reason
     requests: number
     allRequests: number
     worstSecond: number
@@ -211,6 +214,12 @@ export interface FinalResult extends TestResult {
   score: { total: number; stars: number; goalPoints: number; costPoints: number; failurePoints: number }
   lesson: string
   source: { title: string; url: string }
+}
+
+/** At a Solo level. */
+export interface Submitted extends FinalResult {
+  /** Opens the review of exactly this one. */
+  attempt: number
 }
 
 /** The two kinds of match, as they are in every address. */
@@ -465,6 +474,15 @@ export interface Profile {
     opponentScore: number | null
     ratingChange: number
   }[]
+  /** What keeps going wrong, only in a player's own profile. */
+  mistakes: {
+    /** Latest matches that were looked at. */
+    matches: number
+    /** How many it takes to say anything. */
+    fewest: number
+    /** Missing if there are too few, or nothing showed up twice. The type is missing if no component is to blame. */
+    most: { reason: Reason; type: string | null; times: number } | null
+  } | null
   /** Only in a player's own profile. */
   settings: { college: string | null; colleges: { id: string; name: string }[] } | null
   progress: null | {
@@ -501,9 +519,9 @@ export const signOut = () => call<Account>('/account/sign-out', {})
 export const getLevels = () => call<LevelSummary[]>('/levels')
 export const getLevel = (id: string) => call<Level>(`/levels/${encodeURIComponent(id)}`)
 export const testDesign = (id: string, design: Design) => call<TestResult>(`/levels/${encodeURIComponent(id)}/test`, design)
-export const submitDesign = (id: string, design: Design) => call<FinalResult>(`/levels/${encodeURIComponent(id)}/submit`, design)
-/** What could be better about a design that was submitted. It takes the server longer than the result, so it is asked for on its own. */
-export const reviewDesign = (id: string, design: Design) => call<Review>(`/levels/${encodeURIComponent(id)}/review`, design)
+export const submitDesign = (id: string, design: Design) => call<Submitted>(`/levels/${encodeURIComponent(id)}/submit`, design)
+/** What could be better about what was submitted. It takes the server longer than the result, so it is asked for on its own. */
+export const reviewAttempt = (id: string, attempt: number) => call<Review>(`/levels/${encodeURIComponent(id)}/attempts/${attempt}/review`)
 export const reviewMatch = (mode: Mode, id: string) => call<Review>(`/${mode}/${encodeURIComponent(id)}/review`)
 export const getLobby = (mode: Mode) => call<Lobby>(`/${mode}`)
 /** Comes before a search. The match this player is in, if there is one. */

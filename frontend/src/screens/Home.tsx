@@ -3,7 +3,7 @@ import { getAccount, getFriends, getLevels, getLobby, signOut, type Account, typ
 import { Character } from '../board/characters.tsx'
 import { APP_NAME, MODES } from '../names.ts'
 import { ArenaScene, Backdrop } from './ArenaScene.tsx'
-import { Door, Flag, Horseshoe, Lock, Padlock, Person, Shield, Star } from './icons.tsx'
+import { Book, Door, Flag, Horseshoe, Lock, Padlock, Person, Shield, Star } from './icons.tsx'
 
 /** Tells each layer of the picture where the mouse is, from -1 to 1 each way. What is near then shifts more than what is far.
     A few steps are enough, because the styles glide from one to the next. */
@@ -50,6 +50,8 @@ export function Home() {
   }
 
   const guest = !!account && !account.name
+  /** Up here where there is room, and below the other buttons on a phone. */
+  const stories = <a className="slab navy small" href="#/stories"><Book /><span>Stories</span></a>
   return (
     <main className="lodge" onPointerMove={look}>
       <Backdrop />
@@ -68,6 +70,7 @@ export function Home() {
               )}
             </div>
             <div className="navy trim bar-part">
+              {stories}
               <a className="slab enamel small" href="#/profile" aria-label="Profile"><Person /><span>Profile</span></a>
               <button type="button" className="slab navy small" aria-label="Sign out" onClick={leave}><Door /><span>Sign out</span></button>
             </div>
@@ -75,7 +78,7 @@ export function Home() {
         ) : (
           <>
             <div className="navy trim bar-part"><strong className="player-name">Guest</strong></div>
-            <div className="navy trim bar-part"><a className="slab enamel small" href="#/sign-in"><Person /><span>Sign in</span></a></div>
+            <div className="navy trim bar-part">{stories}<a className="slab enamel small" href="#/sign-in"><Person /><span>Sign in</span></a></div>
           </>
         ))}
       </header>
@@ -92,6 +95,7 @@ export function Home() {
           <Extra to="simulate" name="Simulation" type="database" locked={guest} />
           <Extra to="friends" name="Friends" type="read-replica" locked={guest} waiting={waiting} />
           <Extra to="leaderboard" name="Leaderboard" type="object-storage" locked={guest} />
+          <Extra to="stories" name="Stories" type="event-stream" locked={false} />
         </nav>
       </div>
     </main>

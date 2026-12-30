@@ -47,6 +47,10 @@ export function Person() {
   return <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="15" r="9.500" fill="#fff" /><path d="M6 43 Q7 28 24 28 Q41 28 42 43Z" fill="#fff" /></svg>
 }
 
+export function Book() {
+  return <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 12 Q15 5 4 8 V39 Q15 36 24 42 Q33 36 44 39 V8 Q33 5 24 12 V41" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+}
+
 export function Door() {
   return <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M27 8 H10 V40 H27 M20 24 H41 M33 15 L42 24 L33 33" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" /></svg>
 }

@@ -441,7 +441,8 @@ class MatchController {
 		Level level = level(match);
 		DesignCheck.require(design, level.known(), components);
 		Result result = engine.run(design, level.complete(), match.seed());
-		if (!referee.submit(match, design, result.score().total(), result.overall().cost())) {
+		Mistake mistake = Mistake.of(reviewer.bottleneck(result, level.complete()), design);
+		if (!referee.submit(match, design, result.score().total(), result.overall().cost(), mistake)) {
 			throw refusal(find(mode, id, request));
 		}
 		live.changed(match);

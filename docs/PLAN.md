@@ -2,6 +2,7 @@
 
 Product rules come from `MVP.md`, engineering rules from `HANDOFF.md`. Later phases are planned when they arrive.
 
+- **Phase 5, "later":** built and tested locally on 2026-12-30. Three things still need people: two real devices, the launch, and the playtest of Phase 1. See sections 37 to 39, and the steps in `README.md`.
 - **Phase 4, "live":** passed on 2026-12-30, built and tested locally. The owner left its check to be done here: two different browsers over the Wi-Fi address, one as a phone and one as a laptop, and not two people with a real phone. See sections 29 to 36.
 - **Phase 3, "competition":** complete on 2026-12-28, built and tested locally. See sections 22 to 28.
 - **Phase 2, "a reason to return":** built, not launched. **Checkpoints 1 to 6 of 7 are finished.** The account hardening before checkpoint 7 is finished too. Checkpoint 7 was rehearsed again on 2026-12-28 with the finished Phase 3 build, but is not online: the Render and Neon accounts have to be set up by the owner. See section 20.
@@ -141,7 +142,7 @@ A guest is a random id in an HttpOnly cookie, with no personal data. Phase 2 lin
 | `GET /api/levels/{id}` | The problem, without hidden flows, failures or reference designs |
 | `POST /api/levels/{id}/test` | Runs the known traffic only. Not saved |
 | `POST /api/levels/{id}/submit` | Final test with hidden parts. Saves it, returns score and timeline |
-| `POST /api/levels/{id}/review` | What could be better about a design. Only after submitting one |
+| `GET /api/levels/{id}/attempts/{attempt}/review` | What could be better about what was submitted. The answer to submitting has the attempt's number, and only its own player can open it. Until Phase 5 the design came with the request |
 | `GET /api/simulate` | What Simulation mode offers: components, traffic caps and events |
 | `POST /api/simulate` | Runs a design, traffic and events. Size and traffic are capped, and nothing is saved |
 
@@ -510,7 +511,7 @@ A session holds two plain texts, the guest id and the name. No password and no h
 | | Address | Commit it serves |
 |---|---|---|
 | **Phase 1 demo,** Railway | https://scale-rodeo-production.up.railway.app | `afc6ae9`, by Railway's own record of its only deployment, on 2026-12-27. Railway shows it as `5604e6e`, its id before some commit messages were reworded on 2026-12-29. It has no accounts, Casual, Daily Bug or Ranked. Left as it is, with its data |
-| **Full game,** Render | none yet | none yet. To deploy: `main`. Rehearsed with `68fb90f`, and on 2026-12-30 with the work of section 36 |
+| **Full game,** Render | none yet | none yet. To deploy: the commit the owner hands over. Rehearsed with `68fb90f`, and on 2026-12-30 with the work of sections 36 and 38 |
 
 Render Free runs the `Dockerfile`, and Neon Free has the database, both in Singapore. The steps, limits and settings are in `README.md`.
 
@@ -531,7 +532,7 @@ Render Free runs the `Dockerfile`, and Neon Free has the database, both in Singa
 - **Mobile:** the guest, sign-up, Casual and Daily Bug screens in Chrome at 390x844 with emulated touch, without page errors. Not a real phone.
 - **Slow, but not in the way of the launch:** finding a bot takes about 1 second in Arena 1, 3 to 17 in Arenas 2 and 3 at ratings from 950 to 1100, and 16 to 46 at 1400. The page says "Finding an opponent" and the match clock starts after it. Ratings of 1300 and 1600 were not reached before the timing run was stopped.
 
-**Rehearsed a third time on 2026-12-30,** with the finished Phase 4 build. A bot is found in under a second now. See section 36.
+**Rehearsed a third time on 2026-12-30,** with the finished Phase 4 build. A bot is found in under a second now. See section 36. **And a fourth time that day,** with the Phase 5 build, see section 38.
 
 **Still to do online,** once the game is on Render:
 - [ ] The first visit after 15 idle minutes, with the time it takes
@@ -1130,4 +1131,52 @@ The first page after a start takes 38 to 50 s, about as long as in section 20, a
 | `.\mvnw.cmd test` in `backend`, on empty databases, in parallel parts | 408 tests, 0 failures |
 | `npm run build` in `frontend` | Builds |
 
-**Open, and only the owner can do it:** sign in to Render and Neon for the launch (section 20), look at it on a real phone, and the 30-student playtest of Phase 1. Phase 5 has not been started.
+**Open, and only the owner can do it:** sign in to Render and Neon for the launch (section 20), look at it on a real phone, and the 30-student playtest of Phase 1.
+
+# Phase 5
+
+Started and built on 2026-12-30, asked for by the owner. `MVP.md` lists three things for it and no "Done when" of its own.
+
+## 37. Three features, three decisions
+
+**1. Mistake patterns: the match remembers what went wrong.** The final test already finds what cost a design the most requests, so submitting in Casual or Ranked now keeps that with the match: the reason and the type of component, never a node's id. It is written by the same statement that keeps the design, so asking twice cannot count twice. It costs no extra run.
+- A player's own profile looks at the latest 10 matches in which two designs were compared, live, saved or bot. A match without a bottleneck counts too. Left out: challenges, matches someone lost by time or by leaving, and matches from before this.
+- From 3 matches on, it names what showed up most, if that was at least twice: "Database overload showed up in 3 of your last 5 matches with review data." If two are level, the more recent one. The three numbers are in `balance.json`.
+- Only the player sees it. Friends and visitors get nothing, also when the profile is public.
+
+**2. Explain more: the same review in plain words.** Next to the advice, in Solo, Casual and Ranked. It says what the test showed, what the change does, and what it did to the score. If no single change helps, it says that. The words are put together in the browser from the review that is already there, so opening it asks the server for nothing.
+- **The Solo review belongs to its attempt.** Before, the browser sent a design along, and the server reviewed that one as long as the player had submitted anything at that level. Now submitting returns the attempt's number, and the review reads the saved design. Attempts from before this have a number too, and signing up takes them along.
+
+**3. Stories: six links with a summary.** They are in `stories.ts` and part of the page: Stack Overflow 2016, Pokémon GO 2016, Amazon S3 2017, GitHub 2018, Dropbox 2022 and Slack 2022. Each was read in full, and each has its source, its link and three sentences of our own. No server call, no account. None of them names a level or a board.
+
+## 38. The phase check
+
+Run on 2026-12-30 on this computer, Windows 11 with Java 25, PostgreSQL 18 and Docker Desktop, with throwaway accounts and databases. "Phone" means Chrome at 390 px with emulated touch.
+
+| Check | Result |
+|---|---|
+| `.\mvnw.cmd test` in `backend`, on empty databases, in five parallel parts | 420 tests, 0 failures |
+| `npm run build` in `frontend` | Builds |
+| `docker build` with the `Dockerfile` | Builds. The first try stopped because a download from Maven Central was cut off. The second went through with the same files |
+
+- [x] **New tests:** the review of exactly one attempt, two reviews in the other order, someone else's attempt or one of another level refused, and a guest's reviews after signing up. The pattern saved once, its limits, matches from before, and privacy towards visitors and friends.
+- [x] **Upgrade:** a database filled by the Phase 4 build, with 3 guests, 2 accounts, 12 attempts and 5 matches, opened twice by the new one. Every old row is unchanged, and scores, stars, ratings and results read the same. The review of an old attempt is what Phase 4 said. The Phase 4 build still runs on that database afterwards.
+- [x] **From start to end, on phone and laptop size:** a guest submits, sees the score before the review, opens Explain more, tries again and signs up with nothing lost. Three real bot matches count in the pattern, also after a reload, and nobody else sees it. *Fixture:* the matches behind the sentence "3 of your last 5" were written by SQL. In the real matches, the reading time was skipped and the opponent's score was set by SQL.
+- [x] **Wording:** 250 real reviews of all levels and cases put through Explain more, without a broken sentence.
+- [x] **Every width** of 320, 390, 667 (sideways), 820, 900, 1200, 1366 and 1920 px for the pages that changed: nothing is cut off, and no errors.
+- [x] **Two browsers, Casual, real clocks:** Edge at 1366 px and the phone, over this computer's Wi-Fi address. The phone was gone for 20.5 seconds and came back to the same board and one test left, with the clock 21 seconds on. Both show 91 to 0. In a second match it stayed away, and after 30 seconds both show the forfeit. The laptop's design in the first match was put into its draft. This is not a real phone.
+- [x] **The launch, rehearsed on Render's limits,** 0.1 processor and 512 MB, behind HTTPS on this computer, with PostgreSQL 18 in place of Neon. The first page came after 29 seconds, and after 44 in a new container. 114 to 130 MB used. The slowest answer was signing in, 2.2 seconds, and a review took 0.8. A guest played, signed up, won a Casual match against a bot and a Ranked one (800 to 834), and solved Daily Bug. A new container and a restart of the throwaway database kept the account, stars, rating, matches and crate. Both cookies are `Secure` and `HttpOnly`. **This is not an online check.**
+- [x] **`playtest/counts.sql`** on a database of the full game, and with the command for Neon in `README.md` on a throwaway one with a password and TLS.
+
+Ranked with attacks and quick-fire did not change. Their tests are in the 420.
+
+## 39. Still open
+
+Only people can do these. The steps are in `README.md`, "Full release, step by step". Fill this in when they are done.
+
+| | Status | Date, who and result |
+|---|---|---|
+| 1. Two people on a real phone and a laptop | Pending | |
+| 2. The full game on Render and Neon | Pending | SHA that is Live: |
+| 3. The public address tried, before inviting anyone | Pending | Seconds to the first page after 15 idle minutes: |
+| 4. The Phase 1 playtest | Pending | Version and window: <br> Students who replied, of 30: <br> Finished Levels 1 to 5, then beat a finished level, of 10: |

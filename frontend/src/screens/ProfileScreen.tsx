@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { addFriend, changeProfile, type Friends, getPlayer, getProfile, type Profile, removeFriend, SignInNeeded } from '../api.ts'
 import { Character } from '../board/characters.tsx'
-import { BADGES, MODES } from '../names.ts'
+import { BADGES, MODES, mistakeName } from '../names.ts'
 import { Stand } from './ArenaScene.tsx'
 import { Locked } from './Locked.tsx'
 import { Host, Place } from './Place.tsx'
@@ -26,6 +26,7 @@ export function ProfileScreen({ name }: { name?: string }) {
         {error && <><p className="card error" role="alert">{error}</p>{!name && <a className="button main" href="#/sign-in">Sign in</a>}</>}
         {profile && (progress ? <Player {...profile} progress={progress} /> : <section className="card large"><h2>{profile.name}</h2><p>This profile is private. Only friends can see it.</p></section>)}
         {profile && profile.relation !== 'YOU' && <Friendship profile={profile} reload={load} />}
+        {profile?.mistakes && <Mistakes {...profile.mistakes} />}
         {profile?.settings && <Settings hidden={profile.hidden} settings={profile.settings} onChange={setProfile} />}
       </div>
       {profile && progress && (
@@ -118,6 +119,20 @@ function Recent({ recent }: { recent: Profile['recent'] }) {
           )
         })}
       </ul>
+    </section>
+  )
+}
+
+function Mistakes({ matches, fewest, most }: NonNullable<Profile['mistakes']>) {
+  return (
+    <section className="card">
+      <h2>Mistake patterns</h2>
+      {most
+        ? <p><strong>{mistakeName(most.reason, most.type)}</strong> showed up in {most.times} of your last {matches} matches with review data.</p>
+        : matches < fewest
+          ? <p>This needs {fewest} Casual or Ranked matches that both players finished. You have {matches || 'none'} so far.</p>
+          : <p>Nothing went wrong twice in your last {matches} matches with review data.</p>}
+      <p className="how">Only you can see this.</p>
     </section>
   )
 }

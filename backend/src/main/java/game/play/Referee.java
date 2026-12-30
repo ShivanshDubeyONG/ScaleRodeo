@@ -88,10 +88,10 @@ class Referee {
 	}
 
 	/** Takes the design a player hands in, which is final. False if this is not the time for it, or there is one already. */
-	boolean submit(Match match, Design design, int score, int cost) {
+	boolean submit(Match match, Design design, int score, int cost, Mistake mistake) {
 		boolean taken = Boolean.TRUE.equals(together.execute(transaction -> {
 			matches.lock(match.id());
-			return matches.submit(match, design, score, cost);
+			return matches.submit(match, design, score, cost, mistake);
 		}));
 		settle(match.id());
 		return taken;

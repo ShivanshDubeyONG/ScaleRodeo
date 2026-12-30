@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react'
-import { type Design, type FinalResult, getLevel, type Level, reviewDesign, SignInNeeded, submitDesign, testDesign, type TestResult } from '../api.ts'
+import { type Design, getLevel, type Level, reviewAttempt, SignInNeeded, submitDesign, type Submitted, testDesign, type TestResult } from '../api.ts'
 import { cost } from '../board/edit.ts'
 import { Editor } from '../board/Editor.tsx'
 import { inPlainNames, whole } from '../names.ts'
@@ -13,7 +13,7 @@ import { Stars } from './Stars.tsx'
 import { workload } from './workload.ts'
 
 /** A result, kept together with the exact board it belongs to. */
-type Run = { number: number; design: Design; result: TestResult | FinalResult }
+type Run = { number: number; design: Design; result: TestResult | Submitted }
 
 export function LevelScreen({ id }: { id: string }) {
   const [level, setLevel] = useState<Level>()
@@ -26,7 +26,7 @@ export function LevelScreen({ id }: { id: string }) {
   const [error, setError] = useState('')
   const [locked, setLocked] = useState(false)
   const final = run && 'score' in run.result ? run.result : undefined
-  const reviewing = useReview(final ? () => reviewDesign(id, run!.design) : null, `${id} ${run?.number}`)
+  const reviewing = useReview(final ? () => reviewAttempt(id, final.attempt) : null, `${id} ${final?.attempt}`)
 
   useEffect(() => {
     getLevel(id).then(

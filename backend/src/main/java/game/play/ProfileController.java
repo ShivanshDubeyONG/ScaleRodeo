@@ -30,10 +30,11 @@ class ProfileController {
 	 *
 	 * @param college its name, null if none is chosen
 	 * @param ranked null without a finished Ranked match
+	 * @param mistakes only in a player's own, whatever they show to others
 	 * @param settings only in a player's own
 	 */
 	record ProfileView(String name, Relation relation, boolean hidden, String college, Progress progress, Ranked ranked, List<Played> recent,
-			Settings settings) {
+			Mistakes mistakes, Settings settings) {
 	}
 
 	record Ranked(int rating, int arena) {
@@ -106,14 +107,15 @@ class ProfileController {
 	private ProfileView view(Shown player, Relation relation) {
 		boolean own = relation == Relation.YOU;
 		if (player.hidden() && !own && relation != Relation.FRIENDS) {
-			return new ProfileView(player.name(), relation, true, null, null, null, List.of(), null);
+			return new ProfileView(player.name(), relation, true, null, null, null, List.of(), null, null);
 		}
 		UUID id = player.guestId();
 		referee.open(id); // ends a match that is out of time, so its loss is in here
 		Progress progress = Progress.of(balance.progress(), levels.all(), attempts.best(id), matches.casualWins(id));
 		Ranked ranked = matches.hasRating(id) ? new Ranked(matches.rating(id), matches.arena(id).number()) : null;
 		return new ProfileView(player.name(), relation, player.hidden(), colleges.nameOf(player.college()), progress, ranked,
-				matches.recent(id).stream().map(match -> played(match, own)).toList(), own ? new Settings(player.college(), colleges.all()) : null);
+				matches.recent(id).stream().map(match -> played(match, own)).toList(),
+				own ? Mistakes.of(matches.mistakes(id), balance.social().mistakes()) : null, own ? new Settings(player.college(), colleges.all()) : null);
 	}
 
 	private static Played played(Recent match, boolean own) {

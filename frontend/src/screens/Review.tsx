@@ -1,15 +1,11 @@
 import { useEffect, useState } from 'react'
-import type { Change, Design, Grade, Review, Rules } from '../api.ts'
+import type { Change, Design, FinalResult, Grade, Reason, Review, Rules } from '../api.ts'
 import { Board } from '../board/Board.tsx'
 import { Character } from '../board/characters.tsx'
-import { componentName, holdsTasks, list, nodeName, whole } from '../names.ts'
+import { componentName, holdsTasks, inSentence, list, nodeName, one, whole } from '../names.ts'
+import { ExplainMore } from './ExplainMore.tsx'
 
 const GRADES: Record<Grade, string> = { GREAT: 'Great', GOOD: 'Good', MISTAKE: 'Mistake', BLUNDER: 'Blunder' }
-
-/** "read replica", but still "CDN" and "ID generator". */
-const inSentence = (type: string) => componentName(type).replace(/^[A-Z](?=[a-z])/, (first) => first.toLowerCase())
-
-const one = (name: string) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`
 
 /** What to add, in words that fit. There can only be one of some, and others cannot be counted. */
 function adding(type: string): string {
@@ -39,7 +35,7 @@ function describe(change: Change, before: Design): { action: string; how: string
 }
 
 /** What to blame when it is no component. */
-const NOBODY: Partial<Record<NonNullable<Review['bottleneck']>['reason'], string>> = { FAR: 'Distance to the users.', TWICE: 'Lost answers.', OUTAGE: 'The first region' }
+const NOBODY: Partial<Record<Reason, string>> = { FAR: 'Distance to the users.', TWICE: 'Lost answers.', OUTAGE: 'The first region' }
 
 function Bottleneck({ review, design }: { review: Review; design: Design }) {
   const found = review.bottleneck
@@ -111,8 +107,17 @@ export function useReview(load: (() => Promise<Review>) | null, of: string): Rev
   }
 }
 
+interface SummaryProps {
+  reviewing: Reviewing
+  design: Design
+  result: FinalResult
+  rules: Rules
+  /** Whether the score on the screen counts attacks too. */
+  attacked: boolean
+}
+
 /** The two things to learn first. */
-export function ReviewSummary({ reviewing: { review, failed, again }, design }: { reviewing: Reviewing; design: Design }) {
+export function ReviewSummary({ reviewing: { review, failed, again }, design, result, rules, attacked }: SummaryProps) {
   if (failed) {
     return (
       <div className="review">
@@ -146,6 +151,7 @@ export function ReviewSummary({ reviewing: { review, failed, again }, design }: 
       ) : (
         <p>No single change that is allowed here gives a higher score.</p>
       )}
+      <ExplainMore review={review} design={design} result={result} rules={rules} attacked={attacked} />
     </div>
   )
 }

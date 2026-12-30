@@ -154,5 +154,5 @@
   "shedding": { "aims": 0.85, "grows": 1.2 },
   "failover": { "reaches": 0.5, "recentSeconds": 6, "repairPerSecond": 4 },
   "crate": { "gives": "big-cache", "insteadOf": "cache" },
-  "social": { "boardRows": 50, "recentMatches": 10 }
+  "social": { "boardRows": 50, "recentMatches": 10, "mistakes": { "matches": 10, "fewest": 3, "repeats": 2 } }
 }

@@ -75,7 +75,8 @@ class LevelController {
 	record TestResult(Overall overall, List<Second> timeline) {
 	}
 
-	record FinalResult(Score score, Overall overall, List<Second> timeline, String lesson,
+	/** @param attempt opens the review of what was submitted */
+	record FinalResult(long attempt, Score score, Overall overall, List<Second> timeline, String lesson,
 			Level.Source source) {
 	}
 
@@ -133,17 +134,17 @@ class LevelController {
 		Level level = level(id);
 		Result result = run(design, level.complete(), level.seed());
 		UUID guest = guests.findOrCreate(request, response);
-		attempts.save(guest, id, design, result.score());
-		return new FinalResult(result.score(), result.overall(), result.timeline(), level.lesson(), level.source());
+		long attempt = attempts.save(guest, id, design, result.score());
+		return new FinalResult(attempt, result.score(), result.overall(), result.timeline(), level.lesson(), level.source());
 	}
 
-	/** What could be better about a design. Asked for after submitting it, because it takes many runs and nobody should wait for their score. */
-	@PostMapping("/{id}/review")
-	Review review(@PathVariable String id, @RequestBody Design design, HttpServletRequest request) {
+	/** What could be better about what was submitted. Asked for afterwards, because it takes many runs and nobody should wait for their score. */
+	@GetMapping("/{id}/attempts/{attempt}/review")
+	Review review(@PathVariable String id, @PathVariable long attempt, HttpServletRequest request) {
 		Level level = level(id);
-		if (!best(request).containsKey(id)) {
-			throw new Refused("not_submitted", "Submit a design first. Then it gets a review.");
-		}
+		Design design = guests.find(request)
+			.flatMap(guest -> attempts.design(guest, id, attempt))
+			.orElseThrow(() -> new Refused(HttpStatus.NOT_FOUND, "no_attempt", "There is no such attempt here. Only its own player can open its review."));
 		return reviewer.review(design, level.complete(), level.seed(), run(design, level.complete(), level.seed()));
 	}
 

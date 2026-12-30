@@ -360,11 +360,11 @@ class Matches {
 	}
 
 	/** Keeps what the player submitted. False if there is something already, the match is over, or it is not the time to build. */
-	boolean submit(Match match, Design design, int score, int cost) {
+	boolean submit(Match match, Design design, int score, int cost, Mistake mistake) {
 		return db.sql("""
-				update casual_match set design = ?::jsonb, score = ?, cost = ?
+				update casual_match set design = ?::jsonb, score = ?, cost = ?, bottleneck = ?, bottleneck_type = ?
 				where id = ? and outcome is null and design is null and now() >= build_at and now() < ends_at""")
-			.params(json.writeValueAsString(design), score, cost, match.id())
+			.params(json.writeValueAsString(design), score, cost, mistake.bottleneck(), mistake.type(), match.id())
 			.update() == 1;
 	}
 
@@ -603,6 +603,22 @@ class Matches {
 				from casual_match where guest_id = ? and outcome is not null order by finished_at desc limit ?""")
 			.params(guest, social.recentMatches())
 			.query(Recent.class)
+			.list();
+	}
+
+	/**
+	 * What went wrong in the player's latest matches, latest first. Only where two designs were compared, so not where someone
+	 * ran out of time or was gone, and not in a challenge, which counts for nothing else either.
+	 */
+	List<Mistake> mistakes(UUID guest) {
+		return db.sql("""
+				select bottleneck, bottleneck_type as type from casual_match
+				where guest_id = :guest and outcome is not null and design is not null and bottleneck is not null and kind <> 'CHALLENGE' and reason in (:compared)
+				order by finished_at desc, id limit :most""")
+			.param("guest", guest)
+			.param("compared", Arrays.stream(Reason.values()).filter(Reason::isCompared).map(Reason::name).toList())
+			.param("most", social.mistakes().matches())
+			.query(Mistake.class)
 			.list();
 	}
 

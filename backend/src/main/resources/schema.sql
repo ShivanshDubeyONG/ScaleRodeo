@@ -103,6 +103,11 @@ alter table casual_match add column if not exists attacks_ready boolean not null
 alter table casual_match add column if not exists opponent_attacks jsonb;
 alter table casual_match add column if not exists attacked boolean not null default false;
 
+-- What cost a submitted design the most requests in its final test, saved together with it: a reason from Review, or NONE if
+-- nothing was lost, and the type of component to blame, empty if none was. Matches from before these columns have neither.
+alter table casual_match add column if not exists bottleneck text;
+alter table casual_match add column if not exists bottleneck_type text;
+
 -- The one Supply Crate a player can earn, and the match that earned it. The key refuses a second one. Only the statement that
 -- ends a match writes here, so matches won before this table was there never count. Whoever opened it has what is in it.
 create table if not exists supply_crate (

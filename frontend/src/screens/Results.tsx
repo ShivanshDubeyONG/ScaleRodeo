@@ -88,7 +88,7 @@ export function Results({ title, rules, design, result, reviewing, headline, att
           <strong className={overall.goalMet ? 'ok' : 'bad'}>{headline ? 'Goal' : 'Level objective'} {overall.goalMet ? 'met' : 'missed'}.</strong>{' '}
           {percent(overall.goodShare)} good in normal time, target {percent(rules.target)}.
         </p>
-        {reviewing && <ReviewSummary reviewing={reviewing} design={design} />}
+        {reviewing && <ReviewSummary reviewing={reviewing} design={design} result={final} rules={rules} attacked={!!attacked} />}
       </section>
       {children}
       <section className="card more">

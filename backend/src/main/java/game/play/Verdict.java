@@ -35,6 +35,11 @@ record Verdict(Outcome outcome, Reason reason) {
 		boolean isLate() {
 			return this == TIME || this == THEIR_TIME || this == BOTH_TIME;
 		}
+
+		/** Whether two designs were compared, so nobody was late or gone. */
+		boolean isCompared() {
+			return this == SCORE || this == COST || this == EVEN || this == QUICK || this == QUICK_EVEN;
+		}
 	}
 
 	/** @param tieWithin points between the scores up to which the cheaper design wins */

@@ -204,6 +204,15 @@
 - **Bots have built their boards already,** 12 for each case and strength, in `resources/bots`. On a tenth of a processor, the bot of Arena 7 took over 100 seconds to build one, and slowed down everyone else. Less thinking would have made it weaker. The price is that the same opponent can come twice, and that the files have to be written again after a change to the engine or the numbers. `BotBoardsTest` says when.
 - **Those 12 are spread evenly from the worst to the best of 300,** or of 120 for bots that plan first. Twelve at random were up to 15 points stronger or weaker than the bot.
 
+## Mistakes, explanations and stories
+
+- **What went wrong is saved with the design, not worked out later.** Working it out for a profile would run ten final tests again, and a change to the numbers would rewrite the past. So matches from before 2026-12-30 have none.
+- **Only matches in which two designs were compared count.** Running out of time says nothing about a design.
+- **The pattern is always private,** also in a public profile. There is no setting for it.
+- **Explain more is fixed text filled in with numbers from the review.** `MVP.md` allows an LLM here, but does not ask for one. It would cost money, and the review already has every fact.
+- **A Solo review is asked for by the attempt's number.** Otherwise a second try could get the review of the first, and the server would review designs nobody submitted.
+- **Stories live in the frontend.** Six links do not need a table, and a new one comes with the next version.
+
 ## Release
 
 - **Host: Railway's trial**, from its own docs on 2026-12-27. It needs no card, does not sleep, keeps PostgreSQL on a volume, and gives 30 days or $5 of use, whichever ends first. App and database used about 230 MB here, which is about $2.30 a month. Once online they used about 370 MB, so expect $4 to $5 a month: the credit may only just last the 30 days.
@@ -216,6 +225,7 @@
 - **Neon and not Render's own database,** because Render deletes a free one after 30 days.
 - **The connection to Neon checks its certificate** with the list that comes with Java, so no certificate file has to be kept. `verify-full` alone looks for such a file and fails.
 - **The `Dockerfile` starts the app once while building** and saves what Java worked out, and Java compiles in its quick way only. On a tenth of a processor this starts in 30 seconds instead of 108, and submitting is faster too. Both are part of Java.
+- **2026-12-30: one person holds the accounts.** A free Render workspace cannot have a second member. So the owner deploys, or a friend does with a Render and a Neon account of their own. No password is shared.
 - **No password reaches the image.** Render also offers the variables to the build, but the `Dockerfile` does not read them.
 
 ## Playtest

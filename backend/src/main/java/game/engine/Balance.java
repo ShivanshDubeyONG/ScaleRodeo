@@ -235,7 +235,17 @@ public record Balance(int goalPoints, int costPoints, int failurePoints, double 
 	 * @param boardRows most players on a leaderboard, besides whoever is looking
 	 * @param recentMatches latest matches in a profile, and latest answers to a challenge
 	 */
-	public record Social(int boardRows, int recentMatches) {
+	public record Social(int boardRows, int recentMatches, Mistakes mistakes) {
+	}
+
+	/**
+	 * When a player gets to see what keeps going wrong.
+	 *
+	 * @param matches latest matches it looks at
+	 * @param fewest matches it needs to say anything
+	 * @param repeats matches the same thing has to show up in
+	 */
+	public record Mistakes(int matches, int fewest, int repeats) {
 	}
 
 	/**

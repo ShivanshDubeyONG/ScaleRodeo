@@ -13,6 +13,7 @@ import game.engine.Design.Node;
 import game.engine.Engine;
 import game.engine.Problem;
 import game.engine.Result;
+import game.search.Review.Bottleneck;
 import game.search.Review.Grade;
 import game.search.Review.Mark;
 import game.search.Review.Step;
@@ -69,6 +70,11 @@ public final class Reviewer {
 		this.limits = balance.review();
 	}
 
+	/** The part of a review that needs no more runs. Null if nothing was lost. */
+	public Bottleneck bottleneck(Result result, Problem problem) {
+		return Bottlenecks.find(result, components, problem, limits);
+	}
+
 	/** @param result what the engine gave for this design, problem and seed */
 	public Review review(Design design, Problem problem, long seed, Result result) {
 		Moves moves = new Moves(components, problem);
@@ -92,7 +98,7 @@ public final class Reviewer {
 			reached = best.points();
 		}
 
-		return new Review(Bottlenecks.find(result, components, problem, limits), marks(design, runs, result, moves),
+		return new Review(bottleneck(result, problem), marks(design, runs, result, moves),
 				steps.isEmpty() ? null : steps.getFirst(),
 				steps.isEmpty() ? null
 						: new Stronger(List.copyOf(steps), current, reached.score(), reached.cost()));

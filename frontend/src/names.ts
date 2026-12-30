@@ -1,4 +1,4 @@
-import type { Attack, BoardName, ComponentSecond, Design, Ids, Kind, Mode, Part, Rules, Shard, State } from './api.ts'
+import type { Attack, BoardName, ComponentSecond, Design, Ids, Kind, Mode, Part, Reason, Rules, Shard, State } from './api.ts'
 
 export const APP_NAME = 'Scale Rodeo'
 
@@ -133,7 +133,32 @@ export function componentName(type: string): string {
   return COMPONENTS[type] ?? type
 }
 
+/** "read replica", but still "CDN" and "ID generator". */
+export const inSentence = (type: string) => componentName(type).replace(/^[A-Z](?=[a-z])/, (first) => first.toLowerCase())
+
+export const one = (name: string) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`
+
 export const roleOf = (type: string) => ROLES[type] ?? ''
+
+/** What went wrong in a match, short enough to say that it did so again: "Database overload". */
+export function mistakeName(reason: Reason, type: string | null): string {
+  const name = type ? inSentence(type) : ''
+  return {
+    DOWN: `${componentName(type ?? '')} going down`,
+    OVERLOADED: `${componentName(type ?? '')} overload`,
+    SLOW: `Slow answers from the ${name}`,
+    BEHIND: `Old data from the ${name}`,
+    FAR: 'Files that travel too far',
+    WAITED: `Waiting too long in the ${name}`,
+    UNFAIR: 'People let in out of turn',
+    MISSING: 'Records left behind in a move',
+    ASTRAY: 'Records in another database',
+    TAKEN: 'Records with the same number',
+    TWICE: 'Writes done twice',
+    SPLIT: 'Databases with different data',
+    OUTAGE: 'Losing a whole region',
+  }[reason]
+}
 
 export const holdsTasks = (type: string) => type === 'queue' || type === 'event-stream'
 export const holdsPeople = (type: string) => type === 'waiting-room' || type === 'fair-queue'

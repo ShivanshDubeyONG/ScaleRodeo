@@ -49,7 +49,7 @@ input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea {
 
 /* Home: the arena on its island, with everything there is to play below it */
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.lodge { --side: 14px; --wide: min(560px, 112vw, max(300px, (100vh - 520px) * 1.66)); position: relative; isolation: isolate; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; overflow: clip; background: linear-gradient(#1f7fe0, #59b9f5 42%, #c4ecff 78%); }
+.lodge { --side: 14px; --wide: min(560px, 112vw, max(300px, (100vh - 612px) * 1.66)); position: relative; isolation: isolate; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; overflow: clip; background: linear-gradient(#1f7fe0, #59b9f5 42%, #c4ecff 78%); }
 .lodge :focus-visible { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 7px var(--blue); }
 .backdrop { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
 .backdrop svg { position: absolute; }
@@ -72,6 +72,7 @@ input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea {
 .top-bar .medal { width: 42px; height: 42px; }
 .top-bar .medal svg { width: 34px; height: 34px; }
 .player-name { min-width: 0; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; }
+.top-bar [href='#/stories'] { display: none; }
 .chip { flex: none; display: flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px 0 7px; font-weight: 700; background: rgb(8 34 78 / 0.5); border-radius: 12px; box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.35), 0 1px 0 rgb(255 255 255 / 0.22); }
 .chip svg { width: 24px; height: 24px; }
 .chip small { font-size: 14px; font-weight: 500; }
@@ -133,6 +134,7 @@ input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea {
 
 .extras { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 12px; }
 .extra { --depth: 5px; gap: 9px; min-height: 52px; padding: 3px 12px; font-size: 16px; font-weight: 700; line-height: 1.15; border-radius: 16px; }
+.extra[href='#/stories'] { grid-column: 1 / -1; justify-content: center; }
 .extra .nook { flex: none; }
 .extra .character { display: block; }
 .extra .lock { flex: none; width: 16px; height: 16px; margin-left: auto; }
@@ -186,6 +188,9 @@ input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea {
   .words strong, .solo-card h2 { font-size: 28px; }
   a.play-button { justify-content: center; }
   .extras { display: contents; }
+  /* There is room for this one at the top. */
+  .extra[href='#/stories'] { display: none; }
+  .top-bar [href='#/stories'] { display: flex; }
 
   /* A box with a window, turned towards the arena. Its thickness shows on the outer side, and who lives in it steps out in front. */
   .extra { --turn: 13deg; --out: -0.7px; flex-direction: column; gap: 0; height: calc(var(--tile) * 0.9); padding: 7px 7px 0; font-size: clamp(15px, 1.05vw, 18px); text-align: center; border-radius: 17px; translate: 11px 0; transform: perspective(900px) rotateY(var(--turn)); transform-style: preserve-3d; box-shadow: inset 0 2px 0 var(--shine), calc(var(--out) * 4) 2px 0 var(--lip), calc(var(--out) * 8) 4px 0 var(--lip), calc(var(--out) * 12) 6px 0 var(--lip), calc(var(--out) * 13.5) 7px 0 var(--edge-tone), calc(var(--out) * 18) 20px 20px -8px rgb(6 32 74 / 0.5); }
@@ -284,6 +289,8 @@ input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea {
 .cards-column { min-width: 0; display: flex; flex-direction: column; gap: var(--gap); }
 .place .buttons .button { flex: 1; }
 .nothing { padding: 10px 0 6px; }
+.story .how { margin-top: 3px; }
+.story .source { padding: 13px 0; margin-bottom: -10px; }
 
 /* Whoever lives there leans on the first card, and says what the page is for. */
 .host { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 16px; margin: -6px 0 -30px; pointer-events: none; }
@@ -647,6 +654,10 @@ i.failed { background: var(--failed); }
 .review h3 { font-size: 15px; color: var(--link); margin-top: 10px; padding-top: 10px; border-top: 1.5px solid var(--line); }
 .card .review p + p { margin-top: 2px; }
 .review .buttons { margin-top: 8px; }
+.explain-more { margin-top: 8px; }
+.explain-more summary { min-height: 46px; padding: 12px 0; color: var(--link); }
+.explain-more div { padding: 10px 0; border-top: 1.5px solid var(--line); }
+.explain-more h4 { margin: 0 0 3px; font-size: 15px; }
 .more > details { border-bottom: 1.5px solid var(--line); }
 .more > details[open] { padding-bottom: 12px; }
 .more ol { margin: 8px 0 12px; padding-left: 1.3em; }

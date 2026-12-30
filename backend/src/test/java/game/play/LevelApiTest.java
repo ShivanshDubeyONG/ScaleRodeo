@@ -21,9 +21,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import game.engine.Design;
 import game.engine.Engine;
 import game.problem.Level;
 import game.problem.Levels;
+import game.search.Reviewer;
 import jakarta.servlet.http.Cookie;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -47,6 +49,9 @@ class LevelApiTest {
 
 	@Autowired
 	private Engine engine;
+
+	@Autowired
+	private Reviewer reviewer;
 
 	private Level level;
 
@@ -103,8 +108,7 @@ class LevelApiTest {
 					assertThat(answer).contains("\"sign_in\"").doesNotContain(each.story().substring(0, 20), "timeline");
 				}
 			}
-			web.perform(post(path + "/review").contentType(MediaType.APPLICATION_JSON).content(design))
-				.andExpect(each.needsAccount() ? status().isUnauthorized() : status().isConflict());
+			web.perform(get(path + "/attempts/1/review")).andExpect(each.needsAccount() ? status().isUnauthorized() : status().isNotFound());
 		}
 		assertThat(attempts()).as("only the open levels were saved").isEqualTo(5);
 	}
@@ -116,7 +120,7 @@ class LevelApiTest {
 		for (String body : new String[] { view, test }) {
 			assertThat(body).doesNotContainIgnoringCase("hidden")
 				.doesNotContain("failures", "KILL", "reference", "seed", "simplified", "lesson", "nickcraver", "DOWN",
-						"review", "bottleneck", "marks", "stronger",
+						"review", "attempt", "bottleneck", "marks", "stronger",
 						"\"failure\":true");
 		}
 		assertThat(json.readTree(view).get("flows")).hasSize(level.flows().size());
@@ -178,22 +182,13 @@ class LevelApiTest {
 			.getResponse()
 			.getContentAsString());
 		assertThat(test.propertyNames()).containsExactlyInAnyOrder("overall", "timeline");
-		web.perform(post("/api/levels/solo-3/review").contentType(MediaType.APPLICATION_JSON).content(body))
-			.andExpect(status().isConflict())
-			.andExpect(jsonPath("$.issues[0].code").value("not_submitted"));
-
 		var submitted = web.perform(post("/api/levels/solo-3/submit").contentType(MediaType.APPLICATION_JSON).content(body))
 			.andExpect(status().isOk())
 			.andReturn()
 			.getResponse();
 		JsonNode last = json.readTree(submitted.getContentAsString());
 		assertThat(last.has("review")).as("nobody waits for it").isFalse();
-		JsonNode review = json.readTree(web
-			.perform(post("/api/levels/solo-3/review").contentType(MediaType.APPLICATION_JSON).content(body).cookie(submitted.getCookies()))
-			.andExpect(status().isOk())
-			.andReturn()
-			.getResponse()
-			.getContentAsString());
+		JsonNode review = review("solo-3", last.get("attempt").asLong(), submitted.getCookies());
 		assertThat(review.get("bottleneck").get("components").get(0).asString()).isEqualTo("database-1");
 		assertThat(review.get("marks")).hasSize(2);
 		JsonNode best = review.get("best");
@@ -203,6 +198,70 @@ class LevelApiTest {
 		web.perform(post("/api/levels/solo-3/submit").contentType(MediaType.APPLICATION_JSON).content(suggested))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.score.total").value(best.get("after").asInt()));
+	}
+
+	private JsonNode review(String level, long attempt, Cookie... player) throws Exception {
+		return json.readTree(web.perform(get("/api/levels/" + level + "/attempts/" + attempt + "/review").cookie(player))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getContentAsString());
+	}
+
+	private JsonNode expected(Design design) {
+		return json.valueToTree(reviewer.review(design, level.complete(), level.seed(), engine.run(design, level.complete(), level.seed())));
+	}
+
+	@Test
+	void eachReviewIsOfTheAttemptItWasAskedFor() throws Exception {
+		Design weak = level.startingDesign();
+		Design strong = level.referenceDesigns().getLast().design();
+		assertThat(expected(weak)).isNotEqualTo(expected(strong));
+		MockHttpServletResponse one = send("submit", starting).andReturn().getResponse();
+		Cookie guest = one.getCookie("guest");
+		long first = json.readTree(one.getContentAsString()).get("attempt").asLong();
+		long second = json.readTree(send("submit", better, guest).andReturn().getResponse().getContentAsString()).get("attempt").asLong();
+		assertThat(second).isNotEqualTo(first);
+
+		assertThat(review("solo-2", second, guest)).isEqualTo(expected(strong));
+		assertThat(review("solo-2", first, guest)).as("the older one, opened last").isEqualTo(expected(weak));
+		assertThat(review("solo-2", second, guest)).as("and again").isEqualTo(expected(strong));
+		assertThat(attempts()).as("looking saves nothing").isEqualTo(2);
+	}
+
+	@Test
+	void anAttemptIsOnlyThereForItsPlayerAndItsLevel() throws Exception {
+		MockHttpServletResponse own = send("submit", starting).andReturn().getResponse();
+		long attempt = json.readTree(own.getContentAsString()).get("attempt").asLong();
+		// Someone who submitted to the same level, which used to be enough.
+		Cookie other = send("submit", better).andReturn().getResponse().getCookie("guest");
+		for (Cookie player : List.of(other, new Cookie("guest", UUID.randomUUID().toString()), new Cookie("guest", "nonsense"))) {
+			noAttempt("solo-2", attempt, player);
+		}
+		noAttempt("solo-3", attempt, own.getCookie("guest"));
+		noAttempt("solo-2", attempt + 1000, own.getCookie("guest"));
+		web.perform(get("/api/levels/solo-2/attempts/" + attempt + "/review")).andExpect(status().isNotFound());
+		web.perform(post("/api/levels/solo-2/review").contentType(MediaType.APPLICATION_JSON).content(better).cookie(own.getCookie("guest")))
+			.andExpect(status().is4xxClientError());
+		review("solo-2", attempt, own.getCookie("guest"));
+	}
+
+	private void noAttempt(String level, long attempt, Cookie player) throws Exception {
+		web.perform(get("/api/levels/" + level + "/attempts/" + attempt + "/review").cookie(player))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.issues[0].code").value("no_attempt"));
+	}
+
+	/** As every version since Phase 1 has saved them. */
+	@Test
+	void anAttemptFromBeforeHasAReviewToo() throws Exception {
+		UUID guest = UUID.randomUUID();
+		db.sql("insert into guest (id) values (?)").param(guest).update();
+		long attempt = db.sql("insert into attempt (guest_id, level_id, design, score, stars) values (?, 'solo-2', ?::jsonb, 12, 0) returning id")
+			.params(guest, starting)
+			.query(Long.class)
+			.single();
+		assertThat(review("solo-2", attempt, new Cookie("guest", guest.toString()))).isEqualTo(expected(level.startingDesign()));
 	}
 
 	@Test
